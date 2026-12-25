@@ -4,12 +4,21 @@ The running record of where the game is and what comes next, so anyone (or any C
 
 ## Where things stand
 
-- Started from the co-op VR game template: the blocks-and-hoop demo ([play-area.md](play-area.md)), the start screen and game menu, hands, throwing and catching, the practice crewmate, the lobby, the browser tests and CI.
+- Named Bright Sparkz, and renamed throughout from the template. No slot car features yet.
+- Started from the co-op VR game template ([coop-vr-template](https://github.com/henderjj/coop-vr-template)): the blocks-and-hoop demo ([play-area.md](play-area.md)), the start screen and game menu, hands, throwing and catching, the practice crewmate, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 
 ## Next
 
-- Write the game's plan (what the players do together, the jobs that need two people, what one player can do alone), then replace the demo one feature at a time with the repository's skill (`.claude/skills/build-coop-vr-feature/SKILL.md`).
+The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe). Build it in this order, each step playable in the headset before the next starts:
+
+1. **One car on an oval:** room, table, throttle, magnet, sparks, crash, put back by hand. Move on when driving is fun alone, and magnet and no magnet feel different.
+2. **Two players racing:** networked cars, contact, laps, start lights. Move on when a ten-lap race is fair and smooth at 150 ms round trip.
+3. **All the track sections:** modern and classic lane changers, banking, bridges, six ready-made tracks. Move on when every section drives cleanly in both lanes.
+4. **Course editor:** rack, snapping, checks, saving, building together. Move on when two people can build and race a new track in five minutes.
+5. **Full first release:** three cars, computer drivers, time trial, sound, polish. Done when it holds 90 frames a second on Quest 3 with four cars.
+
+Planned departure from the house networking rule: each driver's own page simulates its car, so the throttle answers at once; the host decides contact, laps and race state.
 
 ## Waiting on a headset check
 

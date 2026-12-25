@@ -1,8 +1,10 @@
-# Co-op VR game template
+# Bright Sparkz
 
-A starting point for a two-player co-op VR game that runs in the browser, built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK). It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It was cut down from Patchwork Airship VR, keeping everything that isn't about airships and replacing the game with a small demo.
+Two-player slot car racing in VR, in the browser. Both players stand at the same table-top 1:32 track, build a course from snap-together sections, and race it with a trigger throttle, with or without magnets. When a car flies off, you put it back in the slot by hand. Sparks fly throughout.
 
-The demo: two players stand on a wooden deck with a table of coloured blocks at the far end and a brass hoop beyond the rail. Throw a block through the hoop for a point; the scoreboard on the far rail counts them. Throw blocks to each other and catch them. That is all, on purpose: it uses every shared system once (hands, grabbing, throwing and catching over the network, a score the host decides, the game menu, the practice crewmate and both browser tests), so a new game has a working example of each to copy.
+It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It is built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK).
+
+**Where it stands:** the slot car game is not built yet. This repository was made from [coop-vr-template](https://github.com/henderjj/coop-vr-template) and still plays the template's demo, throwing blocks through a hoop, which the game replaces one feature at a time. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
 
 ## What already works
 
@@ -15,16 +17,12 @@ The demo: two players stand on a wooden deck with a table of coloured blocks at 
 - **Performance tools**: a wrist perf HUD, a per-second perf CSV, a 90 Hz request that falls back to the nearest supported rate, and fixed foveation.
 - **Tests and deployment**: unit tests, a geometry test that catches flicker (z-fighting), a one-player emulated-headset test, a two-player network test with simulated lag, and CI that deploys the game to GitHub Pages and the lobby to Cloudflare on every merge to `main`. See [docs/testing.md](docs/testing.md).
 
-## Start a new game from this template
+## Hosting setup
 
-1. On GitHub, click **Use this template → Create a new repository**.
-2. In the new repository's **Settings → Pages**, set the source to **GitHub Actions**. (Pages on a private repository needs a paid GitHub plan.)
-3. For the lobby, make a free Cloudflare account and a `workers.dev` subdomain, create an API token from the **Edit Cloudflare Workers** template, and add repository Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (and optionally `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` for Cloudflare's TURN relay). Give the Worker your game's name in `lobby/wrangler.jsonc`. CI does the rest: it deploys the Worker, allows your Pages origin (or the comma-separated list in the repository variable `ALLOWED_ORIGINS`), and builds the game against the lobby's URL. Never paste these secrets into a chat.
-4. Optionally add a ruleset on `main` that requires the `check` status, so nothing merges red, and allow auto-merge.
-5. Rename the game: `name` in `package.json`, the title in `index.html`, the browser storage keys that start `coop-vr.` (`grep -rn "coop-vr" src scripts`), and this README.
-6. Write your game's plan, then build it one feature at a time. The repository's Claude skill, [.claude/skills/build-coop-vr-feature/SKILL.md](.claude/skills/build-coop-vr-feature/SKILL.md), holds the house rules for every feature: the order to build it in, the networking model, VR performance and comfort, the tests and the pull request checklist. Claude Code picks it up by itself when working in this repository.
+1. In **Settings → Pages**, set the source to **GitHub Actions**. (Pages on a private repository needs a paid GitHub plan.)
+2. For the lobby, which pairs the two players, add the Cloudflare secrets described in [lobby/README.md](lobby/README.md). CI then deploys the lobby and builds the game against its address. Never paste these secrets into a chat.
 
-The demo is meant to be replaced. Its parts are `src/sim/play-area.ts` (the sizes), `src/sim/score.ts`, `src/scene-assets/deck.scene-asset.ts` (the deck, table, hoop and blocks), `src/systems/game-system.ts`, the GAME and PRACTICE sections of `public/ui/menu.uikitml` and `src/systems/game-menu-system.ts`, the bot's throwing in `src/systems/crew-bot-system.ts`, and the steps in the browser tests that name blocks or the hoop. Its design note, [docs/play-area.md](docs/play-area.md), shows the shape each feature's note should take.
+The demo's parts, to be replaced, are `src/sim/play-area.ts` (the sizes), `src/sim/score.ts`, `src/scene-assets/deck.scene-asset.ts` (the deck, table, hoop and blocks), `src/systems/game-system.ts`, the GAME and PRACTICE sections of `public/ui/menu.uikitml` and `src/systems/game-menu-system.ts`, the bot's throwing in `src/systems/crew-bot-system.ts`, and the steps in the browser tests that name blocks or the hoop. Its design note, [docs/play-area.md](docs/play-area.md), shows the shape each feature's note should take.
 
 ## Run it
 
