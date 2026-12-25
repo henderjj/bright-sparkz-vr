@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import { cornerSpeed, HYPERCAR, type MagnetKind, SlotCar, throttleFromTrigger } from '../src/sim/slot-car.js';
+import { createOval, createTrackPoint, RADIUS, Track } from '../src/sim/track.js';
+
+/** A ring of eight 45° bends whose centre line has `radius`. */
+const ring = (radius: number, turn = 1) =>
+  new Track(
+    Array.from({ length: 8 }, () => ({ kind: 'curve' as const, radius, angle: (turn * Math.PI) / 4 })),
+    0,
+    0,
+    0,
+  ).centre;
+
+/** Already going round the ring at `speed`, settled. */
+function circling(radius: number, speed: number, magnet: MagnetKind, turn = 1): SlotCar {
+  const car = new SlotCar(ring(radius, turn));
+  car.magnet = magnet;
+  car.place(car.lane, 0);
+  car.speed = speed;
+  car.turning = (turn * speed) / radius;
+  return car;
+}
+
+/** Drive at a throttle that holds `speed` for up to `seconds`; how long it stayed in and its widest slide. */
+function hold(car: SlotCar, speed: number, seconds: number, fps = 90): { time: number; slide: number; stayed: boolean } {
+  let slide = 0;
+  for (let time = 0; time < seconds; time += 1 / fps) {
+    if (!car.update(1 / fps, speed / HYPERCAR.topSpeed + 0.03)) return { time, slide, stayed: false };
+    slide = Math.max(slide, Math.abs(car.slide));
+  }
+  return { time: seconds, slide, stayed: true };
+}
+
+describe('corner speeds', () => {
+  it("match the design's table on the flat", () => {
+    const at = (r: number, m: MagnetKind) => cornerSpeed(r, HYPERCAR, m);
+    expect([RADIUS.R1, RADIUS.R2, RADIUS.R3, RADIUS.R4].map((r) => +at(r, 'none').toFixed(1))).toEqual([1.4, 1.8, 2.2, 2.5]);
+    expect([RADIUS.R1, RADIUS.R2, RADIUS.R3, RADIUS.R4].map((r) => +at(r, 'standard').toFixed(1))).toEqual([1.7, 2.2, 2.6, 2.9]);
+  });
+
+  it('are where the simulated tail starts to slide', () => {
+    for (const magnet of ['none', 'standard', 'strong'] as const) {
+      const car = new SlotCar(ring(RADIUS.R2));
+      car.magnet = magnet;
+      car.place(car.lane, 0);
+      let slidesAt = 0;
+      for (let u = 0; u < 1 && !slidesAt; u += 0.0002) {
+        car.update(1 / 90, u);
+        if (Math.abs(car.slide) > 0.12) slidesAt = car.speed;
+      }
+      expect(slidesAt / cornerSpeed(RADIUS.R2, HYPERCAR, magnet)).toBeGreaterThan(0.97);
+      expect(slidesAt / cornerSpeed(RADIUS.R2, HYPERCAR, magnet)).toBeLessThan(1.04);
+    }
+  });
+});
+
+describe('sliding and coming off', () => {
+  const over = (magnet: MagnetKind, by: number) => {
+    const speed = cornerSpeed(RADIUS.R2, HYPERCAR, magnet) * by;
+    return hold(circling(RADIUS.R2, speed, magnet), speed, 3);
+  };
+
+  it('without a magnet, 10% too fast is a long slide the car survives', () => {
+    const r = over('none', 1.1);
+    expect(r.stayed).toBe(true);
+    expect(r.slide).toBeGreaterThan(0.3);
+  });
+
+  it('with a magnet, 10% too fast lets go in a fraction of a second', () => {
+    const r = over('standard', 1.1);
+    expect(r.stayed).toBe(false);
+    expect(r.time).toBeLessThan(0.5);
+    expect(over('strong', 1.05).time).toBeLessThan(over('standard', 1.05).time);
+  });
+
+  it('comes off at once when far too fast', () => {
+    expect(over('none', 1.9).time).toBeLessThan(0.15);
+  });
+
+  it('eases back in line when the driver lifts', () => {
+    const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'none') * 1.1;
+    const car = circling(RADIUS.R2, speed, 'none');
+    hold(car, speed, 0.25);
+    expect(Math.abs(car.slide)).toBeGreaterThan(0.15);
+    for (let i = 0; i < 90; i++) expect(car.update(1 / 90, 0.25)).toBe(true);
+    expect(Math.abs(car.slide)).toBeLessThan(0.08);
+  });
+
+  it('kicks the tail out on full throttle in a bend', () => {
+    const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'none') * 0.9;
+    const steady = hold(circling(RADIUS.R2, speed, 'none'), speed, 1);
+    expect(steady.slide).toBeLessThan(0.12);
+    const car = circling(RADIUS.R2, speed, 'none');
+    let slide = 0;
+    for (let i = 0; i < 60 && car.update(1 / 90, 1); i++) slide = Math.max(slide, Math.abs(car.slide));
+    expect(slide).toBeGreaterThan(0.4);
+  });
+
+  it('is the same turning left or right', () => {
+    const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'none') * 1.08;
+    const left = circling(RADIUS.R2, speed, 'none', 1);
+    const right = circling(RADIUS.R2, speed, 'none', -1);
+    hold(left, speed, 0.5);
+    hold(right, speed, 0.5);
+    expect(right.slide).toBeCloseTo(-left.slide, 9);
+    expect(right.speed).toBeCloseTo(left.speed, 9);
+  });
+
+  it('leaves the slot along the track, turning the way it was', () => {
+    const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'standard') * 1.2;
+    const car = circling(RADIUS.R2, speed, 'standard');
+    expect(hold(car, speed, 3).stayed).toBe(false);
+    const l = car.launch({ x: 0, z: 0, yaw: 0, vx: 0, vz: 0, spin: 0 });
+    const p = car.lane.at(car.distance, createTrackPoint());
+    const along = -Math.sin(p.yaw) * l.vx - Math.cos(p.yaw) * l.vz;
+    expect(along).toBeGreaterThan(speed * 0.6);
+    expect(l.spin).toBeGreaterThan(0);
+  });
+});
+
+describe('the motor', () => {
+  const straight = () => new SlotCar(new Track([{ kind: 'straight', length: 100 }], 0, 0, 0).centre);
+
+  it('pulls hardest from rest and tops out near 5 m/s', () => {
+    const car = straight();
+    car.place(car.lane, 0);
+    car.update(0.1, 1);
+    const first = car.speed;
+    for (let i = 0; i < 90 * 5; i++) car.update(1 / 90, 1);
+    const before = car.speed;
+    car.update(0.1, 1);
+    expect(first).toBeGreaterThan(0.6);
+    expect(car.speed - before).toBeLessThan(0.05);
+    expect(car.speed).toBeGreaterThan(4);
+    expect(car.speed).toBeLessThan(5);
+  });
+
+  it('brakes harder the faster it is going, and stops', () => {
+    const lost = (from: number) => {
+      const car = straight();
+      car.place(car.lane, 0);
+      car.speed = from;
+      car.update(0.1, 0);
+      return from - car.speed;
+    };
+    expect(lost(4)).toBeGreaterThan(1.5 * lost(2));
+    const car = straight();
+    car.place(car.lane, 0);
+    car.speed = 3;
+    for (let i = 0; i < 90 * 4; i++) car.update(1 / 90, 0);
+    expect(car.speed).toBe(0);
+  });
+
+  it('drives the same at 72, 90 and 10 frames a second', () => {
+    const track = createOval(0, 0);
+    const lap = (fps: number) => {
+      const car = new SlotCar(track.lanes[0]);
+      car.place(track.lanes[0], 0);
+      for (let i = 0; i < fps * 3; i++) car.update(1 / fps, 0.4);
+      return car.distance;
+    };
+    expect(lap(72)).toBeCloseTo(lap(90), 1);
+    expect(lap(10)).toBeCloseTo(lap(90), 1);
+  });
+
+  it('can be lapped at a steady part throttle, but not flat out', () => {
+    const track = createOval(0, 0);
+    const laps = (throttle: number, magnet: MagnetKind) => {
+      const car = new SlotCar(track.lanes[0]);
+      car.magnet = magnet;
+      car.place(track.lanes[0], 0);
+      for (let i = 0; i < 90 * 20; i++) if (!car.update(1 / 90, throttle)) return false;
+      return true;
+    };
+    expect(laps(0.42, 'none')).toBe(true);
+    expect(laps(0.52, 'standard')).toBe(true);
+    expect(laps(0.56, 'none')).toBe(false);
+    expect(laps(1, 'strong')).toBe(false);
+  });
+
+  it('ignores a resting finger and reaches full before the end of the pull', () => {
+    expect(throttleFromTrigger(0.03)).toBe(0);
+    expect(throttleFromTrigger(0.5)).toBeCloseTo(0.5, 1);
+    expect(throttleFromTrigger(0.98)).toBe(1);
+  });
+});

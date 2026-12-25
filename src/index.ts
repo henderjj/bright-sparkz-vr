@@ -5,7 +5,6 @@ import { patchSyncedAccessors } from './perf/synced-accessors.js';
 import { BodyHeightSystem } from './systems/body-height-system.js';
 import { CrewBotSystem } from './systems/crew-bot-system.js';
 import { CrewStatusSystem } from './systems/crew-status-system.js';
-import { DeckWalkSystem } from './systems/deck-walk-system.js';
 import { FrameRateSystem } from './systems/frame-rate-system.js';
 import { GameMenuSystem } from './systems/game-menu-system.js';
 import { GameSystem } from './systems/game-system.js';
@@ -16,6 +15,9 @@ import { OwnHandsSystem } from './systems/own-hands-system.js';
 import { patchPanelUiScan } from './systems/panel-ui-scan.js';
 import { PerfHudSystem } from './systems/perf-hud-system.js';
 import { PlatformSystem } from './systems/platform-system.js';
+import { RoomWalkSystem } from './systems/room-walk-system.js';
+import { SlotCarSystem } from './systems/slot-car-system.js';
+import { SparkSystem } from './systems/spark-system.js';
 import { StartScreenSystem } from './systems/start-screen-system.js';
 import { ThrowablesSystem } from './systems/throwables-system.js';
 
@@ -36,11 +38,15 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   // Before the throwables, which take its blocks in init.
   world.registerSystem(GameSystem);
   world.registerSystem(NetSystem);
-  world.registerSystem(DeckWalkSystem);
+  // Before the systems that hold things, so what a hand holds moves with the player this frame. A pull starts the frame
+  // after the squeeze, once they have had the chance to take the hand.
+  world.registerSystem(RoomWalkSystem);
   // After NetSystem, which updates the crew presence it shows.
   world.registerSystem(CrewStatusSystem);
-  // Add your game's systems here. Ones that hold a hand (handUse) go
-  // before the throwables, which skip hands already holding something.
+  // Systems that hold a hand (handUse) go before the throwables, which skip hands already holding something.
+  // After NetSystem, which knows this player's colour.
+  world.registerSystem(SlotCarSystem);
+  world.registerSystem(SparkSystem);
   world.registerSystem(ThrowablesSystem);
   // After the systems it drives; their scripted hands are functions of time, so a frame late costs nothing.
   world.registerSystem(CrewBotSystem);

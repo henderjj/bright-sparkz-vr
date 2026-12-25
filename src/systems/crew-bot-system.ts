@@ -10,7 +10,7 @@ import { frameDelta } from '../sim/frame-clock.js';
 type Vec3 = [number, number, number];
 type ThrowPhase = 'ready' | 'catching' | 'holding' | 'windup' | 'swing';
 
-/** Eye height, m, and how fast the bot walks about the deck, m/s. */
+/** Eye height, m, and how fast the bot walks about the floor, m/s. */
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 1.5;
 /** How long the bot holds a caught block before throwing it back, and the throw's wind-up and swing, ms. */

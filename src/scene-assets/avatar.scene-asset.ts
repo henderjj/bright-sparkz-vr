@@ -19,7 +19,7 @@ import { mergeParts, type Part, shade } from './lowpoly.js';
  *
  * The networked avatar (spike S4) is split into parts that move separately,
  * each one draw call: the head follows the remote headset; the torso hangs
- * below it and turns only with its heading; the legs stand on the deck below
+ * below it and turns only with its heading; the legs stand on the floor below
  * the torso and stretch to the head's height; each glove follows a
  * controller's grip pose. The stress-test dummy merges the same parts into
  * one mesh.

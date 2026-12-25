@@ -8,7 +8,7 @@
  * Crouching still crouches, and the crewmate sees the character's height
  * because poses are sent in scene space, offset included.
  *
- * - Your own height, standing (the default): no change, so the deck is where
+ * - Your own height, standing (the default): no change, so the floor is where
  *   the player's real floor is. Only a floor set far too low (eyes measured
  *   above `MAX_OWN_EYE`) is pulled down to that.
  * - A chosen height: eyes at that height less `EYES_BELOW_TOP`, whatever the

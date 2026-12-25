@@ -1,7 +1,9 @@
 import { type BufferGeometry, Mesh, MeshLambertMaterial, type Object3D, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import * as avatar from '../src/scene-assets/avatar.scene-asset.js';
-import * as deck from '../src/scene-assets/deck.scene-asset.js';
+import * as room from '../src/scene-assets/race-room.scene-asset.js';
+import * as car from '../src/scene-assets/slot-car.scene-asset.js';
+import { TABLE } from '../src/sim/play-area.js';
 import { coplanarOverlaps, describeOverlaps, trianglesOf } from './support/coplanar.js';
 
 /**
@@ -13,8 +15,14 @@ import { coplanarOverlaps, describeOverlaps, trianglesOf } from './support/copla
  * the world (seen from 5 m and further). Docs: docs/testing.md#z-fighting.
  */
 const DECK_GAP = 0.003;
-// oxlint-disable-next-line no-unused-vars -- the rule for models out in the world, for the first one added here
 const WORLD_GAP = 0.008;
+/**
+ * The 1:32 car, the track and its gantry are real toy size, where 3 mm is a
+ * tenth of a car. They are looked at from 0.2 to 2 m, where the headset's
+ * 24-bit depth buffer with a 5 cm near plane tells 0.005 mm apart at 2 m, so
+ * they get a rule of their own: 0.4 mm.
+ */
+const MINIATURE_GAP = 0.0004;
 
 const material = new MeshLambertMaterial({ vertexColors: true });
 function mesh(geometry: BufferGeometry, name: string): Mesh {
@@ -23,14 +31,14 @@ function mesh(geometry: BufferGeometry, name: string): Mesh {
   return m;
 }
 
-/** Faces flat on the deck, facing down into it, can never be seen. */
-const onDeck = (at: Vector3, n: Vector3) => n.y < -0.99 && Math.abs(at.y) < 0.005;
+/** Faces flat on the floor or the table, facing down into it, can never be seen. */
+const facingDown = (at: Vector3, n: Vector3) => n.y < -0.99 && (Math.abs(at.y) < 0.005 || Math.abs(at.y - TABLE.height) < 0.005);
 
-function expectNone(objects: Object3D[], gap: number, ignore?: (at: Vector3, n: Vector3) => boolean): void {
+function expectNone(objects: Object3D[], gap: number, ignore?: (at: Vector3, n: Vector3) => boolean, overlap = 2e-5): void {
   const found = coplanarOverlaps(
     objects.flatMap((o) => trianglesOf(o)),
     gap,
-    2e-5,
+    overlap,
     ignore,
   );
   expect(found.length, `faces sharing a plane:\n${describeOverlaps(found)}`).toBe(0);
@@ -39,15 +47,20 @@ function expectNone(objects: Object3D[], gap: number, ignore?: (at: Vector3, n: 
 describe('no faces that flicker through each other (z-fighting)', () => {
   // Add every new model here: static scenery with what stands on it, and
   // each moving prop in each of the poses it is drawn in.
-  it('on the play area: deck, rails, table, hoop and ground', () => {
-    expectNone([deck.createPlayArea()], DECK_GAP, onDeck);
+  it('in the race room', () => {
+    expectNone([room.createRoom()], WORLD_GAP, facingDown);
   });
 
-  it('in each prop that moves about the deck', () => {
-    const props: Object3D[] = [deck.createBlock(0), deck.createBlock(1)];
-    for (const prop of props) {
-      expectNone([prop], DECK_GAP);
-    }
+  it('on the table, the track and the gantry', () => {
+    expectNone([room.createTable()], MINIATURE_GAP, facingDown, 4e-6);
+  });
+
+  it('on the slot car', () => {
+    expectNone([car.createHypercar(0x2f6db3)], MINIATURE_GAP, undefined, 4e-6);
+  });
+
+  it('in each prop that moves about', () => {
+    for (const prop of [room.createBlock(0), room.createBlock(1)]) expectNone([prop], DECK_GAP);
   });
 
   it('on the crew', () => {

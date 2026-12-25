@@ -24,6 +24,44 @@ const onOff = (s: boolean) => (s ? '1' : '0');
  */
 export const LIVE_ITEMS: readonly LiveItem[] = [
   {
+    key: 'magnet',
+    label: 'Magnet',
+    options: [
+      ['none', 'None'],
+      ['standard', 'Standard'],
+      ['strong', 'Strong'],
+    ],
+    current: (s) => s.magnet,
+  },
+  {
+    key: 'throttleHand',
+    label: 'Throttle hand',
+    options: [
+      ['left', 'Left'],
+      ['right', 'Right'],
+    ],
+    current: (s) => s.throttleHand,
+  },
+  {
+    key: 'autoReturn',
+    label: 'After a crash',
+    options: [
+      ['0', 'By hand'],
+      ['1', 'After 5 s'],
+    ],
+    current: (s) => onOff(s.autoReturn),
+  },
+  {
+    key: 'sparks',
+    label: 'Sparks',
+    options: [
+      ['full', 'Full'],
+      ['reduced', 'Reduced'],
+      ['off', 'Off'],
+    ],
+    current: (s) => s.sparks,
+  },
+  {
     key: 'hud',
     label: 'Perf HUD (X)',
     options: [

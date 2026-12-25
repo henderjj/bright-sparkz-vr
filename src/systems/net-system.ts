@@ -44,7 +44,7 @@ import { frameDelta } from '../sim/frame-clock.js';
  * buffer a little in the past so they move smoothly. Poses are in scene
  * space. If your game has a moving vehicle, keep the vehicle still at the
  * origin and move the world round it instead, so poses stay in the
- * vehicle's space and the deck and crewmate never judder against each other.
+ * vehicle's space and the floor and crewmate never judder against each other.
  *
  * The start screen creates or joins a room (through `crewControls`);
  * `?room=ABCD` in the URL joins on load. With no room the game is solo and
@@ -148,7 +148,7 @@ export const netLink = {
   scriptedSqueeze: { left: false, right: false },
   /** A head pose to send instead of the camera's (the practice crewmate), or null. */
   headOverride: null as ((nowMs: number) => PoseSample) | null,
-  /** Where this player's feet are, m above the deck (0 unless your game lifts the player: a ladder, a lift). */
+  /** Where this player's feet are, m above the floor (0 unless your game lifts the player: a ladder, a lift). */
   feet: 0,
   /** Feet to send instead (the practice crewmate), or null. */
   feetOverride: null as ((nowMs: number) => number) | null,
@@ -778,7 +778,7 @@ export class NetSystem extends createSystem({}) {
     this.tmpQuat.set(r.head.qx, r.head.qy, r.head.qz, r.head.qw);
     this.tmpEuler.setFromQuaternion(this.tmpQuat, 'YXZ');
     this.torso.rotation.set(0, this.tmpEuler.y, 0);
-    // Legs stand on the deck (or wherever their feet are) under the torso
+    // Legs stand on the floor (or wherever their feet are) under the torso
     // and stretch or squash to reach it, so a crouching or seated crewmate
     // never sinks into the floor.
     const feet = Math.max(0, r.feet);

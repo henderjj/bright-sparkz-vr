@@ -8,7 +8,7 @@ import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHA
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
-import { resetBlocks, restartGame } from './game-system.js';
+import { knockCarOff, putCarBack, restartCar } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
 
 /** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
@@ -107,8 +107,8 @@ interface GameMenuDebug {
  *   muted, and the crewmate's voice on or muted (for this player only);
  * - You: coat colour as swatches, standing or seated play, and character
  *   height in 5 cm steps or the player's own;
- * - Sound and view: the settings that apply straight away (LIVE_ITEMS,
- *   src/live-settings.ts), kept in this browser;
+ * - Car, and Sound and view: the settings that apply straight away
+ *   (LIVE_ITEMS, src/live-settings.ts), kept in this browser;
  * - Game: start again; Practice: shortcuts straight to a situation to test;
  * - Back to start screen (leaves any crew) and Exit VR.
  */
@@ -176,12 +176,16 @@ export class GameMenuSystem extends createSystem({}) {
     });
     ui.on('menu-restart', () => {
       this.setOpen(false);
-      restartGame();
+      restartCar();
     });
     // Practice shortcuts: one per feature, straight to the situation a headset check needs.
-    ui.on('menu-blocks', () => {
+    ui.on('menu-crash', () => {
       this.setOpen(false);
-      resetBlocks();
+      knockCarOff();
+    });
+    ui.on('menu-put-back', () => {
+      this.setOpen(false);
+      putCarBack();
     });
     ui.on('menu-exit', () => {
       this.setOpen(false);

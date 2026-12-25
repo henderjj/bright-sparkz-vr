@@ -8,7 +8,7 @@
   LIVE_ITEMS in src/live-settings.ts). The crew section shows only in a crew.
   Game starts again; Practice holds shortcuts straight to a situation worth
   testing, one per feature, so a headset check never has to play its way
-  there (the starter has one: blocks back on the table).
+  there (the car: knock it off the track, and put it back).
 -->
 <style>
   .root {
@@ -200,6 +200,46 @@
   </div>
 
   <div class="section">
+    <div class="section-title">CAR</div>
+    <div id="row-magnet" class="setting">
+      <div id="row-magnet-label" class="label">Setting</div>
+      <div id="row-magnet-choices" class="choices">
+        <Button id="row-magnet-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-magnet-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-magnet-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-magnet-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-throttleHand" class="setting">
+      <div id="row-throttleHand-label" class="label">Setting</div>
+      <div id="row-throttleHand-choices" class="choices">
+        <Button id="row-throttleHand-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-throttleHand-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-throttleHand-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-throttleHand-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-autoReturn" class="setting">
+      <div id="row-autoReturn-label" class="label">Setting</div>
+      <div id="row-autoReturn-choices" class="choices">
+        <Button id="row-autoReturn-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-autoReturn-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-autoReturn-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-autoReturn-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-sparks" class="setting">
+      <div id="row-sparks-label" class="label">Setting</div>
+      <div id="row-sparks-choices" class="choices">
+        <Button id="row-sparks-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sparks-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sparks-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sparks-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
     <div class="section-title">YOU</div>
     <div class="setting">
       <div class="label">Coat colour</div>
@@ -265,7 +305,7 @@
   <div class="section">
     <div class="section-title">GAME</div>
     <div class="setting">
-      <div class="label">Start again</div>
+      <div class="label">Car on the grid</div>
       <div class="choices">
         <Button id="menu-restart" class="choice" size="sm" variant="secondary">Restart</Button>
       </div>
@@ -274,9 +314,10 @@
   <div class="section">
     <div class="section-title">PRACTICE</div>
     <div class="setting">
-      <div class="label">Blocks</div>
+      <div class="label">Crash</div>
       <div class="choices">
-        <Button id="menu-blocks" class="choice" size="sm" variant="secondary">Back on the table</Button>
+        <Button id="menu-crash" class="choice" size="sm" variant="secondary">Knock it off</Button>
+        <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
       </div>
     </div>
   </div>

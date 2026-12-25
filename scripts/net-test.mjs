@@ -14,12 +14,9 @@
  * - voice (spike S5): Chromium's fake microphone (a periodic beep) reaches the
  *   crewmate, muting silences it, and the loopback route starts;
  * - throwing and catching (spike S7): the two players throw a block back
- *   and forth across the deck; catches that look caught on the catcher's
+ *   and forth across the table; catches that look caught on the catcher's
  *   side stay caught, and the thrower sees the block in the catcher's hand,
  *   on a clean link and at 150 ms RTT;
- * - host authority: a block either player throws through the hoop scores
- *   once, on the host, and both see the score; the guest's Restart restarts
- *   both;
  * - the crew lifecycle (spike S10): stepping away, going quiet and a broken
  *   connection;
  * - the practice crewmate catches the player's throws and throws them back.
@@ -433,7 +430,7 @@ const throwLoop = ([mine, other, seed, first, durationMs]) => {
 
 /**
  * The two players throw block 0 back and forth with scripted right hands:
- * the host stands at the near end (right), the guest by the table (left),
+ * the host stands behind the start (right), the guest leans over the table (left),
  * about 2.3 m apart. Each throw aims within 8 cm of
  * the other player's catch spot with a 0.5 s flight; each catcher holds
  * its hand within 10 cm of its spot and squeezes when the block, as drawn on
@@ -452,8 +449,8 @@ async function waitForPoses(pages, count = 30) {
 }
 
 async function throwAndCatch(host, guest, seconds) {
-  const HOST_SPOT = [0.6, 1.2, 1.4];
-  const GUEST_SPOT = [-0.6, 1.3, -0.6];
+  const HOST_SPOT = [0.6, 1.2, 0.9];
+  const GUEST_SPOT = [-0.6, 1.3, -1.1];
   await host.page.evaluate(throwLoop, [HOST_SPOT, GUEST_SPOT, 12345, true, seconds * 1000]);
   await guest.page.evaluate(throwLoop, [GUEST_SPOT, HOST_SPOT, 54321, false, seconds * 1000]);
   await waitFor(
@@ -481,7 +478,7 @@ function checkThrows(label, r, maxSlide) {
   const catches = r.host.catches + r.guest.catches;
   const kept = r.host.kept + r.guest.kept;
   const throws = r.host.throws + r.guest.throws;
-  const detail = `${throws} throws, ${catches} caught (host ${r.host.catches}, guest ${r.guest.catches}), ${kept} kept, ${r.host.misses + r.guest.misses} missed, ${r.host.pickups + r.guest.pickups} picked up off the deck`;
+  const detail = `${throws} throws, ${catches} caught (host ${r.host.catches}, guest ${r.guest.catches}), ${kept} kept, ${r.host.misses + r.guest.misses} missed, ${r.host.pickups + r.guest.pickups} picked up again`;
   check(`Throws are caught (${label})`, throws >= 6 && catches >= 0.6 * throws && r.host.catches > 0 && r.guest.catches > 0, detail);
   check(`Catches that look caught stay caught (${label})`, catches > 0 && kept >= 0.9 * catches, detail);
   const heldError = Math.max(r.host.maxHeldError, r.guest.maxHeldError);
@@ -503,85 +500,6 @@ function checkThrows(label, r, maxSlide) {
     median < maxSlide,
     `median slide ${(median * 100).toFixed(0)} cm (limit ${(maxSlide * 100).toFixed(0)} cm), worst ${(worst * 100).toFixed(0)} cm over ${slides.length} hand-overs`,
   );
-}
-
-/**
- * Host authority: the guest throws block 0 through the hoop (a scripted
- * hand), the host counts the point and both boards show it; then the host
- * throws one, and the guest's menu Restart puts both back to nought.
- */
-/** Where block 0 lies, as the host (the authority) sees it. */
-const blockPos = () => window.__throw.objects()[0].pos;
-
-const throwThroughHoop = (p) => {
-  const T = window.__throw;
-  // Mirrors HOOP in src/sim/play-area.ts.
-  const hoop = [0, 2.0, -2.6];
-  const swing = 0.15,
-    flight = 0.35,
-    total = swing + flight,
-    g = 9.81;
-  const v = [(hoop[0] - p[0]) / total, (hoop[1] - p[1] + 0.5 * g * flight * flight) / total, (hoop[2] - p[2]) / total];
-  let t0 = 0;
-  T.setTestHand('right', (now) => {
-    if (!t0) t0 = now;
-    const t = (now - t0) / 1000;
-    if (t > 2) return null;
-    if (t < 0.3) return { x: p[0], y: p[1], z: p[2], squeeze: t > 0.1 };
-    const s = Math.min(t - 0.3, 0.3);
-    return { x: p[0] + v[0] * s, y: p[1] + v[1] * s, z: p[2] + v[2] * s, squeeze: t - 0.3 < swing };
-  });
-  setTimeout(() => T.setTestHand('right', null), 2500);
-};
-
-async function scoreChecks(host, guest) {
-  const scores = () => Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__game.score)));
-  const [h0] = await scores();
-  // Both put their blocks back on the table; the guest's hand takes block 0 from there.
-  await Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__game.resetBlocks())));
-  await guest.page.waitForTimeout(1500);
-  await guest.page.evaluate(throwThroughHoop, await host.page.evaluate(blockPos));
-  const guestPoint = await waitFor(
-    "the guest's point",
-    async () => {
-      const s = await scores();
-      return s[0] === h0 + 1 && s[1] === h0 + 1 ? s : null;
-    },
-    8000,
-  ).catch(() => null);
-  check(
-    'A block the guest throws through the hoop scores once, on the host, and both see it',
-    guestPoint !== null,
-    `scores ${JSON.stringify(guestPoint ?? (await scores()))} from ${h0}`,
-  );
-  // The block ended with the guest, who threw it: the host's hand takes it back from where it lies.
-  await host.page.waitForTimeout(2500);
-  const lying = await host.page.evaluate(blockPos);
-  await host.page.evaluate(throwThroughHoop, lying);
-  const hostPoint = await waitFor(
-    "the host's point",
-    async () => {
-      const s = await scores();
-      return s[0] === h0 + 2 && s[1] === h0 + 2 ? s : null;
-    },
-    8000,
-  ).catch(() => null);
-  check(
-    'A block the host throws through the hoop scores, and the guest sees it',
-    hostPoint !== null,
-    `scores ${JSON.stringify(hostPoint ?? (await scores()))}`,
-  );
-  await host.page.waitForTimeout(2500);
-  await guest.page.evaluate(() => window.__gameMenu.click('menu-restart'));
-  const restarted = await waitFor(
-    'the restart',
-    async () => {
-      const s = await scores();
-      return s[0] === 0 && s[1] === 0 ? s : null;
-    },
-    5000,
-  ).catch(() => null);
-  check("The guest's Restart restarts the game for both", restarted !== null, `scores ${JSON.stringify(restarted ?? (await scores()))}`);
 }
 
 async function lobbyChecks(browser, host, guest) {
@@ -906,8 +824,8 @@ async function botChecks(browser) {
   const bot = await openPlayer(browser, 'room=BOTS&bot=1');
   await waitFor('the bot to join', async () => (await state(me.page)) === 'connected' && (await state(bot.page)) === 'connected');
 
-  // The player stands at the near end of the deck, facing the table.
-  const HEAD = [0, 1.6, 0.9];
+  // The player stands at the table, facing the crewmate across it.
+  const HEAD = [0, 1.6, 0.1];
   await me.page.evaluate(
     (head) =>
       window.__net.setTestPose({
@@ -1188,7 +1106,6 @@ async function main() {
       crews ? `Ann sees "${crews[0].browser} on ${crews[0].os}, mic ${crews[0].mic}"` : '',
     );
 
-    await scoreChecks(a, b);
     await lobbyChecks(browser, a, b);
 
     const motion = await measureMotion(a, b, 3);
@@ -1225,7 +1142,6 @@ async function main() {
     const throwsLocal = await throwAndCatch(b, a2, 14);
     report.throwsLocal = throwsLocal;
     checkThrows('local network', throwsLocal, 0.12);
-    await scoreChecks(b, a2);
     await lifecycleChecks(b, a2);
     await a2.context.close();
     await b.context.close();
