@@ -729,7 +729,7 @@ async function lobbyChecks(browser, host, guest) {
       lit90Before: before,
       lit72: m.selected('row-hz-0'),
       hz: window.__settings.hz,
-      stored: localStorage.getItem('coop-vr.settings'),
+      stored: localStorage.getItem('bright-sparkz.settings'),
     };
   });
   check(
@@ -746,7 +746,7 @@ async function lobbyChecks(browser, host, guest) {
       shown: m.text('height-value'),
       height: window.__body.state.choice.height,
       ownLit: m.selected('height-own'),
-      stored: localStorage.getItem('coop-vr.settings'),
+      stored: localStorage.getItem('bright-sparkz.settings'),
     };
     m.click('height-own');
     result.backToOwn = window.__body.state.choice.height === 0 && m.selected('height-own');
@@ -775,7 +775,7 @@ async function lobbyChecks(browser, host, guest) {
     shadows: window.__settings.shadows,
     hz: window.__settings.hz,
     url: location.search,
-    stored: localStorage.getItem('coop-vr.settings'),
+    stored: localStorage.getItem('bright-sparkz.settings'),
     shown: document.getElementById('setting-shadows').value,
   }));
   check(
