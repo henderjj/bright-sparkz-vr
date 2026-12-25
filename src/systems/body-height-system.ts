@@ -10,9 +10,9 @@ export const body = {
   choice: { height: settings.height, seated: settings.seated } as BodyChoice,
   /** How far the player's rig is raised (+) or lowered (-), m. */
   offset: 0,
-  /** This player's upright eye height on the deck, offset included, m (NaN until measured in VR). */
+  /** This player's upright eye height on the floor, offset included, m (NaN until measured in VR). */
   eye: Number.NaN,
-  /** The crewmate's upright eye height on the deck, as drawn, m (NaN with no crewmate). */
+  /** The crewmate's upright eye height on the floor, as drawn, m (NaN with no crewmate). */
   crewEye: Number.NaN,
   /** Set by chooseBody: measure again and move straight to the new height. */
   changed: false,
@@ -94,7 +94,7 @@ export class BodyHeightSystem extends createSystem({}) {
       }
       return;
     }
-    // Measured from their feet, in case your game lifts them off the deck (netLink.feet).
+    // Measured from their feet, in case your game lifts them off the floor (netLink.feet).
     this.crew.push(netLink.remote.head.py - netLink.remote.feet, delta);
     body.crewEye = this.crew.upright;
   }

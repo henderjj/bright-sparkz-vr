@@ -9,17 +9,18 @@
  *     a controller ray, and works the game menu (Y) with the ray;
  *  1. checks this player's own hands are drawn and posed by the controller
  *     (flat, fist, point, thumbs-up);
- *  1b. walks the deck with the thumbstick from off the room's centre and
- *     checks the head stops at the rails, then snap turns about the head;
+ *  1b. walks with the thumbstick from off the room's centre and checks the
+ *     head stops at the table and the wall, then snap turns about the head,
+ *     and pulls the player along by the grip;
  *  1c. picks a character height and seated play and checks the eyes and
  *     hands are raised to it;
  *  2. checks the 90 Hz request ran and the platform report (spike S8);
- *  3. checks the blocks rest on the table;
- *  4. grabs a block with the right controller's squeeze, lifts and drops it,
- *     and pulls one out of a pile without flinging the others;
- *  5. throws a block through the hoop (a scripted hand) and checks the score,
- *     then restarts from the game menu;
- *  6. switches to tracked hands (spike S9) and picks up a block with a pinch;
+ *  3. drives the car with the trigger, and lets it coast to a stop;
+ *  4. drives too fast into a bend: the car slides, sparks and comes off, a
+ *     ring marks the place, and it settles on the table;
+ *  5. lifts the car out by hand, sees the ghost car over the slot, drops it
+ *     in, drops it beside the track, and restarts from the game menu;
+ *  6. switches to tracked hands (spike S9) and picks the car up with a pinch;
  *  7. checks the perf CSV has rows, then re-enters XR with the frame-rate
  *     API removed, as desktop Chrome and Edge over Link may have it, and
  *     checks the game measures the refresh rate instead; IWSDK's controller
@@ -73,13 +74,10 @@ function ask(request) {
   return JSON.parse(text);
 }
 
-// Mirrors src/sim/play-area.ts and src/scene-assets/deck.scene-asset.ts.
-const DECK_HALF_WIDTH = 1.5;
-const DECK_HALF_LENGTH = 2.0;
-const TABLE = { x: 0, z: -1.2, height: 0.8, halfW: 0.5, halfD: 0.25 };
-const HOOP = { x: 0, y: 2.0, z: -2.6 };
-const BLOCK_COUNT = 6;
-const SQUEEZE = 1; // gamepad button index for proximity grab
+// Mirrors src/sim/play-area.ts.
+const TABLE = { x: 0, z: -1.25, height: 0.8, halfW: 1.6, halfD: 0.8 };
+const TRIGGER = 0; // gamepad button indices
+const SQUEEZE = 1;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -202,21 +200,6 @@ async function waitFor(label, fn, timeoutMs = 60000, intervalMs = 500) {
   throw lastError?.stalled ? stalled(message) : new Error(message);
 }
 
-function findEntity(name) {
-  const { result } = iwsdk(['ecs', 'find'], { namePattern: name, limit: 5 });
-  return result.entities.find((entity) => entity.name === name);
-}
-
-function position(entityIndex) {
-  const { result } = iwsdk(['ecs', 'query'], { entityIndex, components: ['Transform'] });
-  return result.components.find((c) => c.componentId === 'Transform').values.position;
-}
-
-function grabbedNames() {
-  const { result } = iwsdk(['ecs', 'find'], { withComponents: ['Grabbed'], limit: 10 });
-  return result.entities.map((entity) => entity.name);
-}
-
 /**
  * Controller poses are in the XR origin's space; the origin can drift from the
  * world origin (locomotion), so convert world targets into it.
@@ -228,8 +211,7 @@ function toOrigin(p) {
 
 const fmt = (p) => p.map((v) => v.toFixed(3)).join(', ');
 const onTable = (p) =>
-  Math.abs(p[0] - TABLE.x) < TABLE.halfW && Math.abs(p[2] - TABLE.z) < TABLE.halfD && p[1] > TABLE.height && p[1] < TABLE.height + 0.3;
-const aboard = (p) => Math.abs(p[0]) < DECK_HALF_WIDTH + 0.05 && Math.abs(p[2]) < DECK_HALF_LENGTH + 0.05 && p[1] > -0.02 && p[1] < 2.5;
+  Math.abs(p[0] - TABLE.x) < TABLE.halfW && Math.abs(p[2] - TABLE.z) < TABLE.halfD && p[1] > TABLE.height && p[1] < TABLE.height + 0.1;
 
 async function ensureRuntime() {
   console.log('Starting (or attaching to) the headless dev runtime...');
@@ -609,10 +591,13 @@ async function main() {
   }
   iwsdk(['xr', 'set-device-state'], {});
 
-  // 1b. Thumbstick walking stops the head at the rails wherever the player
-  //     stands in their room: here 0.8 m behind and 0.5 m left of its middle.
-  const walk = evalInApp('window.__deckWalk.bounds');
-  const walkHead = () => evalInApp('window.__deckWalk.head()');
+  // 1b. Thumbstick walking stops the head at the table and the walls wherever
+  //     the player stands in their room: here 0.8 m behind and 0.5 m left of its middle.
+  const walk = evalInApp('window.__walk.bounds');
+  const wallX = walk.x + walk.halfWidth;
+  // Mirrors TABLE_MARGIN in src/sim/room-walk.ts.
+  const edgeZ = TABLE.z + TABLE.halfD + 0.2;
+  const walkHead = () => evalInApp('window.__walk.head()');
   const thumbstick = (device, x, y) =>
     iwsdk(['xr', 'set-gamepad-state'], {
       device,
@@ -625,20 +610,20 @@ async function main() {
   iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: -0.5, y: 1.4, z: -3 } });
   await sleep(300);
   thumbstick('controller-left', 0, -1);
-  const atBow = await waitFor(
-    'walk to the far end',
+  const atTable = await waitFor(
+    'walk to the table',
     () => {
       const p = walkHead();
-      return p[2] < -walk.halfLength + 0.01 && p;
+      return p[2] < edgeZ + 0.01 && p;
     },
     8000,
   ).catch(() => walkHead());
   thumbstick('controller-left', 1, 0);
-  const atStarboard = await waitFor(
-    'walk to the right rail',
+  const atWall = await waitFor(
+    'walk to the right wall',
     () => {
       const p = walkHead();
-      return p[0] > walk.halfWidth - 0.01 && p;
+      return p[0] > wallX - 0.01 && p;
     },
     8000,
   ).catch(() => walkHead());
@@ -646,11 +631,9 @@ async function main() {
   const stopped = walkHead();
   thumbstick('controller-left', 0, 0);
   check(
-    'Walking takes the head to the far and right rails from off the room centre, and no further',
-    Math.abs(atBow[2] + walk.halfLength) < 0.02 &&
-      Math.abs(stopped[0] - walk.halfWidth) < 0.02 &&
-      Math.abs(stopped[2] + walk.halfLength) < 0.02,
-    `head at the far end ${fmt(atBow)}, at the right rail ${fmt(atStarboard)}, stopped at ${fmt(stopped)}; bounds ±${walk.halfWidth} × ±${walk.halfLength}`,
+    'Walking takes the head to the table and along it to the wall, and no further',
+    Math.abs(atTable[2] - edgeZ) < 0.02 && Math.abs(stopped[0] - wallX) < 0.02 && Math.abs(stopped[2] - edgeZ) < 0.02,
+    `head at the table ${fmt(atTable)}, at the right wall ${fmt(atWall)}, stopped at ${fmt(stopped)}; table edge ${edgeZ.toFixed(2)}, wall ${wallX.toFixed(2)}`,
   );
   thumbstick('controller-right', 1, 0);
   await sleep(300);
@@ -661,8 +644,34 @@ async function main() {
     Math.abs(snapped.yaw + Math.PI / 4) < 0.01 && Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) < 0.01,
     `yaw ${((snapped.yaw * 180) / Math.PI).toFixed(0)}°, head moved ${(Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) * 100).toFixed(1)} cm`,
   );
-  // Back to the middle of the deck for the checks below, which place hands in room space.
-  evalInApp('(window.__debug.world.player.position.set(0, 0, 0), window.__debug.world.player.rotation.set(0, 0, 0), true)');
+  // Back to the start for the checks below, which place hands in room space.
+  const home = () =>
+    evalInApp('(window.__debug.world.player.position.set(0, 0, 0), window.__debug.world.player.rotation.set(0, 0, 0), true)');
+  home();
+  iwsdk(['xr', 'set-transform'], { device: 'headset', position: { x: 0, y: 1.6, z: 0 } });
+
+  // Pulling: squeeze on empty space, move the hand 30 cm left, and the player goes 30 cm right.
+  const squeeze = (device, value) => iwsdk(['xr', 'set-gamepad-state'], { device, buttons: [{ index: SQUEEZE, value }] });
+  iwsdk(['xr', 'set-transform'], { device: 'controller-left', position: { x: 0, y: 1.2, z: -0.2 } });
+  await sleep(300);
+  const beforePull = walkHead();
+  squeeze('controller-left', 1);
+  await waitFor('the pull to start', () => evalInApp('window.__walk.pulling().includes("left")'), 5000).catch(() => null);
+  iwsdk(['xr', 'animate-to'], { device: 'controller-left', position: { x: -0.3, y: 1.2, z: -0.2 }, duration: 0.6 });
+  // A moment still, so letting go doesn't flick.
+  await sleep(1500);
+  const pulled = walkHead();
+  squeeze('controller-left', 0);
+  await waitFor('the pull to end', () => evalInApp('window.__walk.pulling().length') === 0, 5000).catch(() => null);
+  check(
+    'Squeezing empty space and pulling slides the player the other way, at the same height',
+    Math.abs(pulled[0] - beforePull[0] - 0.3) < 0.03 &&
+      Math.abs(pulled[1] - beforePull[1]) < 0.01 &&
+      Math.abs(pulled[2] - beforePull[2]) < 0.03,
+    `head from ${fmt(beforePull)} to ${fmt(pulled)}`,
+  );
+  await sleep(500);
+  home();
 
   // 1c. Character height and seated play: a chosen height puts the eyes at
   //     it, seated play lifts a seated player to standing eye height, and
@@ -733,137 +742,142 @@ async function main() {
       : 'none',
   );
 
-  // 3. Blocks rest on the table.
-  const blocks = [];
-  for (let i = 1; i <= BLOCK_COUNT; i++) {
-    blocks.push(await waitFor(`Block ${i}`, () => findEntity(`Block ${i}`)));
-  }
-  await sleep(2500);
-  const settled = blocks.map((b) => position(b.entityIndex));
-  const allOnTable = settled.every(onTable);
-  check('The blocks rest on the table', allOnTable, allOnTable ? '' : settled.map(fmt).join(' | '));
-  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 1.2, z: -2 } });
-  await sleep(300);
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-play-area.png'], {});
-  iwsdk(['xr', 'set-device-state'], {});
-
-  // 4. Grab a block from the table, lift it, drop it on the open deck.
-  const start = settled[0];
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin(start), duration: 0.4 });
-  iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: SQUEEZE, value: 1 }] });
-  const grabbedName = await waitFor('Grabbed tag', () => grabbedNames().find((n) => n.startsWith('Block')), 3000).catch(() => null);
-  check('Squeeze grabs a block', grabbedName !== null, `grabbed: [${grabbedNames().join(', ')}]`);
-  const block = (blocks.find((b) => b.name === grabbedName) ?? blocks[0]).entityIndex;
-  const lift = { x: 0.1, y: 1.2, z: -0.6 };
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin([lift.x, lift.y, lift.z]), duration: 0.6 });
+  // 3. The trigger is the throttle.
+  const car = () => evalInApp('({ ...window.__car.state(), place: window.__car.place, at: window.__car.position() })');
+  const trigger = (value) =>
+    iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: TRIGGER, value, touched: value > 0 }] });
+  evalInApp('(window.__car.restart(), true)');
+  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 0.8, z: -1.2 } });
   await sleep(500);
-  const held = position(block);
-  // The grab keeps the block's offset from the grip point, so allow 20 cm.
-  check('Held block follows the controller', Math.hypot(held[0] - lift.x, held[1] - lift.y, held[2] - lift.z) < 0.2, `pos ${fmt(held)}`);
-  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 0.6, z: -0.6 } });
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-holding-block.png'], {});
-  // Lower it over the open deck and let go with the hand still.
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin([0.1, 0.5, -0.6]), duration: 0.6 });
-  await sleep(800);
-  iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: SQUEEZE, value: 0 }] });
-  await sleep(300);
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: { x: 0.3, y: 1.0, z: 0.2 }, duration: 0.6 });
-  const landed = await waitFor(
-    'block to land',
+  const grid = car();
+  check('The car waits on the grid', grid.place === 'slot' && grid.speed === 0 && onTable(grid.at), `at ${fmt(grid.at)}`);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-race-room.png'], {});
+  trigger(0.4);
+  const driven = await waitFor(
+    'the car to drive off',
     () => {
-      const p = position(block);
-      return p[1] < 0.12 && aboard(p) ? p : null;
+      const c = car();
+      return c.speed > 0.5 && c.distance > grid.distance + 0.2 && c;
     },
-    5000,
-  ).catch(() => null);
-  check('Released block is no longer grabbed', !grabbedNames().includes(grabbedName));
-  check('Released block lands on the deck', landed !== null, `pos ${fmt(landed ?? position(block))}`);
-
-  // 4b. Pull the bottom block out of a pile: the held block must not bat its
-  //     neighbours away (on slow frames it used to fling them at 50+ m/s).
-  evalInApp(
-    `(() => { for (let i = 0; i < ${BLOCK_COUNT}; i++) window.__throw.place(i, (i % 2) * 0.11 - 0.05, 0.06 + Math.floor(i / 2) * 0.105, 0.3); return 1; })()`,
-  );
-  await sleep(2500);
-  const bottom = evalInApp('window.__throw.objects()[0].pos');
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin(bottom), duration: 0.3 });
-  await sleep(800);
-  evalInApp(`(() => {
-    window.__pile = { fastest: 0, flung: 0 };
-    const tick = () => {
-      for (const b of window.__throw.objects()) {
-        if (!b.heldBy) {
-          window.__pile.fastest = Math.max(window.__pile.fastest, b.speed);
-          if (b.pos[1] > 1.5 || Math.abs(b.pos[0]) > ${DECK_HALF_WIDTH + 0.05}) window.__pile.flung++;
-        }
-      }
-      window.__pile.frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return true;
-  })()`);
-  iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: SQUEEZE, value: 1 }] });
-  // Pulled half a second after the grip, so the blocks above drop while the
-  // emulator's frames are uneven: their speed used to be measured from the
-  // drawn position and read 7-15 m/s for a 1 m/s drop (now Havok's velocity).
-  await sleep(500);
-  const pulledBy = evalInApp('window.__throw.objects()[0].heldBy');
-  iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin([0.1, 1.2, -0.6]), duration: 0.6 });
-  await sleep(2000);
-  const pile = evalInApp('(cancelAnimationFrame(window.__pile.frame), window.__pile)');
-  iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: SQUEEZE, value: 0 }] });
-  await sleep(500);
+    10000,
+    100,
+  ).catch(() => car());
+  trigger(0);
+  const stopped2 = await waitFor(
+    'the car to stop',
+    () => {
+      const c = car();
+      return c.speed === 0 && c;
+    },
+    15000,
+  ).catch(() => car());
   check(
-    'Pulling a block out of a pile leaves the others in place',
-    pulledBy === 'right' && pile.fastest < 8 && pile.flung === 0,
-    `held by ${pulledBy}, fastest neighbour ${pile.fastest.toFixed(1)} m/s, ${pile.flung} samples off the deck`,
+    'The trigger drives the car, and letting go stops it in its slot',
+    driven.speed > 0.5 && driven.place === 'slot' && stopped2.speed === 0 && stopped2.place === 'slot',
+    `${driven.speed.toFixed(2)} m/s at ${driven.distance.toFixed(2)} m, then ${stopped2.speed} m/s at ${stopped2.distance.toFixed(2)} m`,
   );
-  evalInApp('(window.__game.resetBlocks(), true)');
+
+  // 4. Full throttle takes it off at the first bend, sparking. The page keeps
+  //    count, so nothing that passes between two looks is missed.
+  const before = evalInApp('({ crashes: window.__car.crashes, made: window.__sparks.made })');
+  evalInApp('(window.__car.restart(), true)');
+  trigger(1);
+  await waitFor('the car to come off', () => evalInApp('window.__car.crashes') > before.crashes, 15000, 100).catch(() => null);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-crash.png'], {});
+  trigger(0);
+  const settled = await waitFor(
+    'the car to settle',
+    async () => {
+      const a = car();
+      await sleep(400);
+      const b = car();
+      return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]) < 0.002 && b;
+    },
+    20000,
+  ).catch(() => car());
+  const crash = evalInApp(
+    '({ crashes: window.__car.crashes, made: window.__sparks.made, most: window.__sparks.most, ring: window.__car.shown().ring })',
+  );
+  check(
+    'Full throttle into a bend takes the car off, and it settles on the table with a ring where it left',
+    crash.crashes === before.crashes + 1 && settled.place === 'loose' && onTable(settled.at) && crash.ring,
+    `${settled.place} at ${fmt(settled.at)}, ring ${crash.ring}`,
+  );
+  check(
+    'It sparks pulling away and throws a shower as it leaves, never more than 300 at once',
+    crash.made - before.made > 100 && crash.most <= 300,
+    `${crash.made - before.made} sparks, ${crash.most} at once`,
+  );
+
+  // 5. Lifted out by hand, held over the slot, dropped in.
+  evalInApp('(window.__car.restart(), true)');
+  await sleep(300);
+  const start = car();
+  const handAt = (p, duration = 0.4) => iwsdk(['xr', 'animate-to'], { device: 'controller-right', position: toOrigin(p), duration });
+  const place = (want) => waitFor(`the car to be ${want}`, () => evalInApp('window.__car.place') === want, 5000, 200).catch(() => null);
+  handAt(start.at);
+  await sleep(900);
+  squeeze('controller-right', 1);
+  await place('held');
+  const lifted = [start.at[0] - 0.05, start.at[1] + 0.3, start.at[2] + 0.1];
+  handAt(lifted);
+  await sleep(1200);
+  const up = { ...car(), ghost: evalInApp('window.__car.shown().ghost') };
+  handAt([start.at[0] - 0.05, start.at[1] + 0.02, start.at[2]]);
+  await waitFor('the ghost car', () => evalInApp('window.__car.shown().ghost'), 5000, 200).catch(() => null);
+  await sleep(600);
+  const over = { ...car(), ghost: evalInApp('window.__car.shown().ghost') };
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-ghost.png'], {});
+  squeeze('controller-right', 0);
+  await place('slot');
+  const back = car();
+  check(
+    'A hand lifts the car out; held over the slot a ghost shows where it goes, and letting go drops it in',
+    up.place === 'held' &&
+      Math.hypot(up.at[0] - lifted[0], up.at[1] - lifted[1], up.at[2] - lifted[2]) < 0.05 &&
+      !up.ghost &&
+      over.ghost &&
+      back.place === 'slot' &&
+      back.speed === 0 &&
+      Math.abs(back.distance - start.distance + 0.05) < 0.02,
+    `${up.place} at ${fmt(up.at)}, ghost ${up.ghost} then ${over.ghost}, back in the ${back.place} ${((back.distance - start.distance) * 100).toFixed(1)} cm on`,
+  );
+  // Let go beside the track, it lies there until it is put back.
+  handAt(back.at);
+  await sleep(900);
+  squeeze('controller-right', 1);
+  await place('held');
+  handAt([back.at[0], back.at[1] + 0.08, back.at[2] + 0.22]);
   await sleep(1500);
-
-  // 5. A block thrown through the hoop scores a point (the host decides);
-  //    the game menu's Restart puts the score back to nought and the blocks
-  //    back on the table. The throw is scripted: the emulator's controller
-  //    can't swing an arm reliably at CI frame rates.
-  const scoreBefore = evalInApp('window.__game.score');
-  evalInApp(`(() => {
-    const p = window.__throw.objects()[1].pos;
-    // A 0.15 s swing, let go still moving, then 0.35 s of flight to the hoop's middle.
-    const swing = 0.15, flight = 0.35, total = swing + flight, g = 9.81;
-    const v = [(${HOOP.x} - p[0]) / total, (${HOOP.y} - p[1] + 0.5 * g * flight * flight) / total, (${HOOP.z} - p[2]) / total];
-    let t0 = 0;
-    window.__throw.setTestHand('right', (now) => {
-      if (!t0) t0 = now;
-      const t = (now - t0) / 1000;
-      if (t < 0.3) return { x: p[0], y: p[1], z: p[2], squeeze: t > 0.1 };
-      const s = Math.min(t - 0.3, 0.3);
-      return { x: p[0] + v[0] * s, y: p[1] + v[1] * s, z: p[2] + v[2] * s, squeeze: t - 0.3 < swing };
-    });
-    return true;
-  })()`);
-  const scored = await waitFor('a point', () => evalInApp('window.__game.score') > scoreBefore, 6000).catch(() => false);
-  evalInApp("(window.__throw.setTestHand('right', null), true)");
-  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 1, y: 1.2, z: -2 } });
-  await sleep(500);
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-scored.png'], {});
-  check(
-    'A block thrown through the hoop scores a point',
-    scored,
-    `score ${scoreBefore} → ${evalInApp('window.__game.score')}, block at ${fmt(evalInApp('window.__throw.objects()[1].pos'))}`,
-  );
+  squeeze('controller-right', 0);
+  await place('loose');
+  await sleep(1500);
+  const beside = car();
+  check('Let go beside the track, the car drops onto the table', beside.place === 'loose' && onTable(beside.at), `at ${fmt(beside.at)}`);
   iwsdk(['xr', 'set-device-state'], {});
   await menuButtonPress();
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-menu.png'], {});
+  await rayClick(elementPosition('menu-panel', 'row-magnet-0'));
+  const magnet = evalInApp('window.__settings.magnet');
+  await rayClick(elementPosition('menu-panel', 'row-magnet-1'));
   await rayClick(elementPosition('menu-panel', 'menu-restart'));
-  await sleep(1500);
-  const restarted = {
-    score: evalInApp('window.__game.score'),
-    open: evalInApp('window.__gameMenu.open'),
-    blocks: evalInApp('window.__throw.objects().map((o) => o.pos)'),
-  };
+  const restarted = await waitFor(
+    'the restart',
+    () => {
+      const c = car();
+      return c.place === 'slot' && c;
+    },
+    5000,
+  ).catch(() => car());
+  const open = evalInApp('window.__gameMenu.open');
   check(
-    'Restart in the game menu puts the score to nought and the blocks back on the table',
-    restarted.score === 0 && !restarted.open && restarted.blocks.every(onTable),
-    `score ${restarted.score}, menu ${restarted.open ? 'open' : 'closed'}, ${restarted.blocks.filter(onTable).length}/${BLOCK_COUNT} on the table`,
+    'The game menu takes the magnet out, and Restart puts the car on the grid without the trigger driving it off',
+    magnet === 'none' &&
+      evalInApp('window.__settings.magnet') === 'standard' &&
+      !open &&
+      restarted.place === 'slot' &&
+      Math.abs(restarted.distance - grid.distance) < 0.001,
+    `magnet ${magnet}, car in the ${restarted.place} at ${restarted.distance.toFixed(3)} m, menu ${open ? 'open' : 'closed'}`,
   );
   iwsdk(['xr', 'set-device-state'], {});
 
@@ -888,15 +902,14 @@ async function main() {
     });
   };
   const rightOffset = handOffset('right');
-  const tableBlock = evalInApp('window.__throw.objects()[2].pos');
-  handTo('right', tableBlock, 0.5, rightOffset);
+  handTo('right', car().at, 0.5, rightOffset);
   await sleep(700);
   iwsdk(['xr', 'set-select-value'], { device: 'hand-right', value: 1 });
-  await sleep(300);
+  await place('held');
   handTo('right', [0.1, 1.3, -0.6], 0.6, rightOffset);
-  await sleep(800);
-  const handBlock = evalInApp('window.__throw.objects()[2].pos');
-  check('A pinching hand picks up a block', handBlock[1] > TABLE.height + 0.3, `block at ${fmt(handBlock)}`);
+  await sleep(1000);
+  const pinched = car();
+  check('A pinching hand picks up the car', pinched.place === 'held' && pinched.at[1] > TABLE.height + 0.3, `at ${fmt(pinched.at)}`);
   iwsdk(['xr', 'set-select-value'], { device: 'hand-right', value: 0 });
   await sleep(1500);
   iwsdk(['xr', 'set-input-mode'], { mode: 'controller' });

@@ -23,7 +23,7 @@ interface StartScreenDebug {
   click(id: string): boolean;
   text(id: string): string | undefined;
   shown(id: string): boolean;
-  /** Where the screen stands in VR, deck space. */
+  /** Where the screen stands in VR, floor space. */
   position(): number[];
 }
 

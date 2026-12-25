@@ -4,14 +4,15 @@ Two-player slot car racing in VR, in the browser. Both players stand at the same
 
 It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It is built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK).
 
-**Where it stands:** the slot car game is not built yet. This repository was made from [coop-vr-template](https://github.com/henderjj/coop-vr-template) and still plays the template's demo, throwing blocks through a hoop, which the game replaces one feature at a time. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
+**Where it stands:** you can drive one car on an oval, crash it and put it back by hand. Racing each other, laps, the other track sections and the course editor come next. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
 
 ## What already works
 
+- **Driving**: a trigger throttle, slides you can feel, magnet or no magnet, crashes, and putting the car back by hand ([docs/driving.md](docs/driving.md)), with sparks that show how hard the car is working ([docs/sparks.md](docs/sparks.md)).
+- **Moving round the table** by pulling yourself along with a grip ([docs/moving.md](docs/moving.md)).
 - **Getting into VR and into a crew.** An in-VR start screen (play solo, solo with the practice crewmate, start a crew with a four-letter code, join one), a lobby on a Cloudflare Worker that pairs the two browsers, peer-to-peer WebRTC for game data and voice with a TURN relay fallback, the page's own Enter VR and microphone buttons, and handling for a crewmate stepping away, reconnecting or leaving. See [docs/start-and-menu.md](docs/start-and-menu.md) and [lobby/README.md](lobby/README.md).
 - **Bodies and hands.** Low-poly gloves posed from the controllers' trigger, grip and touch sensors (point, fist, flat, thumbs-up) or from tracked hands, hands that lock onto whatever they grip, simple head-and-body avatars in a coat colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
-- **A game rule the host decides**, the hoop score (`src/systems/game-system.ts`), with a guest's Restart going through the host.
 - **The game menu** in VR: microphone and crewmate mute, coat colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
 - **The practice crewmate**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
 - **Performance tools**: a wrist perf HUD, a per-second perf CSV, a 90 Hz request that falls back to the nearest supported rate, and fixed foveation.
@@ -21,8 +22,6 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 
 1. In **Settings → Pages**, set the source to **GitHub Actions**. (Pages on a private repository needs a paid GitHub plan.)
 2. For the lobby, which pairs the two players, add the Cloudflare secrets described in [lobby/README.md](lobby/README.md). CI then deploys the lobby and builds the game against its address. Never paste these secrets into a chat.
-
-The demo's parts, to be replaced, are `src/sim/play-area.ts` (the sizes), `src/sim/score.ts`, `src/scene-assets/deck.scene-asset.ts` (the deck, table, hoop and blocks), `src/systems/game-system.ts`, the GAME and PRACTICE sections of `public/ui/menu.uikitml` and `src/systems/game-menu-system.ts`, the bot's throwing in `src/systems/crew-bot-system.ts`, and the steps in the browser tests that name blocks or the hoop. Its design note, [docs/play-area.md](docs/play-area.md), shows the shape each feature's note should take.
 
 ## Run it
 
@@ -44,8 +43,9 @@ To play two-player locally, run `npm run lobby` next to `npm run dev`, then open
 
 ## Controls
 
-- **Walking:** walk in your room, or push the left thumbstick to walk the deck the way you face; the right thumbstick snap turns 45° about your head. The thumbstick stops your head a quarter of a metre inside the rails.
-- **Blocks:** squeeze the grip near a block to pick it up and let go to throw it. With the grip already squeezed and the hand empty, a block flying past within 20 cm is caught. Tracked hands grip with a fist or a pinch.
+- **Driving:** the right trigger is the throttle (the menu can swap hands). On a PC page, the up arrow drives and Backspace puts the car back.
+- **The car:** squeeze a grip near it to pick it up; over a slot near its ring, let go to drop it in.
+- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The left thumbstick walks and the right snap turns 45°.
 - **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens it in front of you; Y or B closes it. On a PC page, M or the Game menu button. Nothing pauses while it is open.
 - **Perf HUD:** on the left wrist in VR, toggled with X; on a PC page, the box at the bottom right, toggled with H. It shows frame rate against the refresh rate, a frame-time graph, main-thread time, draw calls, triangles, network round trip, both players' browsers and headsets, and what each controller's sensors report. After leaving VR, CSV in the desktop HUD downloads one row per second.
 - **When the crewmate can't play** (headset off, Meta button, headset asleep, network down, tab closed), a sign in front of you says why. A dropped connection reconnects by itself.
@@ -61,7 +61,11 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `fbscale` | 1 | WebXR framebuffer scale |
 | `shadows` | 0 | `1` adds one shadow-casting light |
 | `hud` | 1 | Show the perf HUD from the start |
-| `blocks` | 6 | Blocks on the table |
+| `blocks` | 0 | Loose test blocks on the table (the network test throws them) |
+| `magnet` | standard | `none`, `standard` or `strong` |
+| `throttleHand` | right | `left` puts the throttle on the left trigger |
+| `sparks` | full | `full`, `reduced` or `off` |
+| `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
 | `seated` | 0 | `1` plays seated (eyes raised to a standing height) |
 | `height` | 0 | Character height in metres; 0 is your own |
 | `room` | | Crew code to join on load, e.g. `room=KXQT` |
@@ -79,7 +83,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 
 ## Testing alone: the practice crewmate
 
-Choose **Solo with the practice crewmate** on the start screen in the headset. It starts a crew and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a crew**, type the code and press **Join as practice crewmate** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands on the deck facing you; throw a block near its hand and it catches it, then throws it back to your chest. Keep the PC page showing: a hidden tab counts as a crewmate who stepped away.
+Choose **Solo with the practice crewmate** on the start screen in the headset. It starts a crew and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a crew**, type the code and press **Join as practice crewmate** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you. For now it only catches and throws test blocks (`?blocks=6`). Keep the PC page showing: a hidden tab counts as a crewmate who stepped away.
 
 Teach it its half of each new two-player job, so every feature can be tested by one person. The code is `src/systems/crew-bot-system.ts`, with its sums in `src/sim/crew-bot.ts`; `ONLY_BOT=1 npm run test:net` checks it against a scripted player.
 
@@ -93,17 +97,17 @@ On PC VR: make Meta Horizon Link the active OpenXR runtime, connect the Quest wi
 
 ```
 iwsdk.config.json          IWSDK project config (scene, features, physics at 90 Hz)
-public/scenes/             scene composition (the play area, start screen, game menu)
+public/scenes/             scene composition (the race room, start screen, game menu)
 public/ui/                 the start screen and game menu panels (UIKitML)
 src/index.ts               world creation and system registration, in order
 src/settings.ts            URL and saved settings
 src/live-settings.ts       settings the game menu changes while playing
 src/game-flow.ts           the start screen's and game menu's words (solo or crew)
-src/scene-assets/          procedural low-poly models (play area and blocks, avatar, posed hands, merge helpers)
-src/sim/                   engine-free logic, unit-tested: play-area sizes, score, deck walking, body height, release velocity, hand grip, finger poses, bot sums
+src/scene-assets/          procedural low-poly models (race room, track, car, avatar, posed hands, merge helpers)
+src/sim/                   engine-free logic, unit-tested: track, slot car physics, putting back, sparks, room sizes, moving, body height, release velocity, hand grip, finger poses, bot sums
 src/net/                   lobby protocol, WebRTC session and reconnection, packets, clock sync, jitter buffers, object ownership, crew presence
 src/perf/                  frame statistics and CSV, measured refresh rate, platform report
-src/systems/               ECS systems: game, network, deck walking, body height, grip, throws, own hands, crew status sign, start screen, game menu, practice crewmate, frame rate, perf HUD, platform report
+src/systems/               ECS systems: game, network, driving, sparks, moving, body height, grip, throws, own hands, crew status sign, start screen, game menu, practice crewmate, frame rate, perf HUD, platform report
 lobby/                     crew lobby: Cloudflare Worker (deployed) and Node server (local)
 test/                      unit and geometry tests (Vitest)
 scripts/xr-smoke-test.mjs  emulated-headset test driven through the IWSDK CLI

@@ -1,37 +1,15 @@
 {
   "version": "iwsdk.scene.v1",
   "units": "meters",
-  "components": {
-    "com.iwsdk.components.DomeGradient": {
-      "sky": [
-        0.42,
-        0.62,
-        0.86,
-        1
-      ],
-      "equator": [
-        0.85,
-        0.88,
-        0.9,
-        1
-      ],
-      "ground": [
-        0.42,
-        0.55,
-        0.32,
-        1
-      ],
-      "intensity": 1
-    }
-  },
+  "components": {},
   "resources": {},
   "nodes": [
     {
-      "id": "play-area",
-      "name": "Play Area",
+      "id": "race-room",
+      "name": "Race Room",
       "content": {
         "type": "asset",
-        "asset": "play-area"
+        "asset": "race-room"
       },
       "transform": {
         "position": [
@@ -41,6 +19,83 @@
         ]
       },
       "components": {}
+    },
+    {
+      "id": "track-table",
+      "name": "Track Table",
+      "content": {
+        "type": "asset",
+        "asset": "track-table"
+      },
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "components": {}
+    },
+    {
+      "id": "room-light",
+      "name": "Room Light",
+      "content": {
+        "type": "group"
+      },
+      "transform": {
+        "position": [
+          0,
+          2.5,
+          -1.25
+        ]
+      },
+      "components": {
+        "com.iwsdk.components.HemisphereLight": {
+          "skyColor": [
+            1,
+            0.97,
+            0.92,
+            1
+          ],
+          "groundColor": [
+            0.42,
+            0.4,
+            0.42,
+            1
+          ],
+          "intensity": 1.9
+        }
+      }
+    },
+    {
+      "id": "table-lamp",
+      "name": "Table Lamp",
+      "content": {
+        "type": "group"
+      },
+      "transform": {
+        "position": [
+          0.8,
+          2.6,
+          0.4
+        ],
+        "rotationDeg": [
+          -58,
+          28,
+          0
+        ]
+      },
+      "components": {
+        "com.iwsdk.components.DirectionalLight": {
+          "color": [
+            1,
+            0.95,
+            0.86,
+            1
+          ],
+          "intensity": 1.7
+        }
+      }
     },
     {
       "id": "start-panel",

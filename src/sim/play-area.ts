@@ -1,27 +1,17 @@
 /**
- * The play area's main dimensions, shared by the procedural model
- * (src/scene-assets/deck.scene-asset.ts), the systems and the engine-free
- * simulation. Deck space: deck surface at y = 0, the start screen faces
- * -Z, +X to the player's right.
- *
- * Change these for your game; the deck walk bounds, the z-fighting test and
- * the practice crewmate's spots all follow them.
+ * The race room's main dimensions, shared by the models, the systems, the
+ * practice crewmate and the tests. Room space: floor at y = 0, +X to the
+ * player's right, the table ahead of them towards -Z. The player starts at
+ * the origin, 45 cm from the table's near edge.
  */
 
-export const DECK_WIDTH = 3.0;
-export const DECK_LENGTH = 4.0;
-/** The top rail runs round the deck this high above it, m. */
-export const RAIL_HEIGHT = 1.0;
+/** The table the track stands on: its middle (x, z), top height, length along X and depth along Z, m. */
+export const TABLE = { x: 0, z: -1.25, height: 0.8, width: 3.2, depth: 1.6 } as const;
+/** The raised lip round the table that catches most flying cars: how far it stands above the top, and its thickness (inside the table's size), m. */
+export const LIP = { height: 0.05, thickness: 0.03 } as const;
 
-/** A waist-high table at the far end, where the blocks start (middle x, z; top height; width, depth), m. */
-export const TABLE = { x: 0, z: -1.2, height: 0.8, width: 1.0, depth: 0.5 } as const;
+/** The room, centred on the table: width along X, length along Z, ceiling height, m. */
+export const ROOM = { x: TABLE.x, z: TABLE.z, width: 6, length: 5, height: 2.8 } as const;
 
-/** The hoop the crew throw blocks through for points: its middle and its inner radius, m. It faces along Z. */
-export const HOOP = { x: 0, y: 2.0, z: -2.6, radius: 0.35 } as const;
-
-/** Where each player stands when the game starts: the host at the near end, the crewmate across the table (x, z). */
-export const HOST_SPOT = [0, 0.9] as const;
-export const CREW_SPOT = [0.6, -0.3] as const;
-
-/** The grass ground around the raised deck, m (the deck surface is y = 0). */
-export const GROUND_Y = -0.4;
+/** Where the practice crewmate stands (x, z): across the table, facing the player. */
+export const CREW_SPOT = [0.5, -2.4] as const;

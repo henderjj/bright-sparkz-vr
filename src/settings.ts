@@ -1,4 +1,6 @@
 import { clampCharacterHeight } from './sim/body-height.js';
+import type { MagnetKind } from './sim/slot-car.js';
+import type { SparkLevel } from './sim/sparks.js';
 
 /**
  * Runtime settings, read once when the page loads: first the ones saved from
@@ -16,7 +18,7 @@ export interface Settings {
   foveation: number;
   /** WebXR framebuffer scale; 1 is the browser default. */
   framebufferScale: number;
-  /** Loose physics blocks on the table. */
+  /** Loose physics blocks on the table: none in the game; the two-player tests throw them. */
   blocks: number;
   /** Show the perf HUD from the start. */
   hud: boolean;
@@ -51,6 +53,14 @@ export interface Settings {
   height: number;
   /** Playing seated: the view is raised to a little under an average standing eye height. */
   seated: boolean;
+  /** The magnet under this player's car (src/sim/slot-car.ts). */
+  magnet: MagnetKind;
+  /** The hand whose trigger is the throttle. */
+  throttleHand: 'left' | 'right';
+  /** How many sparks, and how bright (src/sim/sparks.ts). */
+  sparks: SparkLevel;
+  /** A car that came off goes back by itself after five seconds, for anyone who would rather not reach. */
+  autoReturn: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,7 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shadows: false,
   foveation: 1,
   framebufferScale: 1,
-  blocks: 6,
+  blocks: 0,
   hud: true,
   room: '',
   lobby: '',
@@ -74,6 +84,10 @@ export const DEFAULT_SETTINGS: Settings = {
   bot: false,
   height: 0,
   seated: false,
+  magnet: 'standard',
+  throttleHand: 'right',
+  sparks: 'full',
+  autoReturn: false,
 };
 
 function num(params: URLSearchParams, key: string, fallback: number, min: number, max: number): number {
@@ -93,8 +107,10 @@ function bool(params: URLSearchParams, key: string, fallback: boolean): boolean 
   return raw === '1' || raw === 'true' || raw === 'on' || raw === '';
 }
 
-function voiceMode(raw: string | null, fallback: Settings['voice']): Settings['voice'] {
-  return raw === 'spatial' || raw === 'plain' || raw === 'off' ? raw : fallback;
+/** One of `allowed`, or the fallback. */
+function oneOf<T extends string>(params: URLSearchParams, key: string, allowed: readonly T[], fallback: T): T {
+  const raw = params.get(key);
+  return allowed.find((value) => value === raw) ?? fallback;
 }
 
 export function parseSettings(search: string): Settings {
@@ -113,7 +129,7 @@ export function parseSettings(search: string): Settings {
     netLag: num(params, 'netlag', d.netLag, 0, 2000),
     netJitter: num(params, 'netjitter', d.netJitter, 0, 1000),
     netLoss: num(params, 'netloss', d.netLoss, 0, 1),
-    voice: voiceMode(params.get('voice'), d.voice),
+    voice: oneOf(params, 'voice', ['spatial', 'plain', 'off'], d.voice),
     voiceLoop: bool(params, 'voiceloop', d.voiceLoop),
     fist: num(params, 'fist', d.fist, 0.2, 0.95),
     pinch: num(params, 'pinch', d.pinch, 0, 6),
@@ -121,6 +137,10 @@ export function parseSettings(search: string): Settings {
     bot: bool(params, 'bot', d.bot),
     height: clampCharacterHeight(num(params, 'height', d.height, 0, 3)),
     seated: bool(params, 'seated', d.seated),
+    magnet: oneOf(params, 'magnet', ['none', 'standard', 'strong'], d.magnet),
+    throttleHand: oneOf(params, 'throttleHand', ['left', 'right'], d.throttleHand),
+    sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
+    autoReturn: bool(params, 'autoReturn', d.autoReturn),
   };
 }
 
