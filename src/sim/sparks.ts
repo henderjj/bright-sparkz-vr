@@ -31,6 +31,8 @@ export interface SparkKind {
 export const CRACKLE: SparkKind = { color: [0.55, 0.78, 1], life: 0.2, speed: 1.1 };
 /** The tail sliding: an orange stream. */
 export const STREAM: SparkKind = { color: [1, 0.36, 0.05], life: 0.34, speed: 1.1 };
+/** Crossing a gap in the rails: one bright snap. */
+export const SNAP: SparkKind = { color: [0.7, 0.86, 1], life: 0.16, speed: 1.5 };
 /** Leaving the slot: a shower that bounces on the table. */
 export const SHOWER: SparkKind = { color: [1, 0.5, 0.1], life: 0.9, speed: 1.6 };
 

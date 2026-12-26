@@ -27,10 +27,10 @@ export function resetBlocks(): void {
 /**
  * The race room: its static colliders, the name on the wall, and, with
  * `?blocks=`, loose blocks on the table. Blocks aren't part of the game: the
- * two-player tests throw and catch them, to keep the shared loose objects
- * (ThrowablesSystem) working for the crashed cars of build step 2.
+ * two-player tests throw and catch them, to check the shared loose objects
+ * (ThrowablesSystem) and the network under them.
  *
- * The slot car is SlotCarSystem's.
+ * The track is TrackSystem's, the cars SlotCarSystem's and the race RaceSystem's.
  */
 export class GameSystem extends createSystem({}) {
   readonly blocks: Entity[] = [];
@@ -47,7 +47,6 @@ export class GameSystem extends createSystem({}) {
       const mesh = createColliderBox(collider.size);
       mesh.name = `Collider ${collider.name}`;
       mesh.position.set(...collider.center);
-      mesh.rotation.y = collider.yaw ?? 0;
       const entity = this.world.createTransformEntity(mesh);
       entity.addComponent(PhysicsBody, { state: PhysicsState.Static });
       entity.addComponent(PhysicsShape, { shape: PhysicsShapeType.Box, dimensions: collider.size, friction: 0.5 });
@@ -105,9 +104,9 @@ export class GameSystem extends createSystem({}) {
     ctx.fillText('BRIGHT SPARKZ', 512, 136, 930);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    const mesh = new Mesh(new PlaneGeometry(2.4, 0.6), new MeshBasicMaterial({ map: texture }));
+    const mesh = new Mesh(new PlaneGeometry(2, 0.5), new MeshBasicMaterial({ map: texture }));
     mesh.name = 'Wall Sign';
-    mesh.position.set(ROOM.x, 1.95, ROOM.z - ROOM.length / 2 + 0.02);
+    mesh.position.set(ROOM.x, 2.32, ROOM.z - ROOM.length / 2 + 0.02);
     this.world.createTransformEntity(mesh);
   }
 }

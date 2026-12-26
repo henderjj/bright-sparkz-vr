@@ -1,14 +1,13 @@
 <!--
   The in-game menu (src/systems/game-menu-system.ts), opened with Y (or the
   menu button) on the left controller, or M or the Game menu button on the
-  flat page. Every setting shows all its choices at once, the one in effect
-  highlighted, so one press picks any of them: coat colours as swatches,
-  character height as a 5 cm stepper, everything else as a row of up to four
-  buttons (row-<key>-0 to -3, labelled and shown by the menu system from
-  LIVE_ITEMS in src/live-settings.ts). The crew section shows only in a crew.
-  Game starts again; Practice holds shortcuts straight to a situation worth
-  testing, one per feature, so a headset check never has to play its way
-  there (the car: knock it off the track, and put it back).
+  flat page. Five pages of rows, picked with the tabs: the race, the track, the
+  car, the player and the view. Every setting shows all its choices at once,
+  the one in effect highlighted, so one press picks any of them (row-<key>-0
+  to -3, labelled and shown by the menu system from LIVE_ITEMS in
+  src/live-settings.ts). The crew section shows only in a crew, on every page.
+  Practice holds shortcuts straight to a situation worth testing, so a headset
+  check never has to play its way there.
 -->
 <style>
   .root {
@@ -97,6 +96,12 @@
     padding-right: 4px;
   }
 
+  .tabs {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
   .swatches {
     flex-direction: row;
     align-items: center;
@@ -174,33 +179,94 @@
 </style>
 <Panel id="menu-root" class="root">
   <div class="header">
-    <div class="title">Settings</div>
+    <div id="menu-title" class="title">Bright Sparkz</div>
     <Button id="menu-close" size="sm" variant="secondary">Close</Button>
+  </div>
+  <div class="tabs">
+    <Button id="tab-race" class="choice" size="sm" variant="secondary">Race</Button>
+    <Button id="tab-track" class="choice" size="sm" variant="secondary">Track</Button>
+    <Button id="tab-car" class="choice" size="sm" variant="secondary">Car</Button>
+    <Button id="tab-you" class="choice" size="sm" variant="secondary">You</Button>
+    <Button id="tab-view" class="choice" size="sm" variant="secondary">View</Button>
   </div>
   <Divider></Divider>
 
-  <div id="menu-crew" class="section" style="display: none">
-    <div class="section-title">CREW</div>
-    <div id="menu-crew-status" class="hint">Crew</div>
-    <div id="row-mic" class="setting">
-      <div id="row-mic-label" class="label">My microphone</div>
-      <div id="row-mic-choices" class="choices">
-        <Button id="row-mic-0" class="choice" size="sm" variant="secondary">On</Button>
-        <Button id="row-mic-1" class="choice" size="sm" variant="secondary">Muted</Button>
-        <div id="row-mic-note" class="note" style="display: none">Off</div>
+  <div id="page-race" class="section">
+    <div id="row-mode" class="setting">
+      <div id="row-mode-label" class="label">Setting</div>
+      <div id="row-mode-choices" class="choices">
+        <Button id="row-mode-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-mode-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-mode-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-mode-3" class="choice" size="sm" variant="secondary">Choice</Button>
       </div>
     </div>
-    <div id="row-crew" class="setting">
-      <div id="row-crew-label" class="label">Crewmate's voice</div>
-      <div id="row-crew-choices" class="choices">
-        <Button id="row-crew-0" class="choice" size="sm" variant="secondary">On</Button>
-        <Button id="row-crew-1" class="choice" size="sm" variant="secondary">Muted</Button>
+    <div id="row-laps" class="setting">
+      <div id="row-laps-label" class="label">Setting</div>
+      <div id="row-laps-choices" class="choices">
+        <Button id="row-laps-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laps-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laps-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laps-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-halves" class="setting">
+      <div id="row-halves-label" class="label">Setting</div>
+      <div id="row-halves-choices" class="choices">
+        <Button id="row-halves-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-halves-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-halves-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-halves-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-rivals" class="setting">
+      <div id="row-rivals-label" class="label">Setting</div>
+      <div id="row-rivals-choices" class="choices">
+        <Button id="row-rivals-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-rivals-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-rivals-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-rivals-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-skill" class="setting">
+      <div id="row-skill-label" class="label">Setting</div>
+      <div id="row-skill-choices" class="choices">
+        <Button id="row-skill-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-skill-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-skill-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-skill-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div class="footer">
+      <Button id="menu-restart" class="wide" variant="primary">Restart</Button>
+      <Button id="menu-stop" class="wide" variant="secondary">Stop the race</Button>
+    </div>
+    <div class="section-title">PRACTICE</div>
+    <div class="setting">
+      <div class="label">Your car</div>
+      <div class="choices">
+        <Button id="menu-crash" class="choice" size="sm" variant="secondary">Knock it off</Button>
+        <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
       </div>
     </div>
   </div>
 
-  <div class="section">
-    <div class="section-title">CAR</div>
+  <div id="page-track" class="section" style="display: none">
+    <div class="section-title">READY-MADE TRACKS</div>
+    <div class="tabs">
+      <Button id="track-0" class="choice" size="sm" variant="secondary">Oval</Button>
+      <Button id="track-1" class="choice" size="sm" variant="secondary">Speed Bowl</Button>
+      <Button id="track-2" class="choice" size="sm" variant="secondary">Peanut</Button>
+    </div>
+    <div class="tabs">
+      <Button id="track-3" class="choice" size="sm" variant="secondary">Crossroads</Button>
+      <Button id="track-4" class="choice" size="sm" variant="secondary">Grand Tour</Button>
+      <Button id="track-5" class="choice" size="sm" variant="secondary">Flyover</Button>
+    </div>
+    <div id="track-about" class="hint">About</div>
+  </div>
+
+  <div id="page-car" class="section" style="display: none">
     <div id="row-magnet" class="setting">
       <div id="row-magnet-label" class="label">Setting</div>
       <div id="row-magnet-choices" class="choices">
@@ -239,8 +305,7 @@
     </div>
   </div>
 
-  <div class="section">
-    <div class="section-title">YOU</div>
+  <div id="page-you" class="section" style="display: none">
     <div class="setting">
       <div class="label">Coat colour</div>
       <div class="swatches">
@@ -272,8 +337,7 @@
     </div>
   </div>
 
-  <div class="section">
-    <div class="section-title">SOUND AND VIEW</div>
+  <div id="page-view" class="section" style="display: none">
     <div id="row-hud" class="setting">
       <div id="row-hud-label" class="label">Setting</div>
       <div id="row-hud-choices" class="choices">
@@ -302,22 +366,23 @@
       </div>
     </div>
   </div>
-  <div class="section">
-    <div class="section-title">GAME</div>
-    <div class="setting">
-      <div class="label">Car on the grid</div>
-      <div class="choices">
-        <Button id="menu-restart" class="choice" size="sm" variant="secondary">Restart</Button>
+
+  <div id="menu-crew" class="section" style="display: none">
+    <div class="section-title">CREW</div>
+    <div id="menu-crew-status" class="hint">Crew</div>
+    <div id="row-mic" class="setting">
+      <div id="row-mic-label" class="label">My microphone</div>
+      <div id="row-mic-choices" class="choices">
+        <Button id="row-mic-0" class="choice" size="sm" variant="secondary">On</Button>
+        <Button id="row-mic-1" class="choice" size="sm" variant="secondary">Muted</Button>
+        <div id="row-mic-note" class="note" style="display: none">Off</div>
       </div>
     </div>
-  </div>
-  <div class="section">
-    <div class="section-title">PRACTICE</div>
-    <div class="setting">
-      <div class="label">Crash</div>
-      <div class="choices">
-        <Button id="menu-crash" class="choice" size="sm" variant="secondary">Knock it off</Button>
-        <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
+    <div id="row-crew" class="setting">
+      <div id="row-crew-label" class="label">Crewmate's voice</div>
+      <div id="row-crew-choices" class="choices">
+        <Button id="row-crew-0" class="choice" size="sm" variant="secondary">On</Button>
+        <Button id="row-crew-1" class="choice" size="sm" variant="secondary">Muted</Button>
       </div>
     </div>
   </div>

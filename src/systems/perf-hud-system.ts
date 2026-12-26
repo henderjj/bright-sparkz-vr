@@ -159,7 +159,8 @@ export class PerfHudSystem extends createSystem({}) {
     if (this.world.session) {
       this.immersiveFrames++;
       frameRateInfo.actual = this.world.session.frameRate ?? frameRateInfo.actual;
-      if (this.input.xr.gamepads.left?.getButtonDown(InputComponent.X_Button)) {
+      // With the throttle on the left, X changes lane instead (the menu still turns the HUD on and off).
+      if (settings.throttleHand === 'right' && this.input.xr.gamepads.left?.getButtonDown(InputComponent.X_Button)) {
         toggleHud();
       }
     } else {

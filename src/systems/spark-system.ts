@@ -14,11 +14,13 @@ import { createSparkGlow, sparkGeometry } from '../scene-assets/slot-car.scene-a
 import { settings } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { TABLE } from '../sim/play-area.js';
+import { MAX_CARS } from '../sim/race.js';
 import {
   CRACKLE,
   crackleRate,
   MAX_SPARKS,
   SHOWER,
+  SNAP,
   SPARK_LEVELS,
   sparkIntensity,
   type SparkKind,
@@ -28,10 +30,14 @@ import {
 } from '../sim/sparks.js';
 import { TRACK_THICKNESS } from '../sim/track.js';
 import { Crackle } from './crackle.js';
-import { SlotCarSystem } from './slot-car-system.js';
+import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
 
 /** Sparks in the shower as a car leaves the slot. */
 const SHOWER_COUNT = 130;
+/** Sparks as a pickup crosses a gap in the rails. */
+const SNAP_COUNT = 14;
+/** How fast a flash fades, s. */
+const FLASH_TIME = 0.12;
 /** A streak is this thick, m, and as long as it flies in this long, s, within these limits, m. */
 const THICK = 0.0016;
 const STREAK_SECONDS = 0.011;
@@ -45,10 +51,10 @@ function floorUnder(x: number, z: number): number {
 }
 
 /**
- * The sparks at the car's pickups (docs/sparks.md): blue-white as it pulls
- * away hard, an orange stream as its tail slides, a shower as it leaves the
- * slot. They come from the car's own state, so they show how hard it is
- * working. All of them are one instanced mesh of thin streaks, stretched
+ * The sparks at the cars' pickups (docs/sparks.md): blue-white as one pulls
+ * away hard, an orange stream as its tail slides, a snap at each gap in the
+ * rails, a burst where two cars touch and a shower as one leaves the slot.
+ * They come from the cars' own state, so nothing about them is sent. All of them are one instanced mesh of thin streaks, stretched
  * along the way they fly (real shapes, so both eyes agree), shrinking and
  * reddening as they cool: one draw call, no lights. A faint
  * glow on the track stands in for the light they would throw.
@@ -58,13 +64,16 @@ export class SparkSystem extends createSystem({}) {
   private mesh!: InstancedMesh;
   private glow!: Mesh;
   private crackle = new Crackle();
-  private cars: SlotCarSystem | undefined;
-  private crashes = 0;
-  /** Fractions of a spark still owed. */
-  private owedCrackle = 0;
-  private owedStream = 0;
-  /** The shower's own flash and noise, fading, 0 to 1. */
-  private flash = 0;
+  private fleet: SlotCarSystem | undefined;
+  /** Per car: crashes and rail gaps seen, fractions of a spark still owed, and a flash that fades. */
+  private crashes = new Int32Array(MAX_CARS);
+  private gaps = new Int32Array(MAX_CARS);
+  private owedCrackle = new Float32Array(MAX_CARS);
+  private owedStream = new Float32Array(MAX_CARS);
+  private flash = new Float32Array(MAX_CARS);
+  private bumps = 0;
+  private bumpFlash = 0;
+  private at = new Vector3();
   private ear = new Vector3();
   private look = new Vector3();
   private up = new Vector3();
@@ -120,54 +129,81 @@ export class SparkSystem extends createSystem({}) {
   update(iwsdkDelta: number, time: number): void {
     const delta = frameDelta(iwsdkDelta, time);
     const dt = Math.min(delta, 0.1);
-    this.cars ??= this.world.getSystem(SlotCarSystem);
-    if (!this.cars) return;
-    const view = this.cars.view;
+    this.fleet ??= this.world.getSystem(SlotCarSystem);
+    if (!this.fleet) return;
     const level = SPARK_LEVELS[settings.sparks];
-    let intensity = 0;
-    if (view.crashes !== this.crashes) {
-      this.crashes = view.crashes;
-      const l = view.launch;
-      this.throwOff(SHOWER, SHOWER_COUNT * level.count, l.vx, l.vz, 0);
-      this.flash = 1;
+    let brightest = 0;
+    for (const view of this.fleet.cars) {
+      if (!view.active) continue;
+      const lit = this.spark(view, level.count, dt);
+      if (lit <= brightest) continue;
+      brightest = lit;
+      this.at.copy(view.pickup);
     }
-    if (view.place === 'slot') {
-      const car = view.car;
-      intensity = sparkIntensity(car);
-      const speed = car.speed;
-      this.owedCrackle += crackleRate(car.current, speed) * level.count * dt;
-      this.owedStream += streamRate(car.slide, speed) * level.count * dt;
-      const crackles = Math.floor(this.owedCrackle);
-      const streams = Math.floor(this.owedStream);
-      this.owedCrackle -= crackles;
-      this.owedStream -= streams;
-      if (crackles > 0) this.throwOff(CRACKLE, crackles, view.heading.x * speed, view.heading.z * speed, dt);
-      if (streams > 0) this.throwOff(STREAM, streams, view.heading.x * speed, view.heading.z * speed, dt);
+    if (bump.count !== this.bumps) {
+      this.bumps = bump.count;
+      this.throwOff(SHOWER, (15 + 45 * Math.min(1, bump.strength)) * level.count, bump.at.x, bump.at.y, bump.at.z, 0, 0, 0);
+      this.bumpFlash = Math.min(1, 0.4 + bump.strength);
+    }
+    this.bumpFlash *= Math.exp(-dt / FLASH_TIME);
+    if (this.bumpFlash > brightest) {
+      brightest = this.bumpFlash;
+      this.at.copy(bump.at);
     }
     this.pool.update(dt, floorUnder);
     this.draw(level.brightness);
 
-    this.flash *= Math.exp(-dt / 0.12);
-    const glow = Math.max(intensity, this.flash) * level.brightness;
+    // One glow and one crackle, at whatever is sparking hardest.
+    const glow = brightest * level.brightness;
     this.glow.visible = glow > 0.03;
     if (this.glow.visible) {
-      this.glow.position.copy(view.pickup);
-      this.glow.position.y = TABLE.height + TRACK_THICKNESS + 0.0014;
+      this.glow.position.copy(this.at);
+      this.glow.position.y += 0.0014;
       (this.glow.material as BasicMaterial).opacity = glow;
     }
-
     const head = this.world.session ? this.player.head : this.camera;
     head.getWorldPosition(this.ear);
     head.getWorldQuaternion(this.turn);
     this.look.set(0, 0, -1).applyQuaternion(this.turn);
     this.up.set(0, 1, 0);
-    this.crackle.update(Math.max(intensity, this.flash), view.pickup, this.ear, this.look, this.up);
+    this.crackle.update(brightest, this.at, this.ear, this.look, this.up);
   }
 
-  private throwOff(kind: SparkKind, n: number, vx: number, vz: number, dt: number): void {
-    const at = this.cars!.view.pickup;
+  /** What one car throws off this frame; returns how hard it is sparking, 0 to 1. */
+  private spark(view: CarView, share: number, dt: number): number {
+    const { car, id, pickup: p } = view;
+    let lit = 0;
+    if (view.crashes !== this.crashes[id]) {
+      this.crashes[id] = view.crashes;
+      this.throwOff(SHOWER, SHOWER_COUNT * share, p.x, p.y, p.z, view.launch.vx, view.launch.vz, 0);
+      this.flash[id] = 1;
+    }
+    if (view.place === 'slot') {
+      const speed = car.speed;
+      const vx = view.heading.x * speed;
+      const vz = view.heading.z * speed;
+      lit = sparkIntensity(car);
+      this.owedCrackle[id] += crackleRate(car.current, speed) * share * dt;
+      this.owedStream[id] += streamRate(car.slide, speed) * share * dt;
+      const crackles = Math.floor(this.owedCrackle[id]);
+      const streams = Math.floor(this.owedStream[id]);
+      this.owedCrackle[id] -= crackles;
+      this.owedStream[id] -= streams;
+      if (crackles > 0) this.throwOff(CRACKLE, crackles, p.x, p.y, p.z, vx, vz, dt);
+      if (streams > 0) this.throwOff(STREAM, streams, p.x, p.y, p.z, vx, vz, dt);
+      if (car.gaps !== this.gaps[id]) {
+        this.gaps[id] = car.gaps;
+        this.throwOff(SNAP, SNAP_COUNT * share, p.x, p.y, p.z, vx * 0.3, vz * 0.3, 0);
+        this.flash[id] = Math.max(this.flash[id], 0.8);
+      }
+    }
+    this.flash[id] *= Math.exp(-dt / FLASH_TIME);
+    return Math.max(lit, this.flash[id]);
+  }
+
+  private throwOff(kind: SparkKind, n: number, x: number, y: number, z: number, vx: number, vz: number, dt: number): void {
     const before = this.pool.count;
-    this.pool.emit(kind, n, at.x, at.y, at.z, vx, vz, dt);
+    this.pool.emit(kind, n, x, y, z, vx, vz, dt);
     this.made += this.pool.count - before;
     this.most = Math.max(this.most, this.pool.count);
   }

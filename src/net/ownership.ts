@@ -71,17 +71,30 @@ export class Ownership {
   constructor(
     count: number,
     private readonly send: (event: OwnershipEvent) => void,
+    /** Who each belongs to at first: the host, unless said. */
+    private readonly first: readonly number[] = [],
   ) {
     for (let i = 0; i < count; i++) {
-      this.objects.push({ owner: HOST, epoch: 0, pending: false, remoteHeld: false });
+      this.objects.push({ owner: first[i] ?? HOST, epoch: 0, pending: false, remoteHeld: false });
     }
   }
 
-  /** A new session (or none): the host owns everything again. */
+  /** Host: hand the object to `owner` outright (a car dropped back in its slot goes to its driver). */
+  give(id: number, owner: number): void {
+    const o = this.objects[id];
+    if (this.me !== HOST) return;
+    o.owner = owner;
+    o.epoch = (o.epoch + 1) & 0xff;
+    o.remoteHeld = false;
+    this.send({ t: 'own', id, owner, epoch: o.epoch });
+  }
+
+  /** A new session (or none): everything goes back to whoever had it first. */
   reset(me: number): void {
     this.me = me;
-    for (const o of this.objects) {
-      o.owner = HOST;
+    for (let id = 0; id < this.objects.length; id++) {
+      const o = this.objects[id];
+      o.owner = this.first[id] ?? HOST;
       o.epoch = 0;
       o.pending = false;
       o.remoteHeld = false;

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from '../src/sim/play-area.js';
-import { angleDifference, createOval, createTrackPoint, SLOT_SPACING, TRACK_WIDTH } from '../src/sim/track.js';
+import { angleDifference, createTrackPoint, SLOT_SPACING, TRACK_WIDTH } from '../src/sim/track.js';
+import { readyTrack } from '../src/sim/tracks.js';
 
-const oval = createOval(TABLE.x, TABLE.z);
+const oval = readyTrack(0);
 
 describe('the oval', () => {
   it('closes, and turns once round to the left', () => {
     expect(oval.gap).toBeLessThan(1e-9);
-    const turned = oval.pieces.reduce((sum, p) => sum + (p.kind === 'curve' ? p.angle : 0), 0);
+    const turned = oval.runs.reduce((sum, r) => sum + r.turn * r.angle, 0);
     expect(turned).toBeCloseTo(2 * Math.PI, 9);
   });
 
@@ -48,14 +49,13 @@ describe('the oval', () => {
         // 2 cm to the left.
         const x = p.x - Math.cos(p.yaw) * 0.02;
         const z = p.z + Math.sin(p.yaw) * 0.02;
-        expect(Math.abs(lane.ahead(d, lane.nearest(x, z)))).toBeLessThan(1e-6);
+        expect(Math.abs(d - oval.nearest(lane, x, z))).toBeLessThan(1e-6);
       }
     }
   });
 
   it('measures ahead and behind across the join', () => {
-    const lane = oval.lanes[0];
-    expect(lane.ahead(lane.length - 0.1, 0.1)).toBeCloseTo(0.2, 9);
-    expect(lane.ahead(0.1, lane.length - 0.1)).toBeCloseTo(-0.2, 9);
+    expect(oval.ahead(oval.lap - 0.1, 0.1)).toBeCloseTo(0.2, 9);
+    expect(oval.ahead(0.1, oval.lap - 0.1)).toBeCloseTo(-0.2, 9);
   });
 });

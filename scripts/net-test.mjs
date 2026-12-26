@@ -818,6 +818,146 @@ async function lifecycleChecks(host, guest) {
  * play as the bot. The player throws to the bot, which catches and throws
  * back. Add a check here for each two-player job the bot learns.
  */
+/** Both pages' view of the cars and the race, taken as nearly together as can be. */
+function bothSee(host, guest) {
+  const look = () => ({
+    me: window.__car.me,
+    cars: window.__car.all(),
+    track: window.__track.name,
+    bumps: window.__car.bumps,
+    phase: window.__race.phase,
+    goIn: window.__race.goIn(),
+    news: window.__race.news,
+    rivals: window.__settings.rivals,
+  });
+  return Promise.all([host.page.evaluate(look), guest.page.evaluate(look)]);
+}
+
+/** The cars and the race (docs/racing.md), between two players. */
+async function raceChecks(host, guest) {
+  const [h0, g0] = await bothSee(host, guest);
+  check(
+    'Each player has a car of their own, side by side on the grid',
+    h0.me === 0 && g0.me === 1 && h0.cars.length === 2 && g0.cars.length === 2 && h0.cars.every((c, i) => c.lane === g0.cars[i].lane),
+    `host drives ${h0.me}, guest ${g0.me}, ${h0.cars.length} and ${g0.cars.length} cars`,
+  );
+
+  await guest.page.evaluate(() => window.__track.choose('4'));
+  const same = await waitFor(
+    'the new track on both pages',
+    async () => {
+      const [h, g] = await bothSee(host, guest);
+      return h.track === 'Crossroads' && g.track === 'Crossroads';
+    },
+    5000,
+  ).catch(() => false);
+  check('The guest picks a track and both have it', same);
+  await host.page.evaluate(() => window.__track.choose('1'));
+  await waitFor('the oval again', async () => (await bothSee(host, guest))[1].track === 'Oval', 5000);
+
+  // The guest drives: the host sees the car where the guest has it.
+  await guest.page.evaluate(() => window.__car.drive(0.3));
+  await guest.page.waitForTimeout(2500);
+  let worst = 0;
+  let speed = 0;
+  for (let i = 0; i < 8; i++) {
+    const [h, g] = await bothSee(host, guest);
+    const a = h.cars[1].at;
+    const b = g.cars[1].at;
+    worst = Math.max(worst, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    speed = Math.max(speed, g.cars[1].speed);
+    await guest.page.waitForTimeout(250);
+  }
+  check(
+    "The host sees the guest's car where the guest has it",
+    speed > 0.8 && worst < 0.35,
+    `${speed.toFixed(2)} m/s, at most ${(worst * 100).toFixed(0)} cm apart (two frames of a slow test page are up to 20)`,
+  );
+
+  // It comes off, and the host puts it back for them.
+  await guest.page.evaluate(() => {
+    window.__car.drive(null);
+    window.__car.knockOff();
+  });
+  await guest.page.waitForTimeout(2500);
+  const [hOff, gOff] = await bothSee(host, guest);
+  const lying = Math.hypot(...hOff.cars[1].at.map((v, i) => v - gOff.cars[1].at[i]));
+  await host.page.evaluate(() => window.__car.help(1));
+  const back = await waitFor(
+    "the guest's car back in its slot",
+    async () => {
+      const [h, g] = await bothSee(host, guest);
+      return h.cars[1].place === 'slot' && g.cars[1].place === 'slot' && g.cars[1].owned;
+    },
+    5000,
+  ).catch(() => false);
+  check(
+    "A car that comes off lies in the same place for both, and one player puts back the other's",
+    gOff.cars[1].place === 'loose' && hOff.cars[1].place === 'loose' && lying < 0.05 && back,
+    `${gOff.cars[1].place}, ${(lying * 100).toFixed(1)} cm apart, then ${back ? 'back' : 'not back'}`,
+  );
+
+  // Contact: the host runs into the back of the guest's standing car.
+  await guest.page.evaluate(() => window.__car.put(0, 3.2));
+  await host.page.evaluate(() => window.__car.put(0, 2.6));
+  await host.page.waitForTimeout(500);
+  const [hB] = await bothSee(host, guest);
+  await host.page.evaluate(() => window.__car.put(0, 2.6, 1.8));
+  await host.page.waitForTimeout(1500);
+  const [hA, gA] = await bothSee(host, guest);
+  check(
+    'A car run into from behind is knocked on, on both pages',
+    hA.bumps > hB.bumps && gA.bumps > 0 && gA.cars[1].distance > 3.21,
+    `${hA.bumps - hB.bumps} knock(s), the guest's car moved ${((gA.cars[1].distance - 3.2) * 100).toFixed(0)} cm`,
+  );
+
+  // A race of two laps with a computer car, set up by the guest.
+  await guest.page.evaluate(() => {
+    const m = window.__gameMenu;
+    m.toggle(true);
+    m.click('row-rivals-1');
+    m.click('row-mode-1');
+    m.toggle(false);
+  });
+  const joined = await waitFor(
+    'the computer car',
+    async () => {
+      const [h, g] = await bothSee(host, guest);
+      return h.cars.length === 3 && g.cars.length === 3 && h.rivals === 1;
+    },
+    5000,
+  ).catch(() => false);
+  await host.page.evaluate(() => {
+    window.__settings.laps = 2;
+  });
+  await guest.page.evaluate(() => window.__race.start());
+  await waitFor('the lights', async () => (await bothSee(host, guest))[1].phase === 'lights', 5000).catch(() => null);
+  await host.page.waitForTimeout(1200);
+  const [hL, gL] = await bothSee(host, guest);
+  check(
+    'The guest sets up a race with a computer car, and the lights go out together',
+    joined && hL.phase === 'lights' && gL.phase === 'lights' && Math.abs(hL.goIn - gL.goIn) < 60,
+    `out in ${hL.goIn.toFixed(0)} and ${gL.goIn.toFixed(0)} ms`,
+  );
+  await waitFor('the start', async () => (await bothSee(host, guest))[0].phase === 'racing', 10000);
+  await Promise.all([host.page.evaluate(() => window.__car.drive(0.34)), guest.page.evaluate(() => window.__car.drive(0.3))]);
+  await waitFor('the finish', async () => (await bothSee(host, guest))[0].phase === 'done', 60000).catch(() => null);
+  await host.page.waitForTimeout(400);
+  const [hF, gF] = await bothSee(host, guest);
+  const result = (n) => n.lines.map((l) => `${l.id}:${l.place}:${l.finish.toFixed(2)}`).join(' ');
+  check(
+    'Both boards show the same result',
+    hF.phase === 'done' && gF.phase === 'done' && hF.news.lines.length === 3 && result(hF.news) === result(gF.news),
+    `host ${result(hF.news)}, guest ${result(gF.news)}`,
+  );
+  await Promise.all([host.page.evaluate(() => window.__car.drive(null)), guest.page.evaluate(() => window.__car.drive(null))]);
+  await host.page.evaluate(() => {
+    const m = window.__gameMenu;
+    m.click('row-rivals-0');
+    m.click('row-mode-0');
+  });
+}
+
 async function botChecks(browser) {
   const me = await openPlayer(browser, 'room=BOTS&name=Fay');
   await waitFor('Fay waiting in the lobby', async () => (await state(me.page)) === 'waiting');
@@ -860,6 +1000,10 @@ async function botChecks(browser) {
     thrown.throws >= 2 && botStats.catches >= thrown.throws - 1 && botStats.throws >= 2 && thrown.catches >= botStats.throws - 1,
     `player threw ${thrown.throws} and caught ${thrown.catches} back (${thrown.misses} missed, ${thrown.pickups} picked up); bot caught ${botStats.catches} and threw ${botStats.throws}`,
   );
+
+  // It has been driving its own car all the while.
+  const lapped = await me.page.evaluate(() => ({ laps: window.__race.news.lines[1]?.laps ?? 0, cars: window.__car.all().length }));
+  check('Practice crewmate: drives its car round', lapped.laps >= 3, `${lapped.laps} laps`);
 
   const errors = [...me.errors, ...bot.errors].filter((m) => !m.includes('net::ERR_') && !m.includes('Failed to load resource'));
   await me.context.close();
@@ -1043,6 +1187,7 @@ async function main() {
       ),
     );
     check('Crewmate avatar is drawn', visible);
+    await raceChecks(a, b);
     if (process.env.SHOT_DIR) {
       // A picture of the crewmate facing this player, for checking the avatar by eye.
       const facing = { qx: 0, qy: 1, qz: 0, qw: 0 };

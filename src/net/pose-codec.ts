@@ -15,7 +15,9 @@ export const PacketType = {
   Pong: 3,
   /** A loose object's state from its owner (spike S7). */
   Object: 4,
-  // Add your game's packets from 5: typically one for each piece of
+  /** One slot car, from whoever is running it (docs/racing.md). */
+  Car: 5,
+  // Add your game's packets from 7: typically one for each piece of
   // host-authoritative state that changes every frame (a shared control's
   // angle, a vehicle's pose), sent at 45 Hz, and one for the guest's hands
   // on the controls, so the host can simulate them. One-off happenings go
@@ -295,5 +297,98 @@ export function decodeObject(view: DataView, out: ObjectStatePacket): boolean {
   out.flags = view.getUint8(3);
   out.timeMs = view.getUint32(4);
   readPose(view, 8, out.pose);
+  return true;
+}
+
+/** type(1) id(1) epoch(1) flags(1) time(4) path(1) crashes(1) course(1) distance(4) speed(2) angle(2) turning(2) throttle(1), then the pose when out of the slot. */
+const CAR_SLOT_BYTES = 22;
+export const CAR_PACKET_BYTES = CAR_SLOT_BYTES + 13;
+
+/** Where a slot car is: driven in the slot, in a hand, or lying loose. */
+export const CarPlaceCode = { Slot: 0, Held: 1, Loose: 2 } as const;
+
+export interface CarStatePacket {
+  id: number;
+  /** Ownership epoch (see src/net/ownership.ts). */
+  epoch: number;
+  /** A CarPlaceCode. */
+  place: number;
+  /** Set to cross at the next lane changer. */
+  change: boolean;
+  /** 0 none, 1 standard, 2 strong. */
+  magnet: number;
+  timeMs: number;
+  /** The path its pin is on and how far along; out of the slot, where it came off. */
+  path: number;
+  distance: number;
+  /** Counts its crashes, wrapping, so none is missed or shown twice. */
+  crashes: number;
+  /** Counts changes of track, wrapping: a packet about another track is dropped. */
+  course: number;
+  speed: number;
+  angle: number;
+  turning: number;
+  throttle: number;
+  /** Out of the slot only. */
+  pose: PoseSample;
+}
+
+export function createCarState(): CarStatePacket {
+  return {
+    id: 0,
+    epoch: 0,
+    place: 0,
+    change: false,
+    magnet: 1,
+    timeMs: 0,
+    path: 0,
+    distance: 0,
+    crashes: 0,
+    course: 0,
+    speed: 0,
+    angle: 0,
+    turning: 0,
+    throttle: 0,
+    pose: createPoseSample(),
+  };
+}
+
+export function encodeCar(buffer: ArrayBuffer, s: CarStatePacket): number {
+  const view = new DataView(buffer);
+  view.setUint8(0, PacketType.Car);
+  view.setUint8(1, s.id);
+  view.setUint8(2, s.epoch & 0xff);
+  view.setUint8(3, s.place | (s.change ? 4 : 0) | (s.magnet << 3));
+  view.setUint32(4, Math.floor(s.timeMs) >>> 0);
+  view.setUint8(8, s.path);
+  view.setUint8(9, s.crashes & 0xff);
+  view.setUint8(10, s.course & 0xff);
+  view.setFloat32(11, s.distance);
+  view.setInt16(15, clamp16(s.speed * 1000));
+  view.setInt16(17, clamp16(s.angle * 10000));
+  view.setInt16(19, clamp16(s.turning * 500));
+  view.setUint8(21, curlByte(s.throttle));
+  return s.place === CarPlaceCode.Slot ? CAR_SLOT_BYTES : writePose(view, CAR_SLOT_BYTES, s.pose);
+}
+
+export function decodeCar(view: DataView, out: CarStatePacket): boolean {
+  if (view.byteLength < CAR_SLOT_BYTES || view.getUint8(0) !== PacketType.Car) return false;
+  const flags = view.getUint8(3);
+  out.place = flags & 3;
+  if (out.place !== CarPlaceCode.Slot && view.byteLength < CAR_PACKET_BYTES) return false;
+  out.id = view.getUint8(1);
+  out.epoch = view.getUint8(2);
+  out.change = (flags & 4) !== 0;
+  out.magnet = (flags >> 3) & 3;
+  out.timeMs = view.getUint32(4);
+  out.path = view.getUint8(8);
+  out.crashes = view.getUint8(9);
+  out.course = view.getUint8(10);
+  out.distance = view.getFloat32(11);
+  out.speed = view.getInt16(15) / 1000;
+  out.angle = view.getInt16(17) / 10000;
+  out.turning = view.getInt16(19) / 500;
+  out.throttle = view.getUint8(21) / 255;
+  if (out.place !== CarPlaceCode.Slot) readPose(view, CAR_SLOT_BYTES, out.pose);
   return true;
 }

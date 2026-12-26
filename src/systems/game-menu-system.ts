@@ -5,11 +5,14 @@ import { crewControls, onCrewChange } from '../net/crew-controls.js';
 import { CREW_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { settings } from '../settings.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
+import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
-import { knockCarOff, putCarBack, restartCar } from './slot-car-system.js';
+import { startRace, stopRace } from './race-system.js';
+import { knockCarOff, putCarBack } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
+import { chooseTrack, course } from './track-system.js';
 
 /** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
 const DISTANCE = 1.3;
@@ -84,6 +87,10 @@ function ownHeight(): number {
   return body.eye - body.offset + EYES_BELOW_TOP;
 }
 
+/** The menu's pages. */
+const TABS = ['race', 'track', 'car', 'you', 'view'] as const;
+type Tab = (typeof TABS)[number];
+
 interface GameMenuDebug {
   readonly open: boolean;
   toggle(open?: boolean): void;
@@ -101,20 +108,15 @@ interface GameMenuDebug {
  * often keep it), or M or the panel's Game menu button on the flat page.
  * Nothing pauses while it is open. It stands in front of the player where
  * they were looking when they opened it. Every setting shows all its
- * choices, the one in effect highlighted, so one press picks any of them:
- *
- * - Crew (only in a crew): the crew's state, this player's microphone on or
- *   muted, and the crewmate's voice on or muted (for this player only);
- * - You: coat colour as swatches, standing or seated play, and character
- *   height in 5 cm steps or the player's own;
- * - Car, and Sound and view: the settings that apply straight away
- *   (LIVE_ITEMS, src/live-settings.ts), kept in this browser;
- * - Game: start again; Practice: shortcuts straight to a situation to test;
- * - Back to start screen (leaves any crew) and Exit VR.
+ * choices, the one in effect highlighted, so one press picks any of them,
+ * on five pages: Race (and Practice, shortcuts straight to a situation to
+ * test), Track, Car, You (coat, standing or seated, height) and View. In a
+ * crew, the crew's state and the two voices show under every page.
  */
 export class GameMenuSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
   private open = false;
+  private tab: Tab = 'race';
   private selected = new Map<string, boolean>();
 
   init(): void {
@@ -176,8 +178,17 @@ export class GameMenuSystem extends createSystem({}) {
     });
     ui.on('menu-restart', () => {
       this.setOpen(false);
-      restartCar();
+      startRace();
     });
+    ui.on('menu-stop', () => {
+      this.setOpen(false);
+      stopRace();
+    });
+    for (const tab of TABS) ui.on(`tab-${tab}`, () => this.showTab(tab));
+    READY_TRACKS.forEach((_, i) => ui.on(`track-${i}`, () => chooseTrack(i)));
+    const onCourse = () => this.render();
+    course.changed.add(onCourse);
+    this.cleanupFuncs.push(() => course.changed.delete(onCourse));
     // Practice shortcuts: one per feature, straight to the situation a headset check needs.
     ui.on('menu-crash', () => {
       this.setOpen(false);
@@ -246,6 +257,11 @@ export class GameMenuSystem extends createSystem({}) {
     }
   }
 
+  private showTab(tab: Tab): void {
+    this.tab = tab;
+    this.render();
+  }
+
   private setOpen(open: boolean): void {
     const ui = this.ui;
     if (ui == null || open === this.open) {
@@ -283,6 +299,18 @@ export class GameMenuSystem extends createSystem({}) {
         this.select(id, value === current);
       });
     }
+    for (const tab of TABS) {
+      ui.show(`page-${tab}`, tab === this.tab);
+      this.select(`tab-${tab}`, tab === this.tab);
+    }
+    const racing = settings.mode === 'race';
+    ui.show('row-laps', racing);
+    ui.show('row-halves', racing);
+    ui.show('row-skill', settings.rivals > 0);
+    ui.show('menu-stop', racing);
+    ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
+    READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));
+    ui.setText('track-about', READY_TRACKS[course.ready]?.about ?? 'A track of your own.');
     CREW_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));
     const own = body.choice.height <= 0;
     ui.setText('height-value', heightShown(body.choice.height, ownHeight()));

@@ -1,5 +1,5 @@
 import { CAR } from './slot-car.js';
-import { angleDifference, createTrackPoint, type Lane, TRACK_THICKNESS, type Track } from './track.js';
+import { angleDifference, createTrackPoint, TRACK_THICKNESS, type Track } from './track.js';
 import { TABLE } from './play-area.js';
 
 /**
@@ -26,18 +26,11 @@ export interface SlotSpot {
 
 const point = createTrackPoint();
 
-/** Where the crash ring at `distance` on `from` comes on `to`, the lane beside it. */
-export function acrossTo(from: Lane, distance: number, to: Lane): number {
-  if (from === to) return from.wrap(distance);
-  from.at(distance, point);
-  return to.nearest(point.x, point.z);
-}
-
 /**
  * The slot under a held car, into `out`; returns whether there is one. The
  * car's middle is at (x, y, z), its nose points along (fx, fz) on the ground,
- * and `up` is how far its roof points up (1 upright). It came off lane
- * `offLane` at `offDistance`.
+ * and `up` is how far its roof points up (1 upright). It came off `offAt` m
+ * round the lap.
  */
 export function slotUnder(
   track: Track,
@@ -47,31 +40,35 @@ export function slotUnder(
   fx: number,
   fz: number,
   up: number,
-  offLane: number,
-  offDistance: number,
+  offAt: number,
   out: SlotSpot,
 ): boolean {
   out.lane = -1;
-  const height = y - CAR.height / 2 - TABLE.height - TRACK_THICKNESS;
+  const base = y - CAR.height / 2 - TABLE.height - TRACK_THICKNESS;
   const flat = Math.sqrt(fx * fx + fz * fz);
-  if (up < SLOT_UPRIGHT || height > SLOT_HEIGHT || height < -SLOT_REACH || flat < 0.1) return false;
+  if (up < SLOT_UPRIGHT || flat < 0.1) return false;
   const pinX = x + (fx / flat) * CAR.pin;
   const pinZ = z + (fz / flat) * CAR.pin;
   const yaw = Math.atan2(-fx, -fz);
   let best = SLOT_REACH;
   for (let i = 0; i < track.lanes.length; i++) {
     const lane = track.lanes[i];
-    const distance = lane.nearest(pinX, pinZ);
-    lane.at(distance, point);
-    const off = Math.sqrt((point.x - pinX) ** 2 + (point.z - pinZ) ** 2);
-    if (off > best || Math.abs(angleDifference(yaw, point.yaw)) > SLOT_ANGLE) continue;
-    const ring = acrossTo(track.lanes[offLane], offDistance, lane);
-    const ahead = lane.ahead(ring, distance);
-    if (ahead > SLOT_REACH || ahead < -RETURN_BEHIND) continue;
-    best = off;
-    out.lane = i;
-    // Held a finger's width past the ring, it goes back at the ring.
-    out.distance = ahead > 0 ? ring : distance;
+    for (let k = 0; k < lane.segments.length; k++) {
+      const s = lane.segments[k];
+      const t = track.nearestIn(s, pinX, pinZ);
+      track.along(s, t, point);
+      const off = Math.sqrt((point.x - pinX) ** 2 + (point.z - pinZ) ** 2);
+      if (off > best || Math.abs(angleDifference(yaw, point.yaw)) > SLOT_ANGLE) continue;
+      // Under a bridge or on it: the road the car is held just above.
+      const height = base - point.y;
+      if (height > SLOT_HEIGHT - (point.y > 0 ? 0.03 : 0) || height < -SLOT_REACH) continue;
+      const ahead = track.ahead(offAt, track.progressAt(s.run, s.u0 + (t / s.length) * (s.u1 - s.u0)));
+      if (ahead > SLOT_REACH || ahead < -RETURN_BEHIND) continue;
+      best = off;
+      out.lane = i;
+      // Held a finger's width past the ring, it goes back at the ring.
+      out.distance = ahead > 0 ? lane.distanceAt(offAt) : s.start + t;
+    }
   }
   return out.lane >= 0;
 }

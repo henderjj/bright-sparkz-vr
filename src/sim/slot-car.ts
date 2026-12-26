@@ -1,4 +1,4 @@
-import { createTrackPoint, type Lane, type TrackPoint } from './track.js';
+import { createTrackPoint, type Path, type Track, type TrackPoint } from './track.js';
 
 /**
  * A slot car while it is in the slot, engine-free (docs/driving.md).
@@ -58,7 +58,7 @@ export const PIN_LIMIT = 20;
 /** Slip angle at which the rear tyres give all the grip they have, radians. */
 const FULL_GRIP_SLIP = 0.09;
 /** How hard the body resists turning: its radius of gyration, m. */
-const GYRATION = 0.07;
+export const GYRATION = 0.07;
 /** Soft tyres bite harder the further they slide: this much more grip by the time the car comes off. It is what makes a slide catchable. */
 const SLIDE_BITE = 0.35;
 /** Rolling drag, m/s², and drag that grows with speed, 1/m. */
@@ -69,25 +69,40 @@ const MAGNET_DRAG = 0.06;
 /** Slip is judged as if at least this fast, so a crawling car is steady, m/s. */
 const SLIP_SPEED = 0.8;
 
-/** The fastest a car holds a flat bend of `radius` m before its tail starts to slide, m/s. */
-export function cornerSpeed(radius: number, spec: CarSpec, magnet: MagnetKind): number {
-  return Math.sqrt(radius * GRAVITY * spec.grip * (1 + MAGNETS[magnet].force / spec.mass));
+/** A car at rest stays put on any hill the track has, m/s² of pull it resists. */
+const PARKED = 2;
+
+/** The fastest a car holds a bend of `radius` m, banked `bank` radians, before its tail starts to slide, m/s. */
+export function cornerSpeed(radius: number, spec: CarSpec, magnet: MagnetKind, bank = 0): number {
+  const sin = Math.sin(bank);
+  const cos = Math.cos(bank);
+  const mu = spec.grip;
+  return Math.sqrt((radius * GRAVITY * (sin + mu * (cos + MAGNETS[magnet].force / spec.mass))) / (cos - mu * sin));
 }
 
 /** How a car left the slot: where its middle was, which way it faced, and how it was moving. */
 export interface Launch {
   x: number;
+  /** Height of the track there above level 0, m. */
+  y: number;
   z: number;
   yaw: number;
   vx: number;
+  vy: number;
   vz: number;
   /** Turning, radians/s (positive left). */
   spin: number;
 }
 
 export class SlotCar {
-  /** Where the guide pin is along the lane, m (0 to its length). */
+  /** The path its guide pin is on: a lane, or the crossing between two. */
+  path: Path;
+  /** Where the pin is along it, m (0 to its length). */
   distance = 0;
+  /** Cross over at the next lane changer. */
+  change = false;
+  /** Goes up by one each time it crosses a gap in the rails (lane changers, swaps and crossroads), for the sparks. */
+  gaps = 0;
   /** m/s */
   speed = 0;
   /** The body's angle to the lane at the pin, radians. */
@@ -104,17 +119,29 @@ export class SlotCar {
   private point: TrackPoint = createTrackPoint();
 
   constructor(
-    public lane: Lane,
+    path: Path,
     public spec: CarSpec = HYPERCAR,
-  ) {}
+  ) {
+    this.path = path;
+  }
 
-  /** Put the car in `lane` with its pin at `distance`, at a standstill. */
-  place(lane: Lane, distance: number): void {
-    this.lane = lane;
-    this.distance = lane.wrap(distance);
+  get track(): Track {
+    return this.path.track;
+  }
+
+  /** How far round the lap it is, m along the centre line. */
+  get progress(): number {
+    return this.path.progress(this.distance);
+  }
+
+  /** Put the car on `path` with its pin at `distance`, at a standstill. */
+  place(path: Path, distance: number): void {
+    this.path = path;
+    this.distance = path.wrap(distance);
+    this.change = false;
     this.speed = 0;
     // At rest the rear follows the pin round a bend.
-    this.angle = -Math.asin(CAR.axle * lane.at(this.distance, this.point).curvature);
+    this.angle = -Math.asin(CAR.axle * path.at(this.distance, this.point).curvature);
     this.turning = 0;
     this.slide = 0;
     this.load = 0;
@@ -134,8 +161,14 @@ export class SlotCar {
   private step(dt: number, throttle: number): boolean {
     const spec = this.spec;
     const magnet = MAGNETS[this.magnet];
-    const curvature = this.lane.at(this.distance, this.point).curvature;
+    const p = this.path.at(this.distance, this.point);
+    const curvature = p.curvature;
     const v = this.speed;
+    // On a banked bend part of the cornering presses the car down, and gravity pulls it inwards (positive banks lean left).
+    const lean = p.bank === 0 ? 0 : Math.sin(p.bank);
+    const level = p.bank === 0 ? 1 : Math.cos(p.bank);
+    const press = GRAVITY * level + v * v * curvature * lean;
+    const climb = p.pitch === 0 ? 0 : GRAVITY * Math.sin(p.pitch);
     const sin = Math.sin(this.angle);
     const cos = Math.cos(this.angle);
 
@@ -146,7 +179,7 @@ export class SlotCar {
     // The magnet holds until the tail swings away from the rails, then lets go.
     const fade = Math.min(1, Math.max(0, (slip - magnet.hold) / (magnet.gone - magnet.hold)));
     const magnetPull = (GRAVITY * magnet.force * (1 - fade)) / spec.mass;
-    const grip = spec.grip * (GRAVITY + magnetPull);
+    const grip = spec.grip * (press + magnetPull);
 
     // The motor pulls hardest from rest and brakes harder the faster it is turned, sharing the grip with cornering.
     this.current = throttle - v / spec.topSpeed;
@@ -159,19 +192,21 @@ export class SlotCar {
     // Along the lane: the motor, less drag and the scrub of a sliding tail.
     const drag = ROLLING + AIR * v * v + MAGNET_DRAG * magnetPull;
     const scrub = Math.abs(hold * sin);
-    let acceleration = drive * cos - scrub;
-    if (v > 0 || acceleration > drag) acceleration -= drag;
+    let acceleration = drive * cos - scrub - climb;
+    if (v > 0) acceleration -= drag;
+    else if (drive * cos > drag + Math.max(0, climb) || acceleration > PARKED) acceleration -= drag;
     else acceleration = 0;
     const next = Math.max(0, v + acceleration * dt);
     const real = (next - v) / dt;
 
     // About the pin: cornering throws the tail out, the rear tyres hold it.
-    const cornering = v * v * curvature;
+    // (A parked car doesn't lean on its pin: the inward pull comes in with speed.)
+    const cornering = v * v * curvature * level - GRAVITY * lean * Math.min(1, v * 2);
     const swing = cornering * cos - real * sin;
     this.turning += ((swing - hold) * CAR.gravity * dt) / (CAR.gravity * CAR.gravity + GYRATION * GYRATION);
     this.angle += (this.turning - v * curvature) * dt;
     this.speed = next;
-    this.distance = this.lane.wrap(this.distance + next * dt);
+    this.advance(next * dt);
     this.slide = slide;
     this.load = Math.abs(cornering) / grip;
 
@@ -180,26 +215,74 @@ export class SlotCar {
     return slip < SPIN_OFF && pin < PIN_LIMIT;
   }
 
+  /** A knock from another car (src/sim/contact.ts). */
+  knock(along: number, kick: number, back: number): void {
+    this.speed = Math.max(0, this.speed + along);
+    this.turning += kick;
+    // (Short of the start of its path, which a car this close behind another rarely is.)
+    this.distance = Math.max(0, this.distance - back);
+  }
+
+  /** Move `d` m on, crossing over if asked to where the track allows, and onto the next path at the end of one. */
+  private advance(d: number): void {
+    const { path, track } = this;
+    const from = this.distance;
+    let to = from + d;
+    if (this.change && path.id < 2) {
+      for (let i = 0; i < track.crossings.length; i++) {
+        const c = track.crossings[i];
+        if (c.from !== path.id || from > c.at || to <= c.at) continue;
+        this.path = c.path;
+        this.distance = to - c.at;
+        this.change = false;
+        this.gaps++;
+        return;
+      }
+    }
+    const kind = path.kindAt(from);
+    if (to >= path.length) {
+      const next = path.next;
+      if (next) {
+        to = next.at + to - path.length;
+        if (path.id > 1) this.gaps++;
+        this.path = next.path;
+      } else {
+        to = path.length;
+        this.speed = 0;
+      }
+    } else if (kind === 'swap' || kind === 'cross') {
+      // The gaps where rails cross: the middle of a swap, and both slots of a crossroads.
+      const u0 = path.through(from);
+      const u1 = path.through(to);
+      const first = kind === 'swap' ? 0.5 : 0.4;
+      if ((u0 < first && u1 >= first) || (kind === 'cross' && u0 < 0.6 && u1 >= 0.6)) this.gaps++;
+    }
+    this.distance = to;
+  }
+
   /** The middle of the body on the ground and the way it faces, into `out` (its curvature is the lane's). */
   body(out: TrackPoint): TrackPoint {
-    this.lane.at(this.distance, out);
+    this.path.at(this.distance, out);
     out.yaw += this.angle;
     out.x += Math.sin(out.yaw) * CAR.pin;
+    out.y -= Math.sin(out.pitch) * CAR.pin;
     out.z += Math.cos(out.yaw) * CAR.pin;
     return out;
   }
 
   /** How the car is moving as it leaves the slot. */
   launch(out: Launch): Launch {
-    const p = this.lane.at(this.distance, this.point);
+    const p = this.path.at(this.distance, this.point);
     out.yaw = p.yaw + this.angle;
     // The middle swings about the pin: behind it is (sin yaw, cos yaw).
     const bx = Math.sin(out.yaw) * CAR.pin;
     const bz = Math.cos(out.yaw) * CAR.pin;
     out.x = p.x + bx;
+    out.y = p.y;
     out.z = p.z + bz;
     out.vx = -Math.sin(p.yaw) * this.speed + this.turning * bz;
     out.vz = -Math.cos(p.yaw) * this.speed - this.turning * bx;
+    out.vy = Math.sin(p.pitch) * this.speed;
     out.spin = this.turning;
     return out;
   }

@@ -301,6 +301,7 @@ function slowestFrameMs() {
  * reticle goes.
  */
 async function menuPointer() {
+  await rayClick(elementPosition('menu-panel', 'tab-view'));
   const target = elementPosition('menu-panel', 'row-hud-1');
   const from = [target[0] + 0.2, target[1] - 0.45, target[2] + 0.55];
   iwsdk(['xr', 'set-transform'], { device: 'controller-right', position: toOrigin(from) });
@@ -392,6 +393,7 @@ async function startScreenAndMenu() {
   await rayClick(elementPosition('menu-panel', 'row-hud-0'));
   const on = hud();
   const seatedNow = () => evalInApp('window.__body.state.choice.seated');
+  await rayClick(elementPosition('menu-panel', 'tab-you'));
   await rayClick(elementPosition('menu-panel', 'row-seated-1'));
   const seated = seatedNow();
   await rayClick(elementPosition('menu-panel', 'row-seated-0'));
@@ -777,6 +779,28 @@ async function main() {
     `${driven.speed.toFixed(2)} m/s at ${driven.distance.toFixed(2)} m, then ${stopped2.speed} m/s at ${stopped2.distance.toFixed(2)} m`,
   );
 
+  // A asks for a lane change where the track has one.
+  evalInApp("(window.__track.choose('2'), true)");
+  await sleep(500);
+  const press = async (index) => {
+    iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index, value: 1 }] });
+    await sleep(400);
+    iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index, value: 0 }] });
+    await sleep(400);
+  };
+  const asked = () => evalInApp('({ change: window.__car.state().change, arrow: window.__car.shown().arrow })');
+  await press(3);
+  const asking = asked();
+  await press(3);
+  const notAsking = asked();
+  check(
+    'A asks to change lane, shown by an arrow over the car, and A again takes it back',
+    asking.change && asking.arrow && !notAsking.change && !notAsking.arrow,
+    `${JSON.stringify(asking)} then ${JSON.stringify(notAsking)}`,
+  );
+  evalInApp("(window.__track.choose('1'), true)");
+  await sleep(500);
+
   // 4. Full throttle takes it off at the first bend, sparking. The page keeps
   //    count, so nothing that passes between two looks is missed.
   const before = evalInApp('({ crashes: window.__car.crashes, made: window.__sparks.made })');
@@ -857,9 +881,18 @@ async function main() {
   iwsdk(['xr', 'set-device-state'], {});
   await menuButtonPress();
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-menu.png'], {});
+  await rayClick(elementPosition('menu-panel', 'tab-car'));
   await rayClick(elementPosition('menu-panel', 'row-magnet-0'));
   const magnet = evalInApp('window.__settings.magnet');
   await rayClick(elementPosition('menu-panel', 'row-magnet-1'));
+  // Another track, then back to the oval.
+  await rayClick(elementPosition('menu-panel', 'tab-track'));
+  await rayClick(elementPosition('menu-panel', 'track-5'));
+  const other = evalInApp('window.__track.name');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-track-menu.png'], {});
+  await rayClick(elementPosition('menu-panel', 'track-0'));
+  check('The game menu lays another track', other === 'Flyover' && evalInApp('window.__track.name') === 'Oval', other);
+  await rayClick(elementPosition('menu-panel', 'tab-race'));
   await rayClick(elementPosition('menu-panel', 'menu-restart'));
   const restarted = await waitFor(
     'the restart',
