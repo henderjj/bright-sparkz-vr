@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { codeShown, crewScreen, heightShown, menuCrewLine, stepHeight, typeCode } from '../src/game-flow.js';
+import { codeShown, lobbyScreen, heightShown, menuLobbyLine, stepHeight, typeCode } from '../src/game-flow.js';
 
 describe('start screen', () => {
-  it('types a four-letter crew code', () => {
+  it('types a four-letter lobby code', () => {
     let typed = '';
     for (const key of ['A', 'B', 'del', 'C', 'D', 'E', 'F']) {
       typed = typeCode(typed, key);
@@ -13,35 +13,35 @@ describe('start screen', () => {
     expect(typeCode('A', '1')).toBe('A');
   });
 
-  it('says how to bring in the practice crewmate', () => {
-    const s = crewScreen('practice', 'waiting', 'QRST', '', '', 'example.com/game');
-    expect(s.status).toBe('Waiting for the practice crewmate.');
+  it('says how to bring in the practice opponent', () => {
+    const s = lobbyScreen('practice', 'waiting', 'QRST', '', '', 'example.com/game');
+    expect(s.status).toBe('Waiting for the practice opponent.');
     expect(s.help).toContain('example.com/game/?room=QRST&bot=1');
     expect(s.ready).toBe(false);
   });
 
-  it('tells a host to share the code, and starts once the crewmate is aboard', () => {
-    expect(crewScreen('host', 'waiting', 'QRST', '', '', 'x').help).toContain('QRST');
-    const aboard = crewScreen('host', 'connected', 'QRST', '', 'Ann', 'x');
-    expect(aboard.status).toBe('Ann is aboard.');
+  it('tells a host to share the code, and starts once the opponent has joined', () => {
+    expect(lobbyScreen('host', 'waiting', 'QRST', '', '', 'x').help).toContain('QRST');
+    const aboard = lobbyScreen('host', 'connected', 'QRST', '', 'Ann', 'x');
+    expect(aboard.status).toBe('Ann has joined.');
     expect(aboard.ready).toBe(true);
   });
 
-  it('explains a full crew or a failed join', () => {
-    expect(crewScreen('join', 'full', 'QRST', '', '', 'x').status).toContain('already has two players');
-    expect(crewScreen('join', 'error', 'QRST', 'lobby unreachable', '', 'x').status).toContain('lobby unreachable');
+  it('explains a full lobby or a failed join', () => {
+    expect(lobbyScreen('join', 'full', 'QRST', '', '', 'x').status).toContain('already has two players');
+    expect(lobbyScreen('join', 'error', 'QRST', 'lobby unreachable', '', 'x').status).toContain('lobby unreachable');
   });
 });
 
 describe('game menu', () => {
-  it('says nothing about a crew when playing solo', () => {
-    expect(menuCrewLine('idle', '', '', false)).toBe('');
-    expect(menuCrewLine('closed', 'QRST', '', false)).toBe('');
+  it('says nothing about a lobby when playing solo', () => {
+    expect(menuLobbyLine('idle', '', '', false)).toBe('');
+    expect(menuLobbyLine('closed', 'QRST', '', false)).toBe('');
   });
 
-  it('names the crew and the crewmate', () => {
-    expect(menuCrewLine('connected', 'QRST', 'Ann', false)).toBe('Crew QRST: playing with Ann.');
-    expect(menuCrewLine('waiting', 'QRST', '', true)).toBe('Crew QRST: waiting for the practice crewmate.');
+  it('names the lobby and the opponent', () => {
+    expect(menuLobbyLine('connected', 'QRST', 'Ann', false)).toBe('Lobby QRST: playing with Ann.');
+    expect(menuLobbyLine('waiting', 'QRST', '', true)).toBe('Lobby QRST: waiting for the practice opponent.');
   });
 });
 

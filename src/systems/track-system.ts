@@ -140,9 +140,14 @@ export class TrackSystem extends createSystem({}) {
     return true;
   }
 
-  private lay(): void {
+  /** Draw these sections on the table: a track being built, or the finished one again. */
+  show(sections: readonly Section[]): void {
     this.mesh.geometry.dispose();
-    this.mesh.geometry = trackGeometry(course.sections);
+    this.mesh.geometry = trackGeometry(sections);
+  }
+
+  private lay(): void {
+    this.show(course.sections);
     for (const entity of this.colliders) entity.dispose();
     this.colliders.length = 0;
     const euler = new Euler(0, 0, 0, 'YXZ');

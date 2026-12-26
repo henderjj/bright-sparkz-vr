@@ -31,7 +31,7 @@ import { frameDelta } from '../sim/frame-clock.js';
 
 /**
  * Picking up, throwing and catching loose objects (the tests' blocks),
- * alone or with a crewmate (docs/spikes/s7-throw-catch.md).
+ * alone or with an opponent (docs/spikes/s7-throw-catch.md).
  *
  * Grabbing: squeeze the grip within 15 cm of an object. Catching: with the
  * grip squeezed and the hand empty, an object flying past within 20 cm of
@@ -54,14 +54,14 @@ import { frameDelta } from '../sim/frame-clock.js';
  * about 1 m/s as 7 to 15 m/s: after a slow frame the worker's results for
  * several fixed steps arrive at once, often in a frame only 3 ms long.
  *
- * With a crewmate, ownership follows the hand (src/net/ownership.ts): the
+ * With an opponent, ownership follows the hand (src/net/ownership.ts): the
  * owner simulates the object and sends its pose 45 times a second while it
  * moves (twice a second at rest); the other player draws it from those
  * packets with the same delay as the owner's avatar, so a throw leaves the
  * thrower's drawn hand at the right moment. Grabbing or catching an object
  * takes ownership at once, so a catch that looks caught is caught. When an
- * object this player was simulating passes to the crewmate, its drawn
- * position slides to the crewmate's version over about a tenth of a second
+ * object this player was simulating passes to the opponent, its drawn
+ * position slides to the opponent's version over about a tenth of a second
  * instead of jumping.
  */
 
@@ -105,11 +105,11 @@ type TestHandFn = (nowMs: number) => TestHand | null;
 
 /** One throwable as a player sees it (read with `readObject`). */
 export interface ObjectView {
-  /** The crewmate is simulating it (it's drawn from their packets). */
+  /** The opponent is simulating it (it's drawn from their packets). */
   remote: boolean;
   /** Which of this player's hands holds it. */
   heldBy: 'left' | 'right' | null;
-  /** The crewmate is holding it. */
+  /** The opponent is holding it. */
   remoteHeld: boolean;
   pos: [number, number, number];
   /** m/s */
@@ -124,13 +124,13 @@ interface Throwable {
   offsetPos: Vector3;
   offsetQuat: Quaternion;
   tracker: ReleaseVelocityTracker;
-  /** Drawn from the crewmate's packets rather than simulated here. */
+  /** Drawn from the opponent's packets rather than simulated here. */
   remote: boolean;
   buffer: ObjectBuffer;
   /** Visual offset after a hand-over, decaying to zero. */
   blend: Vector3;
   blendPending: boolean;
-  /** Count this hand-over's jump in the stats (not ones from joining a crew). */
+  /** Count this hand-over's jump in the stats (not ones from joining a lobby). */
   measureBlend: boolean;
   prev: Vector3;
   /** m/s: Havok's velocity when simulated here and not held, else from the drawn position. */
@@ -139,9 +139,9 @@ interface Throwable {
   history: ObjectBuffer;
   /** How far in the past it is drawn, ms. */
   shiftMs: number;
-  /** shiftMs when it was handed over to the crewmate. */
+  /** shiftMs when it was handed over to the opponent. */
   handoverShiftMs: number;
-  /** Crewmate's object flying towards this player: how far ahead of their timeline it is drawn, ms. */
+  /** Opponent's object flying towards this player: how far ahead of their timeline it is drawn, ms. */
   aheadMs: number;
   lastSentMs: number;
   lastSent: PoseSample;
@@ -162,9 +162,9 @@ export interface ThrowStats {
   throws: number;
   /** Claims the host refused (guest only): the guest's hand let go. */
   refused: number;
-  /** Objects this player was simulating that passed to the crewmate or back. */
+  /** Objects this player was simulating that passed to the opponent or back. */
   handovers: number;
-  /** Largest jump between this player's version and the crewmate's at a hand-over, m. */
+  /** Largest jump between this player's version and the opponent's at a hand-over, m. */
   maxHandoverOffset: number;
   /** Every hand-over's jump, m, newest last (the last 64). */
   handoverOffsets: number[];
@@ -296,7 +296,7 @@ export class ThrowablesSystem extends createSystem({}) {
     (window as unknown as { __throw: ThrowDebug }).__throw = debug;
   }
 
-  /** Move this player's `side` hand by script (position and squeeze for a time), or stop with null: for tests and the practice crewmate. */
+  /** Move this player's `side` hand by script (position and squeeze for a time), or stop with null: for tests and the practice opponent. */
   setScriptedHand(side: Side, hand: TestHandFn | null): void {
     this.testHands[side] = hand;
     const pose = this.testPoses[side];
@@ -381,11 +381,11 @@ export class ThrowablesSystem extends createSystem({}) {
         // Fell on the floor and came to rest: back on the table.
         this.placeOnTable(o);
       } else if (o.heldBy || (o.remote && o.speed > 0.05)) {
-        // A held body (or a moving one the crewmate drives) is moved there
+        // A held body (or a moving one the opponent drives) is moved there
         // outright as well as targeted, so it arrives at rest instead of
         // carrying the spurious velocity described above into the next fixed
         // steps, where it batted neighbouring blocks out of a pile at 50 m/s
-        // and more. Bodies the crewmate left at rest are skipped (no cost).
+        // and more. Bodies the opponent left at rest are skipped (no cost).
         this.physics?.setBodyTransform(o.entity, o.entity.object3D!);
       }
       o.prev.copy(o.entity.object3D!.position);
@@ -398,11 +398,11 @@ export class ThrowablesSystem extends createSystem({}) {
   }
 
   /**
-   * The crewmate is drawn `delay` ms in the past, so an object this player
+   * The opponent is drawn `delay` ms in the past, so an object this player
    * throws to them would reach their drawn hand early, fly on past it, and
    * slide back once the catch arrives (up to 85 cm at 150 ms RTT). Instead,
-   * as a thrown object nears the crewmate it is drawn a little further in the
-   * past, until it is on the crewmate's timeline when it reaches them. (The
+   * as a thrown object nears the opponent it is drawn a little further in the
+   * past, until it is on the opponent's timeline when it reaches them. (The
    * catcher meanwhile draws it ahead, so it is drawn where it really is when
    * they catch it.) Display only: physics, catching and the packets use the
    * real pose.
@@ -433,7 +433,7 @@ export class ThrowablesSystem extends createSystem({}) {
       o.history.push(now, pose, 0);
       let target = 0;
       if (delay > 0 && o.speed > FLYING_SPEED) {
-        // The crewmate's hands, or their head when no hands are tracked.
+        // The opponent's hands, or their head when no hands are tracked.
         let d = Number.POSITIVE_INFINITY;
         if (r.flags & FLAG_LEFT_TRACKED) d = Math.hypot(p.x - r.left.px, p.y - r.left.py, p.z - r.left.pz);
         if (r.flags & FLAG_RIGHT_TRACKED) d = Math.min(d, Math.hypot(p.x - r.right.px, p.y - r.right.py, p.z - r.right.pz));
@@ -499,7 +499,7 @@ export class ThrowablesSystem extends createSystem({}) {
   }
 
   /**
-   * Objects the crewmate owns, drawn as they were when the crewmate's drawn
+   * Objects the opponent owns, drawn as they were when the opponent's drawn
    * avatar was. The exception is an object flying towards this player: as it
    * comes near, it is drawn progressively further ahead (extrapolated as free
    * flight from the latest packets), until it is drawn where it really is
@@ -544,7 +544,7 @@ export class ThrowablesSystem extends createSystem({}) {
       // measures the disagreement, not the object's own motion this frame).
       let oldValid = false;
       if (o.history.count > 0 && !(o.buffer.count > 0 && o.buffer.oldestTime() <= t)) {
-        // Just handed over: until the drawn time reaches the crewmate's first
+        // Just handed over: until the drawn time reaches the opponent's first
         // packet (their catch), carry on along this player's own recent flight.
         o.history.sample(t, s);
         if (o.blendPending) {
@@ -698,7 +698,7 @@ export class ThrowablesSystem extends createSystem({}) {
     o.lastSentMs = Number.NEGATIVE_INFINITY; // send the release at once
   }
 
-  /** The crewmate owns it now: draw it from their packets (a hand holding it lets go). */
+  /** The opponent owns it now: draw it from their packets (a hand holding it lets go). */
   private makeRemote(o: Throwable): void {
     if (o.heldBy) {
       this.held[o.heldBy] = null;
@@ -735,7 +735,7 @@ export class ThrowablesSystem extends createSystem({}) {
 
   /**
    * Put every block this player simulates back on the table, at rest (the
-   * menu's Practice → Back on the table, and a restart). The crewmate's own
+   * menu's Practice → Back on the table, and a restart). The opponent's own
    * blocks are theirs to put back; the host owns everything after a restart.
    */
   resetBlocks(): void {
@@ -776,7 +776,7 @@ export class ThrowablesSystem extends createSystem({}) {
     for (const o of this.objects) {
       const state = states[o.id];
       // Between regular sends, only a grab or release just now (sent at once,
-      // so the crewmate learns the exact moment).
+      // so the opponent learns the exact moment).
       const urgent = o.lastSentMs === Number.NEGATIVE_INFINITY;
       if (o.remote || state.owner !== this.ownership.me || (!due && !urgent)) {
         continue;

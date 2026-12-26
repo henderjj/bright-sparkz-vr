@@ -272,7 +272,7 @@ jobs:
           overwrite: true
 
   lobby:
-    # Deploys the crew lobby (lobby/) to Cloudflare Workers. Until the
+    # Deploys the lobby (lobby/) to Cloudflare Workers. Until the
     # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets exist this job only
     # leaves a notice, so main stays green before Cloudflare is set up.
     # It names check's result itself: by default a job is skipped when any job
@@ -319,7 +319,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
         run: |
-          # Only the game's own site may join crews (lobby/wrangler.jsonc).
+          # Only the game's own site may join lobbies (lobby/wrangler.jsonc).
           origins="${ORIGINS:-https://${OWNER,,}.github.io}"
           npx wrangler deploy --var "ALLOWED_ORIGINS:$origins" | tee "$RUNNER_TEMP/deploy.log"
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1)
@@ -362,7 +362,7 @@ jobs:
       - run: npm run build
         env:
           NODE_ENV: production
-          # The crew lobby the lobby job just deployed (wss://...), or the
+          # The lobby the lobby job just deployed (wss://...), or the
           # LOBBY_URL Actions variable when the lobby is hosted elsewhere.
           VITE_LOBBY_URL: ${{ needs.lobby.outputs.url || vars.LOBBY_URL }}
       - uses: actions/upload-pages-artifact@v5

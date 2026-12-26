@@ -1,10 +1,10 @@
 import { ClockSync } from './clock-sync.js';
-import type { CrewMember, RTCIceServerLike, ServerMessage, SignalData } from './lobby-protocol.js';
+import type { LobbyMember, RTCIceServerLike, ServerMessage, SignalData } from './lobby-protocol.js';
 import { encodePing, encodePong, PacketType } from './pose-codec.js';
 
 /**
  * One player's network session: joins a room on the lobby over a WebSocket,
- * then opens a direct WebRTC peer connection to the other crew member with
+ * then opens a direct WebRTC peer connection to the other lobby member with
  * two data channels:
  *
  * - `u`: unordered, no retransmits (poses, pings), so a lost packet never
@@ -51,7 +51,7 @@ export interface NetSessionEvents {
   onState?(state: SessionState, detail?: string): void;
   onPacket?(view: DataView): void;
   onEvent?(event: unknown): void;
-  /** The crewmate's voice arrived (or restarted). */
+  /** The opponent's voice arrived (or restarted). */
   onRemoteAudio?(stream: MediaStream): void;
 }
 
@@ -67,8 +67,8 @@ const LOBBY_KEEPALIVE_MS = 30000;
 
 export class NetSession {
   state: SessionState = 'idle';
-  you: CrewMember | null = null;
-  peer: CrewMember | null = null;
+  you: LobbyMember | null = null;
+  peer: LobbyMember | null = null;
   readonly clock = new ClockSync();
   readonly report: ConnectionReport = {
     candidates: '',
@@ -117,7 +117,7 @@ export class NetSession {
   rejoins = 0;
   /** Identifies this page to the lobby across rejoins. */
   private readonly playerKey = Math.random().toString(36).slice(2, 12);
-  /** Test hook: until this time every packet and event from the crewmate is held back, as on a dead link. */
+  /** Test hook: until this time every packet and event from the opponent is held back, as on a dead link. */
   private blackoutUntil = 0;
   private heldEvents: unknown[] = [];
 
@@ -176,8 +176,8 @@ export class NetSession {
   }
 
   /**
-   * The connection to the crewmate or the lobby was lost: start again
-   * through the lobby, retrying until the network is back. The crewmate's
+   * The connection to the opponent or the lobby was lost: start again
+   * through the lobby, retrying until the network is back. The opponent's
    * game sees this player leave and join again, as when a player rejoins.
    */
   private rejoin(reason: string): void {
@@ -192,7 +192,7 @@ export class NetSession {
     } else if (now - this.rejoinSince > REJOIN_GIVE_UP_MS) {
       this.rejoinSince = 0;
       this.teardown();
-      this.setState('error', 'lost the connection to the crew');
+      this.setState('error', 'lost the connection to the lobby');
       return;
     }
     this.teardown();
@@ -203,7 +203,7 @@ export class NetSession {
     this.rejoinTimer = window.setTimeout(() => this.openLobby(), (first ? 200 : REJOIN_RETRY_MS) + Math.random() * 500);
   }
 
-  /** Test hook: hold back everything from the crewmate for `ms`, as if the network dropped. */
+  /** Test hook: hold back everything from the opponent for `ms`, as if the network dropped. */
   blackout(ms: number): void {
     this.blackoutUntil = performance.now() + ms;
   }
@@ -274,8 +274,8 @@ export class NetSession {
         this.you = message.you;
         this.iceServers = message.iceServers;
         this.setState('waiting');
-        if (message.crew.length > 0) {
-          this.peer = message.crew[0];
+        if (message.players.length > 0) {
+          this.peer = message.players[0];
           // The guest waits for the host's offer.
           this.createPeerConnection();
         }
@@ -296,16 +296,16 @@ export class NetSession {
         }
         this.peer = null;
         this.resetPeerConnection();
-        // Back in the room with no crewmate: this player is waiting, not reconnecting.
+        // Back in the room with no opponent: this player is waiting, not reconnecting.
         this.rejoinSince = 0;
         this.recovering = false;
-        this.setState('waiting', 'crewmate left');
+        this.setState('waiting', 'opponent left');
         break;
       case 'signal':
         await this.onSignal(message.data);
         break;
       case 'full':
-        this.setState('full', 'this crew already has two players');
+        this.setState('full', 'this lobby already has two players');
         break;
       case 'error':
         this.setState('error', message.message);
@@ -315,7 +315,7 @@ export class NetSession {
 
   private createPeerConnection(): void {
     this.resetPeerConnection();
-    // A new crewmate's clock has its own origin; old offsets would misplace every packet.
+    // A new opponent's clock has its own origin; old offsets would misplace every packet.
     this.clock.reset();
     this.setState('connecting');
     const pc = new RTCPeerConnection({ iceServers: this.iceServers as RTCIceServer[] });
@@ -364,7 +364,7 @@ export class NetSession {
         if (this.rejoinSince) {
           this.rejoin('timed out reconnecting');
         } else {
-          this.setState('error', 'timed out connecting to crewmate');
+          this.setState('error', 'timed out connecting to opponent');
         }
       }
     }, CONNECT_TIMEOUT_MS);
@@ -474,7 +474,7 @@ export class NetSession {
     }
     channel.onopen = () => this.checkOpen();
     channel.onclose = () => {
-      // The crewmate's side went away without the lobby saying so.
+      // The opponent's side went away without the lobby saying so.
       if ((channel === this.reliable || channel === this.unreliable) && this.state === 'connected') {
         this.rejoin('data channel closed');
       }

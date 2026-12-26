@@ -129,7 +129,7 @@ describe('finger curls in pose packets', () => {
     }
   });
 
-  it('draws fists for a crewmate on a version without posed hands', () => {
+  it('draws fists for an opponent on a version without posed hands', () => {
     const buffer = new ArrayBuffer(POSE_PACKET_BYTES);
     const pose = createAvatarPose();
     pose.flags = 3;

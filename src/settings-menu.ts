@@ -19,7 +19,7 @@ const onOff = (s: boolean) => (s ? '1' : '0');
 export const MENU_ITEMS: readonly MenuItem[] = [
   {
     key: 'voice',
-    label: "Crewmate's voice",
+    label: "Opponent's voice",
     options: [
       ['spatial', 'From where they stand'],
       ['plain', 'Not positioned'],
@@ -59,7 +59,7 @@ export function menuQuery(values: Readonly<Record<string, string>>, saved = ''):
 /**
  * The start-up settings on the page's panel, for the settings that are read
  * once as the game loads. Saving keeps the choices in this browser and
- * reloads the page with them; the crew code stays in the URL, so a crew is
+ * reloads the page with them; the lobby code stays in the URL, so a lobby is
  * rejoined. A setting still given in the URL wins over the saved one, for
  * testing.
  */

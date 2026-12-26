@@ -1,5 +1,5 @@
 import { type BufferGeometry, createSystem, Euler, Mesh, Object3D, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
-import { crewControls } from '../net/crew-controls.js';
+import { lobbyControls } from '../net/lobby-controls.js';
 import { LobbyUi } from '../net/lobby-ui.js';
 import { normaliseRoomCode } from '../net/lobby-protocol.js';
 import { NetSession, type SessionState } from '../net/net-session.js';
@@ -20,16 +20,16 @@ import {
   createAvatarHead,
   createAvatarLegs,
   avatarTorsoGeometry,
-  crewCoat,
+  playerCoat,
   createAvatarTorso,
-  CREW_COLORS,
+  PLAYER_COLORS,
   HIP_BELOW_EYES,
   LEG_LENGTH,
 } from '../scene-assets/avatar.scene-asset.js';
 import type { PosedHand } from '../scene-assets/hand.scene-asset.js';
 import { copyCurls, createFingerCurls, type FingerCurls, setCurls } from '../sim/hand-pose.js';
 import { settings } from '../settings.js';
-import { crewPresence } from '../net/crew-presence.js';
+import { opponentPresence } from '../net/opponent-presence.js';
 import { handCurls, handUse } from './grip-system.js';
 import { HoldKind, LockedHand } from './hand-lock.js';
 import { perf } from './perf-hud-system.js';
@@ -40,20 +40,20 @@ import { frameDelta } from '../sim/frame-clock.js';
 
 /**
  * Two players in one place. Sends this player's head and hands 45 times a
- * second over the unreliable channel, and draws the crewmate from a jitter
+ * second over the unreliable channel, and draws the opponent from a jitter
  * buffer a little in the past so they move smoothly. Poses are in scene
  * space. If your game has a moving vehicle, keep the vehicle still at the
  * origin and move the world round it instead, so poses stay in the
- * vehicle's space and the floor and crewmate never judder against each other.
+ * vehicle's space and the floor and opponent never judder against each other.
  *
- * The start screen creates or joins a room (through `crewControls`);
+ * The start screen creates or joins a room (through `lobbyControls`);
  * `?room=ABCD` in the URL joins on load. With no room the game is solo and
  * nothing here runs.
  *
  * Voice goes on the same connection (see src/net/voice.ts): the
- * crewmate's voice is placed at their mouth and heard from this player's
+ * opponent's voice is placed at their mouth and heard from this player's
  * head. The game menu (Y on the left controller) mutes this player, and can
- * also turn the crewmate's voice off.
+ * also turn the opponent's voice off.
  */
 
 const SEND_HZ = 45;
@@ -73,25 +73,25 @@ const COLOR_KEY = 'bright-sparkz.colour';
 export const OPEN_MENU_EVENT = 'bright-sparkz:open-menu';
 
 /** The coat colour picked before, or a random one (kept for next time). */
-function loadCrewColor(): number {
+function loadPlayerColor(): number {
   try {
     const saved = Number(localStorage.getItem(COLOR_KEY) ?? Number.NaN);
-    if (Number.isInteger(saved) && saved >= 0 && saved < CREW_COLORS.length) {
+    if (Number.isInteger(saved) && saved >= 0 && saved < PLAYER_COLORS.length) {
       return saved;
     }
-    const picked = Math.floor(Math.random() * CREW_COLORS.length);
+    const picked = Math.floor(Math.random() * PLAYER_COLORS.length);
     localStorage.setItem(COLOR_KEY, String(picked));
     return picked;
   } catch {
-    return Math.floor(Math.random() * CREW_COLORS.length);
+    return Math.floor(Math.random() * PLAYER_COLORS.length);
   }
 }
 
-/** This player's coat colour, for their own hands (OwnHandsSystem) and car, and the crewmate's as last told. */
-export const crewLook = { color: 0, crew: 1 };
+/** This player's coat colour, for their own hands (OwnHandsSystem) and car, and the opponent's as last told. */
+export const playerLook = { color: 0, opponent: 1 };
 
 /**
- * How far behind the newest packet to draw the crewmate: long enough that the
+ * How far behind the newest packet to draw the opponent: long enough that the
  * next packet has usually arrived (one and a half packet intervals, which
  * grow if the sender's frame rate drops below 45 fps) plus three times the
  * arrival jitter, kept between 30 and 200 ms. The one-way network delay is
@@ -106,7 +106,7 @@ export const FLAG_LEFT_TRACKED = 1;
 export const FLAG_RIGHT_TRACKED = 2;
 
 /**
- * What a hand holds, as a HoldKind, for grip locking and for the crewmate to
+ * What a hand holds, as a HoldKind, for grip locking and for the opponent to
  * see: from the name a system put in `handUse` (this player's own hands).
  * Add a case for each handle your game adds to HoldKind.
  */
@@ -114,6 +114,7 @@ export function holdKindOf(use: string | null): number {
   switch (use) {
     case 'block':
     case 'car':
+    case 'section':
       return HoldKind.Block;
     default:
       return HoldKind.None;
@@ -121,8 +122,8 @@ export function holdKindOf(use: string | null): number {
 }
 
 /**
- * What other systems (shared objects, loose objects, the practice crewmate) need from the
- * network, without reaching into NetSystem: connection state, the crewmate's
+ * What other systems (shared objects, loose objects, the practice opponent) need from the
+ * network, without reaching into NetSystem: connection state, the opponent's
  * pose as drawn this frame and the local time it describes, extra pose flags
  * and hand positions to send, a way to send packets, and handlers for packet
  * types other than poses.
@@ -130,10 +131,10 @@ export function holdKindOf(use: string | null): number {
 export const netLink = {
   connected: false,
   isHost: true,
-  /** The crewmate's pose as drawn this frame (valid when haveRemote). */
+  /** The opponent's pose as drawn this frame (valid when haveRemote). */
   remote: createAvatarPose(),
   haveRemote: false,
-  /** Local time the drawn crewmate pose describes, ms. */
+  /** Local time the drawn opponent pose describes, ms. */
   remoteAtMs: Number.NaN,
   /** Extra flag bits OR-ed into this player's pose packets, one entry per system. */
   extraFlags: {} as Record<string, number>,
@@ -147,16 +148,16 @@ export const netLink = {
   },
   /** A scripted hand is squeezing (holding a block), so it is sent as a fist. */
   scriptedSqueeze: { left: false, right: false },
-  /** A head pose to send instead of the camera's (the practice crewmate), or null. */
+  /** A head pose to send instead of the camera's (the practice opponent), or null. */
   headOverride: null as ((nowMs: number) => PoseSample) | null,
   /** Where this player's feet are, m above the floor (0 unless your game lifts the player: a ladder, a lift). */
   feet: 0,
-  /** Feet to send instead (the practice crewmate), or null. */
+  /** Feet to send instead (the practice opponent), or null. */
   feetOverride: null as ((nowMs: number) => number) | null,
   send: (_buffer: ArrayBuffer, _length: number): void => undefined,
-  /** The clock offset to the crewmate is known (packet times can be placed). */
+  /** The clock offset to the opponent is known (packet times can be placed). */
   clockSynced: false,
-  /** Convert the crewmate's clock to ours. */
+  /** Convert the opponent's clock to ours. */
   toLocal: (peerMs: number): number => peerMs,
   handlers: new Map<number, (view: DataView) => void>(),
   /** Send a game event on the reliable, ordered channel (an object with a string `t`). */
@@ -185,7 +186,7 @@ interface NetDebug {
   sent: number;
   received: number;
   renderDelayMs: number;
-  /** Local time the drawn crewmate pose describes, ms. */
+  /** Local time the drawn opponent pose describes, ms. */
   remoteAtMs: number;
   packetIntervalMs: number;
   arrivalJitterMs: number;
@@ -197,11 +198,11 @@ interface NetDebug {
    * exactly. null restores tracking.
    */
   setTestPose(pose: AvatarPose | ((nowMs: number) => AvatarPose) | null): void;
-  /** The crewmate's pose as currently drawn, or null before any packets. */
+  /** The opponent's pose as currently drawn, or null before any packets. */
   remotePose(): AvatarPose | null;
-  /** The middle of the crewmate's drawn fists (on what they hold, with grip locking), scene space. */
-  crewHands(): { left: number[]; right: number[] };
-  /** This player's coat colour, and the crewmate's as last told. */
+  /** The middle of the opponent's drawn fists (on what they hold, with grip locking), scene space. */
+  opponentHands(): { left: number[]; right: number[] };
+  /** This player's coat colour, and the opponent's as last told. */
   color: number;
   remoteColor: number;
   join(room: string): void;
@@ -226,16 +227,16 @@ export class NetSystem extends createSystem({}) {
   private sendAccumulator = 0;
   private sent = 0;
   private received = 0;
-  /** Total delay between the crewmate moving and us drawing it, ms. */
+  /** Total delay between the opponent moving and us drawing it, ms. */
   private delayMs = Number.NaN;
   /** Smoothed one-way delay (send to arrival), time between pose packets, and RFC 3550-style arrival jitter, ms. */
   private transit = Number.NaN;
   private packetInterval = 1000 / SEND_HZ;
   private arrivalJitter = 0;
   private lastArrival = Number.NaN;
-  /** Spike S10: when the connection opened, the crewmate's last presence report, and ours. */
+  /** Spike S10: when the connection opened, the opponent's last presence report, and ours. */
   private connectedAt = 0;
-  private crewAway = false;
+  private opponentAway = false;
   private sentAway: boolean | null = null;
   private lastTransit = Number.NaN;
   private head!: Mesh;
@@ -243,9 +244,9 @@ export class NetSystem extends createSystem({}) {
   private legs!: Mesh;
   private leftHand!: PosedHand;
   private rightHand!: PosedHand;
-  /** Grip locking for the crewmate's hands, and their curls as drawn. */
-  private crewLocks = { left: new LockedHand('left'), right: new LockedHand('right') };
-  private crewCurls = { left: createFingerCurls(), right: createFingerCurls() };
+  /** Grip locking for the opponent's hands, and their curls as drawn. */
+  private opponentLocks = { left: new LockedHand('left'), right: new LockedHand('right') };
+  private opponentCurls = { left: createFingerCurls(), right: createFingerCurls() };
   private tmpPos = new Vector3();
   private tmpQuat = new Quaternion();
   private tmpScale = new Vector3();
@@ -261,13 +262,13 @@ export class NetSystem extends createSystem({}) {
   private up = new Vector3();
   private mouth = new Vector3();
   private statsTimer = 0;
-  private color = loadCrewColor();
-  /** The crewmate's coat colour, as last told. */
+  private color = loadPlayerColor();
+  /** The opponent's coat colour, as last told. */
   private remoteColor = 1;
 
   init(): void {
-    crewLook.color = this.color;
-    // The practice crewmate has nothing to say, and shouldn't open the microphone.
+    playerLook.color = this.color;
+    // The practice opponent has nothing to say, and shouldn't open the microphone.
     this.voice = new Voice(settings.bot ? 'off' : settings.voice, settings.voiceLoop, (track) => {
       netLink.micLabel = track?.label ?? '';
       this.session.setMicTrack(track);
@@ -276,10 +277,10 @@ export class NetSystem extends createSystem({}) {
       {
         onState: (state, detail) => {
           this.ui?.update(state, this.room, detail);
-          crewControls.state = state;
-          crewControls.detail = detail ?? '';
-          crewControls.crewmate = state === 'connected' ? (this.session.peer?.name ?? '') : '';
-          crewControls.changed();
+          lobbyControls.state = state;
+          lobbyControls.detail = detail ?? '';
+          lobbyControls.opponent = state === 'connected' ? (this.session.peer?.name ?? '') : '';
+          lobbyControls.changed();
           console.info(`[Net] ${state}${detail ? `: ${detail}` : ''}`);
           clearInterval(this.statsTimer);
           if (state === 'connected') {
@@ -296,7 +297,7 @@ export class NetSystem extends createSystem({}) {
             }, 1000);
             this.statsTimer = window.setInterval(() => void this.logStats(), STATS_LOG_MS);
           }
-          this.crewAway = false;
+          this.opponentAway = false;
           this.sentAway = null;
           this.connectedAt = performance.now();
           if (state !== 'connected') {
@@ -358,7 +359,7 @@ export class NetSystem extends createSystem({}) {
         this.testPose = pose;
       },
       remotePose: () => (this.haveRemote ? this.remote : null),
-      crewHands: () => ({
+      opponentHands: () => ({
         left: this.leftHand.fistCentre(new Vector3()).toArray(),
         right: this.rightHand.fistCentre(new Vector3()).toArray(),
       }),
@@ -385,27 +386,27 @@ export class NetSystem extends createSystem({}) {
       },
       onMenu: () => window.dispatchEvent(new Event(OPEN_MENU_EVENT)),
     });
-    crewControls.color = this.color;
-    crewControls.join = (room) => {
+    lobbyControls.color = this.color;
+    lobbyControls.join = (room) => {
       const url = new URL(location.href);
       url.searchParams.set('room', room);
       history.replaceState(null, '', url);
       this.join(room);
     };
-    crewControls.leave = () => {
+    lobbyControls.leave = () => {
       this.leave();
       const url = new URL(location.href);
       url.searchParams.delete('room');
       history.replaceState(null, '', url);
     };
-    crewControls.toggleMute = () => this.toggleMute();
-    crewControls.setCrewMuted = (muted) => {
+    lobbyControls.toggleMute = () => this.toggleMute();
+    lobbyControls.setOpponentMuted = (muted) => {
       this.voice.setRemoteMuted(muted);
-      crewControls.crewMuted = muted;
-      console.info(`[Voice] crewmate ${muted ? 'muted' : 'unmuted'}`);
-      crewControls.changed();
+      lobbyControls.opponentMuted = muted;
+      console.info(`[Voice] opponent ${muted ? 'muted' : 'unmuted'}`);
+      lobbyControls.changed();
     };
-    crewControls.setColor = (index) => this.setColor(index);
+    lobbyControls.setColor = (index) => this.setColor(index);
     void this.voice.checkPermission().then(() => this.showMic());
     // Whether to offer Enter VR. A desktop browser can see no headset when the
     // page opened before Link was running, so look again when it reports a
@@ -482,25 +483,25 @@ export class NetSystem extends createSystem({}) {
       () => netLink.events.delete('presence'),
       () => netLink.events.delete('look'),
     );
-    // The crewmate's coat colour.
+    // The opponent's coat colour.
     netLink.events.set('look', (event) => {
       const index = Number(event.color);
-      if (Number.isInteger(index) && index >= 0 && index < CREW_COLORS.length && index !== this.remoteColor) {
+      if (Number.isInteger(index) && index >= 0 && index < PLAYER_COLORS.length && index !== this.remoteColor) {
         this.recolorRemote(index);
       }
     });
-    // Spike S10: tell the crewmate when this player stops seeing the game
+    // Spike S10: tell the opponent when this player stops seeing the game
     // (headset off, Meta button, tab hidden). These events still fire while
     // the page's frames are paused.
     const onPageVisibility = () => this.sendPresence();
     document.addEventListener('visibilitychange', onPageVisibility);
     netLink.events.set('presence', (event) => {
-      this.crewAway = event.away === true;
+      this.opponentAway = event.away === true;
     });
     // The lobby only knows four-letter codes; anything else in the link is ignored.
     const code = settings.room ? normaliseRoomCode(settings.room) : null;
     if (code) {
-      crewControls.join(code);
+      lobbyControls.join(code);
     }
   }
 
@@ -523,8 +524,8 @@ export class NetSystem extends createSystem({}) {
 
   private join(room: string): void {
     this.room = room;
-    crewControls.room = room;
-    const name = settings.name || (settings.bot ? 'Practice crewmate' : `Crew ${Math.floor(Math.random() * 900 + 100)}`);
+    lobbyControls.room = room;
+    const name = settings.name || (settings.bot ? 'Practice opponent' : `Racer ${Math.floor(Math.random() * 900 + 100)}`);
     this.session.join(lobbyBaseUrl(), room, name, this.color);
     this.voice.resume();
     void this.voice.startMic().then(() => this.showMic());
@@ -539,18 +540,18 @@ export class NetSystem extends createSystem({}) {
   private showMic(): void {
     const v = this.voice;
     this.ui?.setMic({ muted: v.muted, error: v.micError, on: v.micTrack !== null, permitted: v.permitted || !v.enabled });
-    crewControls.micOn = v.micTrack !== null;
-    crewControls.micMuted = v.muted;
-    crewControls.micError = v.micError;
-    crewControls.changed();
+    lobbyControls.micOn = v.micTrack !== null;
+    lobbyControls.micMuted = v.muted;
+    lobbyControls.micError = v.micError;
+    lobbyControls.changed();
   }
 
-  /** This player's coat colour, kept in the browser and shown to the crewmate. */
+  /** This player's coat colour, kept in the browser and shown to the opponent. */
   private setColor(index: number): void {
     this.color = index;
-    crewLook.color = index;
-    crewControls.color = index;
-    crewControls.changed();
+    playerLook.color = index;
+    lobbyControls.color = index;
+    lobbyControls.changed();
     try {
       localStorage.setItem(COLOR_KEY, String(index));
     } catch {
@@ -561,17 +562,17 @@ export class NetSystem extends createSystem({}) {
     }
   }
 
-  /** Dress the crewmate in coat colour `index`. */
+  /** Dress the opponent in coat colour `index`. */
   private recolorRemote(index: number): void {
     this.remoteColor = index;
-    crewLook.crew = index;
+    playerLook.opponent = index;
     const swap = (mesh: Mesh, geometry: BufferGeometry) => {
       mesh.geometry.dispose();
       mesh.geometry = geometry;
     };
     swap(this.torso, avatarTorsoGeometry(index));
-    this.leftHand.setCoat(crewCoat(index));
-    this.rightHand.setCoat(crewCoat(index));
+    this.leftHand.setCoat(playerCoat(index));
+    this.rightHand.setCoat(playerCoat(index));
   }
 
   private async logStats(): Promise<void> {
@@ -588,12 +589,12 @@ export class NetSystem extends createSystem({}) {
   private leave(): void {
     this.session.close();
     this.room = '';
-    crewControls.room = '';
-    crewControls.changed();
+    lobbyControls.room = '';
+    lobbyControls.changed();
   }
 
   private createRemoteAvatar(): void {
-    // Until the crewmate says which coat colour they picked.
+    // Until the opponent says which coat colour they picked.
     const index = this.remoteColor;
     this.head = createAvatarHead(index);
     this.torso = createAvatarTorso(index);
@@ -641,13 +642,13 @@ export class NetSystem extends createSystem({}) {
     this.buffer.push(sentLocal, pose);
   }
 
-  /** Whether the crewmate is here, from the session's state and how long ago anything arrived from them. */
+  /** Whether the opponent is here, from the session's state and how long ago anything arrived from them. */
   private updatePresence(state: SessionState, now: number): void {
-    crewPresence.update(
+    opponentPresence.update(
       state,
       // The session reports its first state while it is still being made.
       this.session ? this.session.reconnecting : false,
-      this.crewAway,
+      this.opponentAway,
       Number.isNaN(this.lastArrival) ? now - this.connectedAt : now - this.lastArrival,
     );
   }
@@ -687,7 +688,7 @@ export class NetSystem extends createSystem({}) {
         copyPose(netLink.headOverride(now), pose.head);
       }
       if (netLink.handOverride.left || netLink.handOverride.right) {
-        // Scripted hands (the practice crewmate, tests) give only a position:
+        // Scripted hands (the practice opponent, tests) give only a position:
         // hold them as a player would, facing the way the head does.
         this.tmpQuat.set(pose.head.qx, pose.head.qy, pose.head.qz, pose.head.qw);
         this.tmpEuler.setFromQuaternion(this.tmpQuat, 'YXZ');
@@ -716,7 +717,7 @@ export class NetSystem extends createSystem({}) {
       this.sent++;
     }
 
-    // Draw the crewmate a little in the past.
+    // Draw the opponent a little in the past.
     this.delayMs = Math.max(0, this.transit) + bufferDelayMs(this.packetInterval, this.arrivalJitter);
     if (this.buffer.count > 0 && this.buffer.sample(performance.now() - this.delayMs, this.remote)) {
       this.haveRemote = true;
@@ -727,7 +728,7 @@ export class NetSystem extends createSystem({}) {
     }
   }
 
-  /** Hear the crewmate's voice from their mouth, relative to this player's head. */
+  /** Hear the opponent's voice from their mouth, relative to this player's head. */
   private placeVoice(): void {
     const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     const head = immersive ? this.player.head : this.camera;
@@ -781,7 +782,7 @@ export class NetSystem extends createSystem({}) {
     this.tmpEuler.setFromQuaternion(this.tmpQuat, 'YXZ');
     this.torso.rotation.set(0, this.tmpEuler.y, 0);
     // Legs stand on the floor (or wherever their feet are) under the torso
-    // and stretch or squash to reach it, so a crouching or seated crewmate
+    // and stretch or squash to reach it, so a crouching or seated opponent
     // never sinks into the floor.
     const feet = Math.max(0, r.feet);
     this.legs.position.set(r.head.px, feet, r.head.pz);
@@ -789,15 +790,15 @@ export class NetSystem extends createSystem({}) {
     this.legs.scale.y = Math.min(1.3, Math.max(0.3, (r.head.py - feet - HIP_BELOW_EYES) / LEG_LENGTH));
     setFromPose(this.leftHand.mesh, r.left);
     setFromPose(this.rightHand.mesh, r.right);
-    // Their fingers are posed, and hands locked to what they hold, in lockCrewHands.
+    // Their fingers are posed, and hands locked to what they hold, in lockOpponentHands.
     this.setRemoteVisible(true, r.flags);
   }
 
   /**
-   * Draw the crewmate's hands on whatever they hold (grip locking). Run late
+   * Draw the opponent's hands on whatever they hold (grip locking). Run late
    * in the frame (OwnHandsSystem calls it), once the controls have moved.
    */
-  lockCrewHands(dt: number): void {
+  lockOpponentHands(dt: number): void {
     if (!netLink.haveRemote) {
       return;
     }
@@ -811,8 +812,8 @@ export class NetSystem extends createSystem({}) {
       const p = side === 'left' ? r.left : r.right;
       this.tmpPos.set(p.px, p.py, p.pz);
       this.tmpQuat.set(p.qx, p.qy, p.qz, p.qw);
-      const curls = copyCurls(side === 'left' ? r.leftFingers : r.rightFingers, this.crewCurls[side]);
-      this.crewLocks[side].update(dt, kind, this.tmpPos, this.tmpQuat, hand.mesh.position, hand.mesh.quaternion, curls);
+      const curls = copyCurls(side === 'left' ? r.leftFingers : r.rightFingers, this.opponentCurls[side]);
+      this.opponentLocks[side].update(dt, kind, this.tmpPos, this.tmpQuat, hand.mesh.position, hand.mesh.quaternion, curls);
       hand.pose(curls);
     }
   }

@@ -198,7 +198,7 @@ function boneParts(coat: number): Part[][] {
     { geometry: new BoxGeometry(0.088, 0.022, 0.02), color: shade(LEATHER, 0.85), position: [0, -0.004, -0.088] },
     { geometry: new BoxGeometry(0.03, 0.028, 0.05), color: LEATHER, position: [-0.026, -0.024, -0.035], rotation: [0, 0.35, 0] },
     // Gauntlet cuff, closed at the back, with a band of coat colour round
-    // its open end so each crew member's hands show whose they are. No arm:
+    // its open end so each lobby member's hands show whose they are. No arm:
     // hands alone (John, 2026-10-10, after the arm angles never looked right).
     {
       geometry: new CylinderGeometry(0.05, 0.042, 0.05, 7),

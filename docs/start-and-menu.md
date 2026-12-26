@@ -4,16 +4,16 @@ How players get into a game and change settings without leaving VR. The rules he
 
 ## Getting into a game
 
-The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the crew is doing, a **Game menu** button and the **Start-up settings** that reload the page. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a crew connects.
+The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the lobby is doing, a **Game menu** button and the **Start-up settings** that reload the page. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a lobby connects.
 
-When VR starts, the start screen (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands a metre in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop crewmate or the practice crewmate's PC page uses the same screen.
+When VR starts, the start screen (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands a metre in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen.
 
 - **Play solo** closes it and the game is on.
-- **Solo with the practice crewmate** starts a crew and shows its code with a link (`?room=CODE&bot=1`) to open on a PC, which then plays the second player.
-- **Start a crew** makes a four-letter code to give a friend.
-- **Join a crew** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice crewmate** reloads the page as the bot in that crew.
+- **Solo with the practice opponent** starts a lobby and shows its code with a link (`?room=CODE&bot=1`) to open on a PC, which then plays the second player.
+- **Start a lobby** makes a four-letter code to give a friend.
+- **Join a lobby** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice opponent** reloads the page as the bot in that lobby.
 
-In a crew the crew page says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the crewmate is aboard it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave crew** goes back. A page opened from a link with a crew code goes straight to the crew page, and the practice crewmate's page never shows the screen.
+In a lobby the lobby page says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the opponent has joined it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave lobby** goes back. A page opened from a link with a lobby code goes straight to the lobby page, and the practice opponent's page never shows the screen.
 
 ## The game menu
 
@@ -22,41 +22,43 @@ In a crew the crew page says what is happening (joining, waiting, connecting, fu
 How it should look and work (each rule fixed something a headset playtest found hard):
 
 - **See every choice, pick it in one press.** A controller ray is less precise than a mouse. Every setting with up to four choices shows them all as a row of buttons with the one in effect filled in. No drop-down lists: they need two accurate presses and open over the rows below.
-- **Show things as what they are.** Coat colours are round swatches with a ring round the one you wear. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
+- **Show things as what they are.** Your colours are round swatches with a ring round the one you wear. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
 - **Numbers step.** Character height is **−** and **+** in 5 cm steps (1.40 to 2.00 m) with a **Your own** button.
 - **Changes apply at once and are kept** in the browser. Settings that need a reload stay on the page's Start-up settings.
 - **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level. One panel, with its rows on five pages picked by tabs along the top: Race, Track, Car, You and View.
 
 | Group | Row | Choices |
 | --- | --- | --- |
-| Crew (only in a crew) | My microphone | On, Muted |
-| Crew | Crewmate's voice | On, Muted (for you only) |
+| Lobby (only in a lobby) | My microphone | On, Muted |
+| Lobby | Opponent's voice | On, Muted (for you only) |
 | Race | Driving | Free running, Race |
 | Race | Laps, Lanes, Computer cars, They drive | see [racing.md](racing.md); shown when they apply |
 | Race | Start the race (or Back to the grid), Stop the race | For everyone |
 | Race, Practice | Your car | Knock it off, Put it back |
 | Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
+| Track | Your tracks, Keep this track as | Four places in this browser |
+| Track | Change this track, Copy a link to it | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
-| You | Coat colour | Eight swatches |
+| You | Your colour | Eight swatches |
 | You | Playing | Standing, Seated (seated lifts your view to 1.45 m eye height) |
 | You | Character height | − and + in 5 cm steps, Your own |
 | View | Perf HUD (X) | On, Off |
 | View | Frame rate (Hz) | 72, 80, 90, 120 |
 | View | Foveation | Off, Half, Full |
 
-Below them, **Back to start screen** leaves any crew and shows the start screen, and **Exit VR** ends the session.
+Below them, **Back to start screen** leaves any lobby and shows the start screen, and **Exit VR** ends the session.
 
-Add a Practice button for each feature that jumps straight to the situation its headset check needs. In a crew, a guest's Practice button asks the host, who sets it up for both.
+Add a Practice button for each feature that jumps straight to the situation its headset check needs. In a lobby, a guest's Practice button asks the host, who sets it up for both.
 
-In code, the crew, Playing and live-setting rows are `CHOICE_ROWS` in the menu system; the live settings come from `LIVE_ITEMS` in `src/live-settings.ts`, applied by the system that owns each from `onSettingChange`. A new live setting is one `LIVE_ITEMS` entry (up to four choices) plus a `row-<key>` row in the panel. Start-up settings are `MENU_ITEMS` in `src/settings-menu.ts`.
+In code, the lobby, Playing and live-setting rows are `CHOICE_ROWS` in the menu system; the live settings come from `LIVE_ITEMS` in `src/live-settings.ts`, applied by the system that owns each from `onSettingChange`. A new live setting is one `LIVE_ITEMS` entry (up to four choices) plus a `row-<key>` row in the panel. Start-up settings are `MENU_ITEMS` in `src/settings-menu.ts`.
 
 ## Checks
 
-Unit tests cover the words on the crew page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a coat, and Y and B close it. The two-player test (`npm run test:net`) checks a crew link's start screen closes once the crewmate is aboard, joining a crew from the keypad, muting yourself and the crewmate, the coat colour reaching the crewmate, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
+Unit tests cover the words on the lobby page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a coat, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the coat colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
 
 ## Headset check
 
 1. Open the game in Quest Browser and press **Enter VR** on the page. The start screen should stand in front of you.
 2. Point at **Play solo** and pull the trigger: nothing should be left in front of you.
-3. Press **Y**. Try a coat swatch (your cuffs change), **Seated** and **Standing**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
-4. With a second player or the practice crewmate, try **My microphone: Muted** and **Crewmate's voice: Muted**.
+3. Press **Y**. Pick a colour (your cuffs and car change), **Seated** and **Standing**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
+4. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.

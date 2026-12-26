@@ -4,7 +4,7 @@ Two players and up to two computer cars on the same track, with start lights, la
 
 ## What the player does
 
-- **Your car** is your coat's colour. The host starts in the outside lane and the guest beside them. In the second row are the computer cars, in colours nobody wears.
+- **Your car** is the colour you pick on the menu's You page. The host starts in the outside lane and the guest beside them. In the second row are the computer cars, in colours nobody wears.
 - **Free running** (the menu's Race page) counts laps and times with nothing at stake. **Race** adds the lights and a finish.
 - **Start the race** puts everyone on the grid. Five red lights come on a second apart and go out after a moment that differs each time. Move early and your power is cut for one second.
 - **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, as slot-car clubs do.
@@ -15,7 +15,7 @@ Two players and up to two computer cars on the same track, with start lights, la
 
 ## Computer cars
 
-Easy, medium and hard drive at 72, 86 and 95 % of what the tyres can take, and make a mistake now and then. They use the same physics as a player's car, with no extra grip and no catching up. They brake for a slower car ahead and change lane where the track lets them. The practice crewmate drives the same way, and puts your car back if you leave it lying for nine seconds.
+Easy, medium and hard drive at 72, 86 and 95 % of what the tyres can take, and make a mistake now and then. They use the same physics as a player's car, with no extra grip and no catching up. They brake for a slower car ahead and change lane where the track lets them. The practice opponent drives the same way, and puts your car back if you leave it lying for nine seconds.
 
 ## Numbers
 
@@ -34,7 +34,7 @@ This is the one planned departure from the template's rule that the host decides
 - A car packet carries lane, distance, speed, slide and throttle. The other page runs the same physics on from there, so it draws the car where it is now, not where it was.
 - The host sends the time the lights go out on the shared clock, so they go out at the same moment for both.
 - A crashed car is a loose object owned by whoever picks it up, and goes back to its driver when it is dropped in a slot.
-- The race settings belong to the crew. Either player may change them, and both menus show the same.
+- The race settings belong to the lobby. Either player may change them, and both menus show the same.
 
 `src/sim/race.ts`, `src/sim/contact.ts` and `src/sim/driver.ts` hold the rules, `src/systems/race-system.ts` and `src/systems/slot-car-system.ts` the rest. Hooks: `window.__race`, `window.__car`.
 

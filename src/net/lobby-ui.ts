@@ -12,19 +12,19 @@ export interface LobbyUiOptions {
 
 /**
  * Small 2D panel on the flat page (top right). How to play (solo, the
- * practice crewmate, or a crew) is chosen on the start screen in the game
+ * practice opponent, or a lobby) is chosen on the start screen in the game
  * itself, in VR or on this page (src/systems/start-screen-system.ts), and
  * settings that apply straight away are in the game's menu. This panel keeps
  * what has to happen in the browser before VR:
  *
  * - an Enter VR button: the browser's own offer (Quest Browser) can be
- *   withdrawn once a crew connects and the microphone opens, so the page
+ *   withdrawn once a lobby connects and the microphone opens, so the page
  *   always has a button of its own. Under it, a line says how a press is
  *   going (a PC browser over Link can take most of a minute) or why VR didn't
  *   start (src/vr-start.ts);
  * - the microphone, asked for up front because a permission prompt inside
  *   VR is easy to miss;
- * - a line saying how the crew is doing, a button for the game's menu, and
+ * - a line saying how the lobby is doing, a button for the game's menu, and
  *   the start-up settings that reload the page (src/settings-menu.ts).
  */
 export class LobbyUi {
@@ -39,26 +39,26 @@ export class LobbyUi {
   private vrStartNote = '';
 
   constructor(options: LobbyUiOptions) {
-    this.root.id = 'crew-panel';
+    this.root.id = 'lobby-panel';
     this.enterVr = button('Enter VR', options.onEnterVr);
-    this.enterVr.id = 'crew-enter-vr';
+    this.enterVr.id = 'lobby-enter-vr';
     this.enterVr.style.fontWeight = '600';
     this.enterVr.style.padding = '6px 10px';
     this.enterVr.style.display = 'none';
-    this.vrNote.id = 'crew-vr-status';
+    this.vrNote.id = 'lobby-vr-status';
     this.vrNote.style.cssText = 'color:#fcd34d;display:none';
     this.root.style.cssText =
       'position:fixed;top:8px;right:8px;z-index:10;padding:8px 10px;border-radius:8px;background:rgba(20,24,32,.82);' +
       'color:#e5e7eb;font:13px system-ui,sans-serif;display:flex;flex-direction:column;gap:6px;max-width:260px;max-height:calc(100vh - 16px);overflow:auto';
-    this.status.id = 'crew-status';
+    this.status.id = 'lobby-status';
     const menu = button('Game menu (M)', options.onMenu);
-    menu.id = 'crew-menu';
+    menu.id = 'lobby-menu';
 
     // Microphone, asked for up front.
-    this.mic.id = 'crew-mic';
+    this.mic.id = 'lobby-mic';
     this.mic.style.cssText = 'color:#94a3b8;display:flex;gap:6px;align-items:center';
     this.allowMic = button('Allow microphone', options.onAllowMic);
-    this.allowMic.id = 'crew-allow-mic';
+    this.allowMic.id = 'lobby-allow-mic';
     this.mic.append(this.micText, this.allowMic);
     this.root.append(this.enterVr, this.vrNote, this.status, this.mic, menu, createSettingsMenu());
     document.body.appendChild(this.root);
@@ -97,27 +97,27 @@ export class LobbyUi {
   update(state: SessionState, room: string, detail?: string): void {
     const messages: Record<SessionState, string> = {
       idle: 'Playing solo.',
-      lobby: `Joining crew ${room}...`,
-      waiting: `Crew ${room}: waiting for a crewmate. Share this code or the page link.`,
-      connecting: `Crew ${room}: connecting to your crewmate...`,
-      connected: `Crew ${room}: connected.`,
-      full: `Crew ${room} already has two players.`,
-      closed: 'Left the crew. Playing solo.',
-      error: `Crew ${room}: ${detail ?? 'connection problem'}.`,
+      lobby: `Joining lobby ${room}...`,
+      waiting: `Lobby ${room}: waiting for an opponent. Share this code or the page link.`,
+      connecting: `Lobby ${room}: connecting to your opponent...`,
+      connected: `Lobby ${room}: connected.`,
+      full: `Lobby ${room} already has two players.`,
+      closed: 'Left the lobby. Playing solo.',
+      error: `Lobby ${room}: ${detail ?? 'connection problem'}.`,
     };
     this.setStatus(detail && state !== 'error' ? `${messages[state]} (${detail})` : messages[state]);
   }
 
-  /** Show the microphone's state: allowed or not yet, on (in a crew) or muted, or why it can't be used. */
+  /** Show the microphone's state: allowed or not yet, on (in a lobby) or muted, or why it can't be used. */
   setMic(mic: { muted: boolean; error: string; on: boolean; permitted: boolean }): void {
     this.micText.textContent = mic.error
-      ? `Microphone unavailable (${mic.error}); you can still hear your crewmate.`
+      ? `Microphone unavailable (${mic.error}); you can still hear your opponent.`
       : mic.on
         ? mic.muted
           ? 'Microphone muted (in the game menu).'
           : 'Microphone on (the game menu mutes it).'
         : mic.permitted
-          ? 'Microphone allowed; it turns on in a crew.'
+          ? 'Microphone allowed; it turns on in a lobby.'
           : 'Voice chat needs the microphone:';
     this.allowMic.style.display = mic.on || mic.permitted || mic.error ? 'none' : '';
   }

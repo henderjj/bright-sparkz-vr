@@ -2,8 +2,8 @@ import { createPoseSample, type PoseSample } from './pose-codec.js';
 import { copyPose, lerpPose } from './pose-buffer.js';
 
 /**
- * Jitter buffer for one object the crewmate owns (spike S7): timestamped
- * poses, sampled a little in the past like the crewmate's avatar so a thrown
+ * Jitter buffer for one object the opponent owns (spike S7): timestamped
+ * poses, sampled a little in the past like the opponent's avatar so a thrown
  * object leaves their drawn hand at the right moment. Before the first pose
  * it holds the oldest; past the newest it extrapolates up to 50 ms, then
  * holds. Pure TypeScript; allocation free after construction.

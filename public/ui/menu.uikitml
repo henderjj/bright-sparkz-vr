@@ -5,7 +5,7 @@
   car, the player and the view. Every setting shows all its choices at once,
   the one in effect highlighted, so one press picks any of them (row-<key>-0
   to -3, labelled and shown by the menu system from LIVE_ITEMS in
-  src/live-settings.ts). The crew section shows only in a crew, on every page.
+  src/live-settings.ts). The lobby section shows only in a lobby, on every page.
   Practice holds shortcuts straight to a situation worth testing, so a headset
   check never has to play its way there.
 -->
@@ -251,6 +251,21 @@
     </div>
   </div>
 
+  <div id="page-build" class="section" style="display: none">
+    <div class="section-title">BUILDING</div>
+    <div id="build-about" class="hint">About</div>
+    <div class="tabs">
+        <Button id="build-undo" class="choice" size="sm" variant="secondary">Undo</Button>
+        <Button id="build-redo" class="choice" size="sm" variant="secondary">Redo</Button>
+        <Button id="build-close" class="choice" size="sm" variant="secondary">Close the loop</Button>
+        <Button id="build-clear" class="choice" size="sm" variant="secondary">Clear the table</Button>
+    </div>
+    <div class="footer">
+      <Button id="build-finish" class="wide" variant="primary">Race on it</Button>
+      <Button id="build-cancel" class="wide" variant="secondary">Put the old track back</Button>
+    </div>
+  </div>
+
   <div id="page-track" class="section" style="display: none">
     <div class="section-title">READY-MADE TRACKS</div>
     <div class="tabs">
@@ -264,6 +279,26 @@
       <Button id="track-5" class="choice" size="sm" variant="secondary">Flyover</Button>
     </div>
     <div id="track-about" class="hint">About</div>
+    <div class="section-title">YOUR TRACKS</div>
+    <div class="tabs">
+        <Button id="own-0" class="choice" size="sm" variant="secondary">Empty</Button>
+        <Button id="own-1" class="choice" size="sm" variant="secondary">Empty</Button>
+        <Button id="own-2" class="choice" size="sm" variant="secondary">Empty</Button>
+        <Button id="own-3" class="choice" size="sm" variant="secondary">Empty</Button>
+    </div>
+    <div class="setting">
+      <div class="label">Keep this track as</div>
+      <div class="choices">
+        <Button id="keep-0" class="choice" size="sm" variant="secondary">1</Button>
+        <Button id="keep-1" class="choice" size="sm" variant="secondary">2</Button>
+        <Button id="keep-2" class="choice" size="sm" variant="secondary">3</Button>
+        <Button id="keep-3" class="choice" size="sm" variant="secondary">4</Button>
+      </div>
+    </div>
+    <div class="footer">
+      <Button id="build-start" class="wide" variant="primary">Change this track</Button>
+      <Button id="track-link" class="wide" variant="secondary">Copy a link to it</Button>
+    </div>
   </div>
 
   <div id="page-car" class="section" style="display: none">
@@ -307,7 +342,7 @@
 
   <div id="page-you" class="section" style="display: none">
     <div class="setting">
-      <div class="label">Coat colour</div>
+      <div class="label">Your colour</div>
       <div class="swatches">
         <div id="coat-0" class="swatch"><div id="coat-0-dot" class="dot"></div></div>
         <div id="coat-1" class="swatch"><div id="coat-1-dot" class="dot"></div></div>
@@ -367,9 +402,9 @@
     </div>
   </div>
 
-  <div id="menu-crew" class="section" style="display: none">
-    <div class="section-title">CREW</div>
-    <div id="menu-crew-status" class="hint">Crew</div>
+  <div id="menu-lobby" class="section" style="display: none">
+    <div class="section-title">LOBBY</div>
+    <div id="menu-lobby-status" class="hint">Lobby</div>
     <div id="row-mic" class="setting">
       <div id="row-mic-label" class="label">My microphone</div>
       <div id="row-mic-choices" class="choices">
@@ -378,11 +413,11 @@
         <div id="row-mic-note" class="note" style="display: none">Off</div>
       </div>
     </div>
-    <div id="row-crew" class="setting">
-      <div id="row-crew-label" class="label">Crewmate's voice</div>
-      <div id="row-crew-choices" class="choices">
-        <Button id="row-crew-0" class="choice" size="sm" variant="secondary">On</Button>
-        <Button id="row-crew-1" class="choice" size="sm" variant="secondary">Muted</Button>
+    <div id="row-opponent" class="setting">
+      <div id="row-opponent-label" class="label">Opponent's voice</div>
+      <div id="row-opponent-choices" class="choices">
+        <Button id="row-opponent-0" class="choice" size="sm" variant="secondary">On</Button>
+        <Button id="row-opponent-1" class="choice" size="sm" variant="secondary">Muted</Button>
       </div>
     </div>
   </div>

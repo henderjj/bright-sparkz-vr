@@ -1,6 +1,6 @@
 import { createSystem, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
-import { codeShown, crewScreen, type PlayMode, type StartPage, typeCode } from '../game-flow.js';
-import { crewControls, onCrewChange } from '../net/crew-controls.js';
+import { codeShown, lobbyScreen, type PlayMode, type StartPage, typeCode } from '../game-flow.js';
+import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { makeRoomCode, normaliseRoomCode } from '../net/lobby-protocol.js';
 import { settings } from '../settings.js';
 import { PanelUi } from './panel-ui.js';
@@ -10,10 +10,10 @@ const DISTANCE = 1.0;
 const DROP = 0.2;
 /** Turned further than this from the screen, the player gets it put back in front of them, rad. */
 const REPLACE_ANGLE = 1.2;
-/** How long "your crewmate is aboard" shows before the game starts, ms. */
+/** How long "your opponent has joined" shows before the game starts, ms. */
 const READY_MS = 1500;
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
-const PAGE_IDS: Record<StartPage, string> = { home: 'start-home', join: 'start-join-page', crew: 'start-crew-page' };
+const PAGE_IDS: Record<StartPage, string> = { home: 'start-home', join: 'start-join-page', lobby: 'start-lobby-page' };
 
 interface StartScreenDebug {
   readonly page: StartPage | null;
@@ -37,20 +37,20 @@ export const startScreen = {
  * the flat page with the mouse) instead of on the browser page before VR.
  *
  * - Play solo.
- * - Solo with the practice crewmate: starts a crew and says how to bring the
- *   practice crewmate (a bot page on a PC, src/systems/crew-bot-system.ts)
+ * - Solo with the practice opponent: starts a lobby and says how to bring the
+ *   practice opponent (a bot page on a PC, src/systems/opponent-bot-system.ts)
  *   into it.
- * - Start a crew: makes a four-letter code to give a friend.
- * - Join a crew: a keypad for the friend's code (letters on a keyboard type
+ * - Start a lobby: makes a four-letter code to give a friend.
+ * - Join a lobby: a keypad for the friend's code (letters on a keyboard type
  *   it on the flat page). On the flat page, the code can also be joined as
- *   the practice crewmate, which reloads the page as the bot.
+ *   the practice opponent, which reloads the page as the bot.
  *
- * In a crew it waits on the crew page until the crewmate is aboard, then
+ * In a lobby it waits on the lobby page until the opponent has joined, then
  * gets out of the way by itself; "Start playing" doesn't wait. Once a game
  * has started nothing is shown in front of the player; the game menu (the
  * left controller's menu button) can bring this screen back. A page opened
- * from a link with a crew code goes straight to the crew page, and the
- * practice crewmate's own page never shows it.
+ * from a link with a lobby code goes straight to the lobby page, and the
+ * practice opponent's own page never shows it.
  */
 export class StartScreenSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
@@ -71,8 +71,8 @@ export class StartScreenSystem extends createSystem({}) {
     this.ui = ui;
 
     ui.on('start-solo', () => this.playAs('solo'));
-    ui.on('start-practice', () => this.startCrew('practice'));
-    ui.on('start-host', () => this.startCrew('host'));
+    ui.on('start-practice', () => this.startLobby('practice'));
+    ui.on('start-host', () => this.startLobby('host'));
     ui.on('start-join', () => {
       this.typed = '';
       this.showJoinError(false);
@@ -85,22 +85,22 @@ export class StartScreenSystem extends createSystem({}) {
     ui.on('start-join-back', () => this.go('home'));
     ui.on('start-join-go', () => this.joinTyped(false));
     ui.on('start-join-bot', () => this.joinTyped(true));
-    ui.on('start-crew-back', () => {
-      crewControls.leave();
+    ui.on('start-lobby-back', () => {
+      lobbyControls.leave();
       this.mode = null;
       this.go('home');
     });
-    ui.on('start-crew-play', () => this.close());
+    ui.on('start-lobby-play', () => this.close());
 
     startScreen.show = () => {
-      if (crewControls.room) {
-        crewControls.leave();
+      if (lobbyControls.room) {
+        lobbyControls.leave();
       }
       this.mode = null;
       this.go('home');
     };
 
-    // Typing a crew code on the flat page. Captured ahead of the game's own
+    // Typing a lobby code on the flat page. Captured ahead of the game's own
     // keys (P, B, V and the rest), which would otherwise act on the letters.
     const onKey = (event: KeyboardEvent) => {
       if (this.page !== 'join' || event.ctrlKey || event.metaKey || event.altKey) {
@@ -125,7 +125,7 @@ export class StartScreenSystem extends createSystem({}) {
 
     this.cleanupFuncs.push(
       () => window.removeEventListener('keydown', onKey, { capture: true }),
-      onCrewChange(() => this.showCrew()),
+      onLobbyChange(() => this.showLobby()),
       this.world.visibilityState.subscribe((visibility) => {
         // Put the screen in front of the player each time VR starts.
         this.needsPlace = true;
@@ -134,12 +134,12 @@ export class StartScreenSystem extends createSystem({}) {
     );
 
     if (settings.bot) {
-      // The practice crewmate's page plays from the PC; there's no one to choose.
+      // The practice opponent's page plays from the PC; there's no one to choose.
       this.page = null;
-    } else if (crewControls.room) {
-      // Opened from a link with a crew code: NetSystem has joined it already.
+    } else if (lobbyControls.room) {
+      // Opened from a link with a lobby code: NetSystem has joined it already.
       this.mode = 'link';
-      this.page = 'crew';
+      this.page = 'lobby';
     }
     this.render();
 
@@ -189,11 +189,11 @@ export class StartScreenSystem extends createSystem({}) {
     this.close();
   }
 
-  private startCrew(mode: 'practice' | 'host'): void {
+  private startLobby(mode: 'practice' | 'host'): void {
     this.mode = mode;
-    console.info(`[Start] ${mode === 'practice' ? 'practice crewmate' : 'new crew'}`);
-    crewControls.join(makeRoomCode());
-    this.go('crew');
+    console.info(`[Start] ${mode === 'practice' ? 'practice opponent' : 'new lobby'}`);
+    lobbyControls.join(makeRoomCode());
+    this.go('lobby');
   }
 
   private type(key: string): void {
@@ -209,7 +209,7 @@ export class StartScreenSystem extends createSystem({}) {
       return;
     }
     if (asBot) {
-      // The practice crewmate is set up as the page loads.
+      // The practice opponent is set up as the page loads.
       const url = new URL(location.href);
       url.searchParams.set('room', code);
       url.searchParams.set('bot', '1');
@@ -217,8 +217,8 @@ export class StartScreenSystem extends createSystem({}) {
       return;
     }
     this.mode = 'join';
-    crewControls.join(code);
-    this.go('crew');
+    lobbyControls.join(code);
+    this.go('lobby');
   }
 
   private showJoinError(visible: boolean): void {
@@ -256,29 +256,29 @@ export class StartScreenSystem extends createSystem({}) {
     if (this.page === 'join') {
       ui.setText('start-code', codeShown(this.typed));
     }
-    this.showCrew();
+    this.showLobby();
   }
 
-  /** Fill in the crew page, and start the game once the crewmate is aboard. */
-  private showCrew(): void {
+  /** Fill in the lobby page, and start the game once the opponent has joined. */
+  private showLobby(): void {
     const ui = this.ui;
-    if (ui == null || this.page !== 'crew') {
+    if (ui == null || this.page !== 'lobby') {
       return;
     }
-    const c = crewControls;
-    const screen = crewScreen(
+    const c = lobbyControls;
+    const screen = lobbyScreen(
       this.mode ?? 'link',
       c.state,
       c.room,
       c.detail,
-      c.crewmate,
+      c.opponent,
       `${location.host}${location.pathname.replace(/\/$/, '')}`,
     );
-    ui.setText('start-crew-title', screen.title);
-    ui.setText('start-crew-status', screen.status);
-    ui.setText('start-crew-help', screen.help);
-    ui.show('start-crew-help', screen.help !== '');
-    ui.setText('start-crew-play', screen.ready ? 'Start playing' : 'Play while waiting');
+    ui.setText('start-lobby-title', screen.title);
+    ui.setText('start-lobby-status', screen.status);
+    ui.setText('start-lobby-help', screen.help);
+    ui.show('start-lobby-help', screen.help !== '');
+    ui.setText('start-lobby-play', screen.ready ? 'Start playing' : 'Play while waiting');
     if (screen.ready && this.readySince === 0) {
       this.readySince = performance.now();
     } else if (!screen.ready) {

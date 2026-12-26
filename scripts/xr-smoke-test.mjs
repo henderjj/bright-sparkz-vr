@@ -914,6 +914,69 @@ async function main() {
   );
   iwsdk(['xr', 'set-device-state'], {});
 
+  // 5b. Building: a section pulled off the track and clicked back on, one taken from the rack, quick add by pointing.
+  evalInApp("(window.__build.ask('start'), true)");
+  await sleep(600);
+  const built = () =>
+    evalInApp('({ count: window.__build.count, problems: window.__build.report.problems.map((p) => p.text), hint: window.__build.hint })');
+  const whole = built();
+  const straight = evalInApp(
+    "window.__build.sections.find((s) => s.kind === 'straight' && Math.abs(s.middle.x) < 0.7 && s.middle.z > -1.2).middle",
+  );
+  const height = 0.83;
+  handAt([straight.x, height, straight.z]);
+  await sleep(900);
+  squeeze('controller-right', 1);
+  await waitFor('a section in the hand', () => evalInApp("window.__build.held('right')"), 5000, 200).catch(() => null);
+  handAt([straight.x, height + 0.25, straight.z + 0.1]);
+  await sleep(1000);
+  const lifted2 = built();
+  handAt([straight.x + 0.03, height + 0.02, straight.z + 0.02]);
+  await waitFor('it to snap', () => evalInApp("window.__build.held('right')?.snaps"), 5000, 200).catch(() => null);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build.png'], {});
+  squeeze('controller-right', 0);
+  await sleep(700);
+  const joined = built();
+  check(
+    'Building, a hand pulls a section off the track, and near its place it clicks back on',
+    whole.problems.length === 0 &&
+      lifted2.count === whole.count - 1 &&
+      lifted2.problems.length === 1 &&
+      joined.count === whole.count &&
+      joined.problems.length === 0,
+    `${whole.count} sections, ${lifted2.count} with one lifted, then ${joined.count} (${joined.problems.join('; ') || 'ready to race'})`,
+  );
+  const slot = evalInApp("window.__build.rack().find((s) => s.kind === 'r1' && s.side === 1)");
+  handAt([slot.x, slot.y + 0.03, slot.z]);
+  await sleep(1000);
+  squeeze('controller-right', 1);
+  await waitFor('a part in the hand', () => evalInApp("window.__build.held('right')"), 5000, 200).catch(() => null);
+  handAt([0, 0.9, -1.25]);
+  await sleep(1000);
+  squeeze('controller-right', 0);
+  await sleep(600);
+  const extra = built();
+  // Point at one of its open ends from above and pull the trigger.
+  const end = evalInApp('window.__build.ends()[0]');
+  iwsdk(['xr', 'set-transform'], { device: 'controller-right', position: toOrigin([end.x, 1.25, end.z + 0.35]) });
+  iwsdk(['xr', 'look-at'], { device: 'controller-right', target: toOrigin([end.x, 0.81, end.z]) });
+  await waitFor('the piece on offer', () => built().hint.includes('trigger adds'), 5000, 200).catch(() => null);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-quick-add.png'], {});
+  const offeredHint = built().hint;
+  trigger(1);
+  await sleep(400);
+  trigger(0);
+  await sleep(500);
+  const quick = built();
+  check(
+    'A section comes off the rack onto the table, and pointing at an open end and pulling the trigger adds another',
+    extra.count === whole.count + 1 && quick.count === whole.count + 2,
+    `${extra.count} then ${quick.count} sections, offered "${offeredHint}"`,
+  );
+  evalInApp("(window.__build.ask('cancel'), true)");
+  await sleep(500);
+  iwsdk(['xr', 'set-device-state'], {});
+
   // 6. Spike S9: tracked hands, gripping by pinching (the emulator's hands
   //    can pinch but not make a fist; fists are unit-tested).
   iwsdk(['xr', 'set-input-mode'], { mode: 'hand' });

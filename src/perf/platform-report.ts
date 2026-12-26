@@ -2,7 +2,7 @@
  * What each player's browser and headset runtime offer (spike S8), so a
  * cross-play session between a Quest standalone player and a PCVR player
  * (Chrome or Edge on Windows with Meta Horizon Link) can be checked from
- * either side: both players log their own report and the crewmate's.
+ * either side: both players log their own report and the opponent's.
  *
  * `describeBrowser` is pure; `collectPlatform` reads the live session.
  */
@@ -39,10 +39,10 @@ export interface PlatformReport extends BrowserInfo {
   mic: string;
 }
 
-/** This player's platform and the crewmate's, for the perf HUD and tests. */
+/** This player's platform and the opponent's, for the perf HUD and tests. */
 export const platformInfo = {
   mine: null as PlatformReport | null,
-  crew: null as PlatformReport | null,
+  opponent: null as PlatformReport | null,
 };
 
 /** Browser, OS and platform kind from a user-agent string. */

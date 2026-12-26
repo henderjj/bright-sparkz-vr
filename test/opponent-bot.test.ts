@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOT_GRAVITY, interceptPoint, stepTowards, throwVelocity } from '../src/sim/crew-bot.js';
+import { BOT_GRAVITY, interceptPoint, stepTowards, throwVelocity } from '../src/sim/opponent-bot.js';
 
-describe('practice crewmate', () => {
+describe('practice opponent', () => {
   it('meets a block on its falling path, and lets one go past out of reach', () => {
     const out: [number, number, number] = [0, 0, 0];
     // Thrown level at 4 m/s from 2 m away: after 0.5 s it is at the hand, 1.23 m lower.

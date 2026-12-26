@@ -12,7 +12,7 @@ const RATE_RETRIES = 15;
 /**
  * Spike S8: reports what this browser and headset runtime offer (refresh
  * rate and whether it can be set, multiview, layers, foveation, hand
- * tracking, input profiles, microphone) and swaps reports with the crewmate,
+ * tracking, input profiles, microphone) and swaps reports with the opponent,
  * so a Quest + PCVR session can be checked from either headset. Logged as
  * `[Platform]` lines, drawn on the perf HUD, and readable from
  * `window.__platform`. Nothing here changes behaviour by platform: the game
@@ -22,7 +22,7 @@ const RATE_RETRIES = 15;
 export class PlatformSystem extends createSystem({}) {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private session: XRSession | undefined;
-  private sentToCrew = false;
+  private sentToOpponent = false;
   private rateRetries = 0;
   private micLabel = '';
   private gpu = '';
@@ -32,8 +32,8 @@ export class PlatformSystem extends createSystem({}) {
     netLink.events.set('platform', (event) => {
       const report = event.report as PlatformReport | undefined;
       if (report && typeof report.browser === 'string' && Array.isArray(report.inputs)) {
-        platformInfo.crew = report;
-        console.info(`[Platform] crewmate: ${summarize(report)} ${JSON.stringify(report)}`);
+        platformInfo.opponent = report;
+        console.info(`[Platform] opponent: ${summarize(report)} ${JSON.stringify(report)}`);
       }
     });
     const onInputs = () => this.schedule(500);
@@ -59,8 +59,8 @@ export class PlatformSystem extends createSystem({}) {
       get mine() {
         return platformInfo.mine;
       },
-      get crew() {
-        return platformInfo.crew;
+      get opponent() {
+        return platformInfo.opponent;
       },
       collect: () => this.report(),
     };
@@ -73,12 +73,12 @@ export class PlatformSystem extends createSystem({}) {
       this.schedule(200);
     }
     if (!netLink.connected) {
-      this.sentToCrew = false;
-      platformInfo.crew = null;
-    } else if (!this.sentToCrew) {
+      this.sentToOpponent = false;
+      platformInfo.opponent = null;
+    } else if (!this.sentToOpponent) {
       const report = platformInfo.mine ?? this.report();
-      this.sentToCrew = true;
-      // oxlint-disable-next-line house/no-update-allocation -- once for each crewmate joining
+      this.sentToOpponent = true;
+      // oxlint-disable-next-line house/no-update-allocation -- once for each opponent joining
       netLink.sendEvent({ t: 'platform', report } as { t: string });
     }
   }
@@ -105,8 +105,8 @@ export class PlatformSystem extends createSystem({}) {
     });
     platformInfo.mine = report;
     console.info(`[Platform] me${session ? '' : ' (not immersive)'}: ${summarize(report)} ${JSON.stringify(report)}`);
-    // Tell the crewmate again whenever the report changes (entering XR, hands appearing).
-    this.sentToCrew = false;
+    // Tell the opponent again whenever the report changes (entering XR, hands appearing).
+    this.sentToOpponent = false;
     // A slow start (a busy PC, software rendering) may not have measured the
     // refresh rate yet: report again once it has.
     if (session && hzSource === 'unknown' && this.rateRetries < RATE_RETRIES) {

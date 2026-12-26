@@ -45,6 +45,12 @@ const SCENES = [
     setup:
       "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__settings.rivals = 2; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
+  // Building on that track, with the racks out and a gap in it.
+  {
+    name: 'build',
+    setup:
+      "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__build.ask('start'); setTimeout(() => window.__build.remove([window.__build.sections[3].id]), 500)",
+  },
 ];
 
 /** What is counted, and what each means, for the report. */

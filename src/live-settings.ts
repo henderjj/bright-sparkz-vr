@@ -206,7 +206,7 @@ export function changeSetting(item: LiveItem, value: string): void {
   }
 }
 
-/** Take over settings the crewmate chose, for this visit only, and tell the systems and the menu. */
+/** Take over settings the opponent chose, for this visit only, and tell the systems and the menu. */
 export function adoptSettings(chosen: Partial<Settings>): void {
   Object.assign(settings, chosen);
   for (const key of Object.keys(chosen) as (keyof Settings)[]) {

@@ -6,78 +6,83 @@ import type { SessionState } from './net/net-session.js';
  * tested.
  *
  * - `solo`: on their own.
- * - `practice`: a crew whose second player is the practice crewmate, a bot
+ * - `practice`: a lobby whose second player is the practice opponent, a bot
  *   played by a page on a PC.
- * - `host`: started a crew for a friend to join.
- * - `join`: joined a friend's crew by its code.
- * - `link`: opened a link with a crew code in it.
+ * - `host`: started a lobby for a friend to join.
+ * - `join`: joined a friend's lobby by its code.
+ * - `link`: opened a link with a lobby code in it.
  */
 export type PlayMode = 'solo' | 'practice' | 'host' | 'join' | 'link';
 
 /** The start screen's pages. */
-export type StartPage = 'home' | 'join' | 'crew';
+export type StartPage = 'home' | 'join' | 'lobby';
 
-/** What the start screen's crew page says. */
-export interface CrewScreen {
+/** What the start screen's lobby page says. */
+export interface LobbyScreen {
   title: string;
   status: string;
   help: string;
-  /** The crewmate is here: the game starts by itself. */
+  /** The opponent is here: the game starts by itself. */
   ready: boolean;
 }
 
 /**
- * The crew page's words for crew `room` in session state `state` (with the
- * session's `detail`), for a crew made or joined as `mode`. `gameUrl` is the
- * game's address without the scheme, for the practice crewmate's page.
+ * The lobby page's words for lobby `room` in session state `state` (with the
+ * session's `detail`), for a lobby made or joined as `mode`. `gameUrl` is the
+ * game's address without the scheme, for the practice opponent's page.
  */
-export function crewScreen(
+export function lobbyScreen(
   mode: PlayMode,
   state: SessionState,
   room: string,
   detail: string,
-  crewmate: string,
+  opponent: string,
   gameUrl: string,
-): CrewScreen {
-  const title = `Crew ${room}`;
-  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a crew, type ${room} and press Join as practice crewmate.`;
-  const hostHelp = `Tell your crewmate the code ${room}. They choose Join a crew and type it in.`;
+): LobbyScreen {
+  const title = `Lobby ${room}`;
+  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a lobby, type ${room} and press Join as practice opponent.`;
+  const hostHelp = `Tell your opponent the code ${room}. They choose Join a lobby and type it in.`;
   switch (state) {
     case 'connected':
-      return { title, status: `${crewmate || 'Your crewmate'} is aboard.`, help: 'Starting...', ready: true };
+      return { title, status: `${opponent || 'Your opponent'} has joined.`, help: 'Starting...', ready: true };
     case 'full':
-      return { title, status: `Crew ${room} already has two players.`, help: 'Check the code, or start a crew of your own.', ready: false };
+      return {
+        title,
+        status: `Lobby ${room} already has two players.`,
+        help: 'Check the code, or start a lobby of your own.',
+        ready: false,
+      };
     case 'error':
       return {
         title,
-        status: `Couldn't reach crew ${room}: ${detail || 'connection problem'}.`,
+        status: `Couldn't reach lobby ${room}: ${detail || 'connection problem'}.`,
         help: 'Go back and try again.',
         ready: false,
       };
     case 'connecting':
       return {
         title,
-        status: detail?.startsWith('reconnecting') ? 'Reconnecting to your crewmate...' : 'Connecting to your crewmate...',
+        status: detail?.startsWith('reconnecting') ? 'Reconnecting to your opponent...' : 'Connecting to your opponent...',
         help: '',
         ready: false,
       };
     case 'waiting':
       return {
         title,
-        status: mode === 'practice' ? 'Waiting for the practice crewmate.' : 'Waiting for your crewmate.',
+        status: mode === 'practice' ? 'Waiting for the practice opponent.' : 'Waiting for your opponent.',
         help:
           mode === 'practice'
             ? practiceHelp
             : mode === 'join' || mode === 'link'
-              ? `Your crewmate can join with the code ${room}.`
+              ? `Your opponent can join with the code ${room}.`
               : hostHelp,
         ready: false,
       };
     case 'lobby':
-      return { title, status: `Joining crew ${room}...`, help: '', ready: false };
+      return { title, status: `Joining lobby ${room}...`, help: '', ready: false };
     case 'idle':
     case 'closed':
-      return { title, status: 'Not in a crew.', help: '', ready: false };
+      return { title, status: 'Not in a lobby.', help: '', ready: false };
   }
 }
 
@@ -94,24 +99,24 @@ export function typeCode(typed: string, key: string): string {
   return typed.length < 4 && /^[A-Z]$/.test(key) ? typed + key : typed;
 }
 
-/** The menu's line about the crew, '' when playing solo. */
-export function menuCrewLine(state: SessionState, room: string, crewmate: string, practice: boolean): string {
+/** The menu's line about the lobby, '' when playing solo. */
+export function menuLobbyLine(state: SessionState, room: string, opponent: string, practice: boolean): string {
   if (!room || state === 'idle' || state === 'closed') {
     return '';
   }
-  const who = crewmate || (practice ? 'the practice crewmate' : 'your crewmate');
+  const who = opponent || (practice ? 'the practice opponent' : 'your opponent');
   switch (state) {
     case 'connected':
-      return `Crew ${room}: playing with ${who}.`;
+      return `Lobby ${room}: playing with ${who}.`;
     case 'waiting':
-      return `Crew ${room}: waiting for ${practice ? 'the practice crewmate' : 'a crewmate'}.`;
+      return `Lobby ${room}: waiting for ${practice ? 'the practice opponent' : 'an opponent'}.`;
     case 'connecting':
     case 'lobby':
-      return `Crew ${room}: connecting...`;
+      return `Lobby ${room}: connecting...`;
     case 'full':
-      return `Crew ${room} already has two players.`;
+      return `Lobby ${room} already has two players.`;
     case 'error':
-      return `Crew ${room}: connection problem.`;
+      return `Lobby ${room}: connection problem.`;
   }
 }
 

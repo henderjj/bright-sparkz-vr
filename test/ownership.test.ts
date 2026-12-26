@@ -97,7 +97,7 @@ describe('ownership', () => {
     expect(guest.objects[0]).toMatchObject({ owner: HOST, epoch: 2 });
   });
 
-  it('will not take an object the crewmate is holding', () => {
+  it('will not take an object the opponent is holding', () => {
     const { host, guest, flush } = pair();
     guest.grab(0);
     flush();

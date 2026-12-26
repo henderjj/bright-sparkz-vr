@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as avatar from '../src/scene-assets/avatar.scene-asset.js';
 import * as room from '../src/scene-assets/race-room.scene-asset.js';
 import * as car from '../src/scene-assets/slot-car.scene-asset.js';
+import { createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
 import { layReady, READY_TRACKS } from '../src/sim/tracks.js';
@@ -61,6 +62,11 @@ describe('no faces that flicker through each other (z-fighting)', () => {
     expectNone([createTrackMesh(layReady(i))], MINIATURE_GAP, facingDown, 4e-6);
   });
 
+  it('on the parts rack beside the table', () => {
+    // The models are 36% of full size, and so are their gaps.
+    expectNone([createPartsRack(), room.createTable()], MINIATURE_GAP * RACK_SCALE, facingDown, 4e-6);
+  });
+
   it('on the slot car', () => {
     expectNone([car.createHypercar(0x2f6db3)], MINIATURE_GAP, undefined, 4e-6);
   });
@@ -69,7 +75,7 @@ describe('no faces that flicker through each other (z-fighting)', () => {
     for (const prop of [room.createBlock(0), room.createBlock(1)]) expectNone([prop], DECK_GAP);
   });
 
-  it('on the crew', () => {
+  it('on the lobby', () => {
     for (const index of [0, 1]) {
       expectNone([avatar.createAvatarHead(index)], DECK_GAP);
       expectNone([avatar.createAvatarTorso(index)], DECK_GAP);

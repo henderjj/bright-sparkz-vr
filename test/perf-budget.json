@@ -3,13 +3,13 @@
   "scenes": {
     "start": {
       "drawCalls": 17,
-      "triangles": 6473,
-      "sceneTriangles": 6477,
+      "triangles": 6477,
+      "sceneTriangles": 6482,
       "visibleMeshes": 19,
       "programs": 9,
       "geometries": 18,
       "textures": 6,
-      "objects": 632
+      "objects": 701
     },
     "play": {
       "drawCalls": 11,
@@ -19,17 +19,27 @@
       "programs": 7,
       "geometries": 14,
       "textures": 3,
-      "objects": 628
+      "objects": 697
     },
     "race": {
-      "drawCalls": 18,
-      "triangles": 16452,
-      "sceneTriangles": 16457,
-      "visibleMeshes": 20,
+      "drawCalls": 15,
+      "triangles": 16126,
+      "sceneTriangles": 16130,
+      "visibleMeshes": 18,
       "programs": 7,
       "geometries": 21,
       "textures": 3,
-      "objects": 649
+      "objects": 718
+    },
+    "build": {
+      "drawCalls": 13,
+      "triangles": 19833,
+      "sceneTriangles": 19838,
+      "visibleMeshes": 15,
+      "programs": 9,
+      "geometries": 19,
+      "textures": 4,
+      "objects": 718
     }
   }
 }

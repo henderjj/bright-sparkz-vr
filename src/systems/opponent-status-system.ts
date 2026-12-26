@@ -9,15 +9,15 @@ import {
   Vector3,
   VisibilityState,
 } from '@iwsdk/core';
-import { type CrewStatus, crewPresence } from '../net/crew-presence.js';
+import { type OpponentStatus, opponentPresence } from '../net/opponent-presence.js';
 import { frameDelta } from '../sim/frame-clock.js';
 
 /** How far in front of the player the sign floats, m, and how quickly it follows their gaze (per second). */
 const SIGN_DISTANCE = 1.2;
 const FOLLOW_RATE = 3;
 
-interface CrewStatusDebug {
-  readonly status: CrewStatus;
+interface OpponentStatusDebug {
+  readonly status: OpponentStatus;
   readonly paused: boolean;
   readonly message: string;
   /** The sign is showing. */
@@ -25,18 +25,18 @@ interface CrewStatusDebug {
   /** What the sign says. */
   readonly signText: string;
   /** The last few statuses, oldest first, so tests can see short ones. */
-  readonly history: CrewStatus[];
+  readonly history: OpponentStatus[];
   /** How many statuses `history` has ever held, so a test can find the new ones once old ones have dropped off. */
   readonly changes: number;
 }
 
 /**
  * Spike S10: while the shared game is on hold, a sign floats in front of the
- * player saying why ("Your crewmate stepped away", "Reconnecting..."). It
+ * player saying why ("Your opponent stepped away", "Reconnecting..."). It
  * follows the head's heading slowly rather than being fixed to the face, so
  * it stays readable without feeling stuck to the eyes.
  */
-export class CrewStatusSystem extends createSystem({}) {
+export class OpponentStatusSystem extends createSystem({}) {
   private sign!: Mesh;
   private canvas!: HTMLCanvasElement;
   private ctx!: CanvasRenderingContext2D;
@@ -60,21 +60,21 @@ export class CrewStatusSystem extends createSystem({}) {
     // Drawn over the scene so nothing in the world hides it.
     const material = new MeshBasicMaterial({ map: this.texture, toneMapped: false, depthTest: false, transparent: true });
     this.sign = new Mesh(new PlaneGeometry(0.6, 0.15), material);
-    this.sign.name = 'Crew Status Sign';
+    this.sign.name = 'Opponent Status Sign';
     this.sign.renderOrder = 10;
     this.sign.visible = false;
     this.world.createTransformEntity(this.sign);
 
     const self = this;
-    (window as { __crew?: CrewStatusDebug }).__crew = {
+    (window as { __opponent?: OpponentStatusDebug }).__opponent = {
       get status() {
-        return crewPresence.status;
+        return opponentPresence.status;
       },
       get paused() {
-        return crewPresence.paused;
+        return opponentPresence.paused;
       },
       get message() {
-        return crewPresence.message();
+        return opponentPresence.message();
       },
       get signVisible() {
         return self.sign.visible;
@@ -82,16 +82,16 @@ export class CrewStatusSystem extends createSystem({}) {
       get signText() {
         return self.signText;
       },
-      history: crewPresence.history,
+      history: opponentPresence.history,
       get changes() {
-        return crewPresence.changes;
+        return opponentPresence.changes;
       },
     };
   }
 
   update(iwsdkDelta: number, time: number): void {
     const delta = frameDelta(iwsdkDelta, time);
-    const text = crewPresence.paused ? crewPresence.message() : '';
+    const text = opponentPresence.paused ? opponentPresence.message() : '';
     if (text !== this.signText) {
       this.signText = text;
       this.sign.visible = text !== '';

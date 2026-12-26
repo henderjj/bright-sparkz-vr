@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Vector3 } from '@iwsdk/core';
-import { CREW_SPOT, ROOM, TABLE } from '../src/sim/play-area.js';
+import { OPPONENT_SPOT, ROOM, TABLE } from '../src/sim/play-area.js';
 import {
   clampStep,
   glideLeft,
@@ -33,13 +33,13 @@ describe('moving about the room', () => {
     expect(x).toBeCloseTo(0.5, 1);
   });
 
-  it('gets all the way round the table to the crewmate and stops at the walls', () => {
+  it('gets all the way round the table to the opponent and stops at the walls', () => {
     let [x, z] = go(0, 0, WALK_SPEED, 0, 3);
     expect(x).toBeCloseTo(WALK_HALF_WIDTH, 6);
     [x, z] = go(x, z, 0, -WALK_SPEED, 5);
     expect(z).toBeCloseTo(ROOM.z - WALK_HALF_LENGTH, 6);
     [x, z] = go(x, z, -WALK_SPEED, 0, 1.5);
-    expect(x).toBeLessThan(CREW_SPOT[0] + 0.2);
+    expect(x).toBeLessThan(OPPONENT_SPOT[0] + 0.2);
     [x, z] = go(x, z, 0, WALK_SPEED, 3);
     expect(z).toBeCloseTo(TABLE.z - TABLE.depth / 2 - TABLE_MARGIN, 6);
   });
@@ -52,7 +52,7 @@ describe('moving about the room', () => {
   });
 
   it('leaves both starting spots clear of the table', () => {
-    for (const [x, z] of [[0, 0], CREW_SPOT]) {
+    for (const [x, z] of [[0, 0], OPPONENT_SPOT]) {
       expect(Math.abs(z - TABLE.z) - TABLE.depth / 2).toBeGreaterThan(TABLE_MARGIN);
       expect(Math.abs(x)).toBeLessThan(WALK_HALF_WIDTH);
     }

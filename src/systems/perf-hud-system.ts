@@ -239,14 +239,14 @@ export class PerfHudSystem extends createSystem({}) {
       graphTop + graphH + 112,
     );
     ctx.fillText(
-      `rtt ${Number.isNaN(s.rttMs) ? '-' : s.rttMs.toFixed(0) + ' ms'}  eyes ${eyeText(body.eye)}/${eyeText(body.crewEye)} m  ${perf.label}`,
+      `rtt ${Number.isNaN(s.rttMs) ? '-' : s.rttMs.toFixed(0) + ' ms'}  eyes ${eyeText(body.eye)}/${eyeText(body.opponentEye)} m  ${perf.label}`,
       10,
       graphTop + graphH + 138,
     );
     ctx.font = '17px monospace';
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText(`me   ${platformInfo.mine ? summarize(platformInfo.mine) : '-'}`, 10, graphTop + graphH + 164);
-    ctx.fillText(`crew ${platformInfo.crew ? summarize(platformInfo.crew) : '-'}`, 10, graphTop + graphH + 188);
+    ctx.fillText(`opponent ${platformInfo.opponent ? summarize(platformInfo.opponent) : '-'}`, 10, graphTop + graphH + 188);
     if (grip.left.hand || grip.right.hand) {
       // Hand tracking (spike S9): how curled each hand is (1 open, under 0.6 a fist) and the pinch gap.
       const l = handGrips.left,

@@ -1,11 +1,11 @@
 ---
 name: build-coop-vr-feature
-description: Use when adding or changing a gameplay feature, control, prop, model or shared system in this co-op VR game, or fixing a headset playtest note. Holds the house rules for networking, VR performance and comfort, tests and the feature PR checklist.
+description: Use when adding or changing a gameplay feature, control, prop, model or shared system in this two-player VR racing game, or fixing a headset playtest note. Holds the house rules for networking, VR performance and comfort, tests and the feature PR checklist.
 ---
 
-# Building a feature in this co-op VR game
+# Building a feature in this two-player VR racing game
 
-This repository is a two-player co-op VR game that runs in the browser, built on IWSDK (see `AGENTS.md` for how IWSDK projects differ from plain Vite, and the IWSDK skills it names for models, scenes, UI and physics). It targets 90 Hz on Meta Quest 3 and PC VR through Meta Horizon Link from the same URL. The rules below were learnt building Patchwork Airship VR, the game this template came from, and Track & Barrel VR, a two-crew tank game built from it over two months of headset play-tests; each one cost at least one headset round trip or a red CI run to find. Follow them unless the person asks otherwise, and say when you depart from one.
+This repository is a two-player VR racing game that runs in the browser, built on IWSDK (see `AGENTS.md` for how IWSDK projects differ from plain Vite, and the IWSDK skills it names for models, scenes, UI and physics). It targets 90 Hz on Meta Quest 3 and PC VR through Meta Horizon Link from the same URL. The rules below were learnt building Patchwork Airship VR, the game this template came from, and Track & Barrel VR, a two-lobby tank game built from it over two months of headset play-tests; each one cost at least one headset round trip or a red CI run to find. Follow them unless the person asks otherwise, and say when you depart from one.
 
 Explain VR terms in plain language when they first come up: XR (an immersive session), IWER (IWSDK's browser XR emulator, which the tests drive), ECS (entity-component system), and grip versus target-ray poses.
 
@@ -19,7 +19,7 @@ One feature is one pull request against `main` (never stacked on another PR bran
 4. **System** in `src/systems/<feature>-system.ts`, registered in `src/index.ts` in the right order (comments there say why each system is where it is). Systems that hold a hand set `handUse[side]` while they do and clear it on letting go.
 5. **Network** messages for anything both players must agree on (see below).
 6. **Practice shortcut** in the game menu's Practice section (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) that jumps straight to the situation a headset check needs, so the person never plays five minutes to test one thing.
-7. **Practice crewmate** (`src/systems/crew-bot-system.ts`, sums in `src/sim/crew-bot.ts`): teach the bot its half of any two-player job, so one person can test it with the bot's page on a PC. It plays through the same scripted hands the tests use.
+7. **Practice opponent** (`src/systems/opponent-bot-system.ts`, sums in `src/sim/opponent-bot.ts`): teach the bot its half of any two-player job, so one person can test it with the bot's page on a PC. It plays through the same scripted hands the tests use.
 8. **Test hook** `window.__<feature>` (state, actions, any sign text), then a step in `scripts/xr-smoke-test.mjs` and, for anything shared, a check in `scripts/net-test.mjs` (clean link and 150 ms RTT). Once the XR test passes 15 minutes on CI, split it into parts that run on separate runners at once (Track & Barrel VR's `XR_PART=1` to `6`), and put each new step in the shortest part.
 9. **Headset check** at the end of the design note: a short numbered list naming the Practice shortcut, what to do, and what should happen. The person runs it after the deploy (with the cache cleared: Ctrl+Shift+R).
 10. **Records**: update the running record of progress and plans (`docs/progress.md`; start it if there is none) and, if the project keeps them, project memory and the roadmap card.
@@ -28,20 +28,20 @@ One feature is one pull request against `main` (never stacked on another PR bran
 
 Design for 50 ms round trip and stay playable at 150 ms with 20 ms jitter and 1% loss. Test that with `?netlag=60&netjitter=20&netloss=0.01`; Chrome's DevTools throttling doesn't touch WebRTC.
 
-- **The host is the authority.** The player who started the crew runs the simulation; the guest runs the same code as a replica and only shows what the host sends. Playing solo, the page is the host (`netLink.isHost` is true when not connected). See `src/systems/game-system.ts` for the pattern: the host scores, sends the score as an event, and a guest's Restart asks the host.
+- **The host is the authority.** The player who started the lobby runs the simulation; the guest runs the same code as a replica and only shows what the host sends. Playing solo, the page is the host (`netLink.isHost` is true when not connected). See `src/systems/game-system.ts` for the pattern: the host scores, sends the score as an event, and a guest's Restart asks the host.
 - **Two channels.** Things that change every frame (a shared control's angle, a vehicle's pose, the guest's hands on a control) go as small binary packets on the unreliable channel at about 45 Hz: add a `PacketType` in `src/net/pose-codec.ts` with `encode`/`decode` functions packed by hand with `DataView`, and a round-trip unit test. Things that happen once (grabbed, scored, delivered, a setting the host decides) go as reliable events: `netLink.sendEvent({ t: 'name', ... })` and `netLink.events.set('name', handler)`, removed in `cleanupFuncs`.
 - **Keep packets backward compatible.** When a packet grows, decode the old length too, so a page still on the previous build works.
 - **Shared controls** (something both players can hold at once): each client sends its own hands' contribution, the host combines them and broadcasts the result, and each client draws its own hand on the control at once while blending the control towards the host's state.
 - **Loose objects** follow `src/net/ownership.ts` and `ThrowablesSystem`: the holder owns it; a thrower keeps simulating until the catcher grabs it, so catches work at 150 ms.
 - **Shared clock.** Use `netLink.toLocal()` and the clock sync for anything timed together (a beat both must hear, a countdown), never each page's own clock.
-- **A moving vehicle**: keep the vehicle still at the origin and move the world by its inverse pose, so the deck, the crewmate and loose objects stay smooth relative to each other, and send everything aboard in deck-local coordinates.
-- **Presence.** `crewPresence.paused` is true while the crewmate stepped away, went quiet or is reconnecting. Freeze the host's simulation while it is true; the sign saying why is already drawn.
+- **A moving vehicle**: keep the vehicle still at the origin and move the world by its inverse pose, so the deck, the opponent and loose objects stay smooth relative to each other, and send everything aboard in deck-local coordinates.
+- **Presence.** `opponentPresence.paused` is true while the opponent stepped away, went quiet or is reconnecting. Freeze the host's simulation while it is true; the sign saying why is already drawn.
 - **Hands on controls.** Add a `HoldKind` (`src/systems/hand-lock.ts`, up to 15) per handle, register its resolver in the owning system, and map its `handUse` name in `holdKindOf` (`src/systems/net-system.ts`), so both players see the hand closed on the handle (grip locking).
 - **Numbers that must not clash.** When several features are built at once (in parallel threads or branches), hand out their `PacketType` and `HoldKind` numbers in the plan, before anyone starts, and list the shared files every feature edits (`src/index.ts`, `pose-codec.ts`, the menu, the test scripts) so each merges `main` before it merges itself.
 - **A late page is not a gone player.** Anything the host treats as let go or stale when packets stop (a guest's hands on a control) must allow for the guest's own packet gap, not a fixed time: at 400 ms frames a 500 ms limit dropped a guest's held starter every other packet. Use the larger of the fixed limit and three of that guest's packet gaps, capped at a couple of seconds.
-- **A stall pauses the game.** A page that stops for over a second and a half reads as silent to its crewmate, and the shared game pauses. Anything judged between frames (crossing a line, entering a zone) compares with the last position it judged, not the last frame's, or a move made during the pause is never seen.
+- **A stall pauses the game.** A page that stops for over a second and a half reads as silent to its opponent, and the shared game pauses. Anything judged between frames (crossing a line, entering a zone) compares with the last position it judged, not the last frame's, or a move made during the pause is never seen.
 - **Whole-world changes carry a generation.** When the host can swap what everything stands on (a new level, a new map), stamp events with that generation and drop ones about an older one, so a late event can't land on the new world.
-- **Moving the other player needs both.** Anything that moves the crewmate's body (swapping places, a respawn) is asked by one and agreed by the other; the host decides and both pages move at once.
+- **Moving the other player needs both.** Anything that moves the opponent's body (swapping places, a respawn) is asked by one and agreed by the other; the host decides and both pages move at once.
 
 ## VR rules
 
@@ -78,7 +78,7 @@ Rendering traps:
 
 Bodies, hands and comfort:
 
-- The player's own body: hands only, no arms. Pose the gloves from trigger, grip and touch sensors (`src/sim/hand-pose.ts`); lock them onto handles while gripped; let go when the real hand strays 25 cm from the handle. The crewmate can be drawn whole: in Track & Barrel VR a flat low-poly crewman made in code, its arms reaching into its gloves, read better than floating hands and better than a textured human model. Hang a seated crewmate's body from the seat, not the head, or it comes apart and stretches as they lean.
+- The player's own body: hands only, no arms. Pose the gloves from trigger, grip and touch sensors (`src/sim/hand-pose.ts`); lock them onto handles while gripped; let go when the real hand strays 25 cm from the handle. The opponent can be drawn whole: in Track & Barrel VR a flat low-poly lobbyman made in code, its arms reaching into its gloves, read better than floating hands and better than a textured human model. Hang a seated opponent's body from the seat, not the head, or it comes apart and stretches as they lean.
 - WebXR grip space has its origin at the fist with −Z along the handle towards the thumb: align a held thing to the model's own fist axis (`FIST_AXIS`), not the controller's.
 - Read grip state from `grip` in `src/systems/grip-system.ts`, not the gamepad, so controllers and tracked hands (fist or pinch) both work.
 - Put every control between knee and chest height and check it is reachable seated (eyes raised to 1.45 m); add it to `test/body-height.test.ts`.
@@ -86,7 +86,7 @@ Bodies, hands and comfort:
 - Never move the view by itself because of where the head is. Track & Barrel VR put a player back in their seat when they leaned too far, and the view jumped there and back as they leaned. When a head goes where it shouldn't (into a wall, out of a seat), fade the whole view to black with a sign saying how to get back, and move the player only when they ask (a menu button) or recentre the headset (the reference space's `reset` event). Fade the view, don't push the head.
 - Whenever the game moves the player somewhere new (a seat swap, a respawn, a new level), close any open panel or move it with them: a menu left behind at the old place kept its ray and left the trigger dead.
 - Never judge an object's speed from its drawn position over one frame: after a slow frame several physics steps land at once. Read the physics body's velocity, and move held objects to the hand each frame.
-- If players ride a moving vehicle, keep its floor under their feet and limit its lean to a few degrees. Whenever the game halts or pauses the vehicle by itself (the crewmate stepped away, a reconnect, a stop button), put a sign in front of the player saying why, so a sudden stop doesn't read as a bug.
+- If players ride a moving vehicle, keep its floor under their feet and limit its lean to a few degrees. Whenever the game halts or pauses the vehicle by itself (the opponent stepped away, a reconnect, a stop button), put a sign in front of the player saying why, so a sudden stop doesn't read as a bug.
 
 Menus and input:
 
@@ -97,7 +97,7 @@ Menus and input:
 - Vibration: try WebXR haptic pulse, then Gamepad rumble (`src/systems/haptics.ts`); Chrome on PC may pass neither.
 - Panel buttons go through `PanelUi.on`, which counts a press down and up anywhere on the same button ([docs/menu-pointer.md](../../../docs/menu-pointer.md)). Never listen for `click` on a panel element: the pointer library's click needs both on the very same child (a word or the card behind it) within 0.8 s, and squeezing the trigger slides the dot off a word, so presses were lost.
 - Thumbsticks: under the `xr-standard` mapping the stick is axes 2 and 3, but some PC runtimes report a Rift Touch controller with only two axes or no standard mapping, and the stick then sits in axes 0 and 1, where IWSDK's reading never looks (Track & Barrel VR's `src/sim/stick.ts`). If a stick does nothing on one headset, show the raw axes on the perf HUD and fall back to them.
-- Floating pop-up signs in front of the player wear thin fast. Keep them for setting up (calibration, waiting for the crewmate) and for what the player must act on now; put game news somewhere in the world (a board in the cabin) or in a voice, with game pop-ups off by default.
+- Floating pop-up signs in front of the player wear thin fast. Keep them for setting up (calibration, waiting for the opponent) and for what the player must act on now; put game news somewhere in the world (a board in the cabin) or in a voice, with game pop-ups off by default.
 
 Sound:
 
@@ -135,7 +135,7 @@ The pass marks the person cares about can't be proved in the cloud: feel, readab
 - [ ] Design note with a numbered headset check at the end
 - [ ] `src/sim` logic unit-tested; packets round-trip tested
 - [ ] New models in the z-fighting test; no sprites; no new real-time lights; controls reachable seated
-- [ ] Practice menu shortcut, and the practice crewmate does its part
+- [ ] Practice menu shortcut, and the practice opponent does its part
 - [ ] `window.__<feature>` hook with an XR step, and a net check if it is shared
 - [ ] Typecheck, lint, formatting, unit tests and the covering browser test pass locally; both browser tests before ready
 - [ ] Perf HUD still within budget, and `npm run test:budget` passes (or its budget raised on purpose)
