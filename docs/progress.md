@@ -8,7 +8,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Build steps 2 and 3 are in: racing with an opponent and computer cars ([racing.md](racing.md)), and every track section with six ready-made tracks ([track-sections.md](track-sections.md)).
 - Build step 4 is in: building a track together ([course-editor.md](course-editor.md)).
 - Build step 5 is in, which completes the first release: three cars with race numbers ([cars-and-magnets.md](cars-and-magnets.md)), time trial with a ghost ([time-trial.md](time-trial.md)), sounds ([sounds.md](sounds.md)), and lamps, pennants and cups in the room.
-- Started from the co-op VR game template ([coop-vr-template](https://github.com/henderjj/coop-vr-template)): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
+- Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 
 ## Next
@@ -17,7 +17,7 @@ A headset playtest of the first release, working through the lists under "Waitin
 
 ### How the first release was built
 
-The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe). It was built in this order:
+It was built in this order:
 
 1. **One car on an oval:** room, table, throttle, magnet, sparks, crash, put back by hand. Move on when driving is fun alone, and magnet and no magnet feel different.
 2. **Two players racing:** networked cars, contact, laps, start lights. Move on when a ten-lap race is fair and smooth at 150 ms round trip.

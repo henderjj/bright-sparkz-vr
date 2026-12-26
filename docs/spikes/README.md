@@ -1,6 +1,6 @@
 # Findings from Patchwork Airship VR
 
-These notes are the early experiments (spikes) from the game this template came from, a co-op airship game. Each one tried a risky piece on real headsets and recorded what worked, what didn't, and the numbers. They describe the airship, but the parts kept in this template work the same way, so they are the background to why the code is as it is.
+These notes are the early experiments (spikes) from [Patchwork Airship VR](https://github.com/henderjj/patchwork-airship-vr), the co-op airship game whose shared code this game started from. Each one tried a risky piece on real headsets and recorded what worked, what didn't, and the numbers. They describe the airship, but the parts kept in this game work the same way, so they are the background to why the code is as it is.
 
 | Note | What it settled |
 | --- | --- |
@@ -11,4 +11,4 @@ These notes are the early experiments (spikes) from the game this template came 
 | [s9-hand-tracking.md](s9-hand-tracking.md) | Tracked hands gripping with a fist or a pinch |
 | [s10-session-lifecycle.md](s10-session-lifecycle.md) | What happens when a headset sleeps, a tab hides, the network drops or a player leaves, and reconnecting |
 
-References in them to the ship, the gondola, the crank, the rope or fuel bricks are to the airship's code, which isn't in this template.
+References in them to the ship, the gondola, the crank, the rope or fuel bricks are to the airship's code, which isn't in this repository. Web addresses, pull request numbers and headset tests in them are the airship's too.

@@ -4,14 +4,14 @@ Two-player slot car racing in VR, in the browser. Both players stand at the same
 
 It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It is built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK).
 
-**Where it stands:** two players and up to two computer cars can race on six ready-made tracks, crash, and put the cars back by hand. They can also build tracks of their own together. More cars and the time trial come next. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
+**Where it stands:** two players and up to two computer cars can race on six ready-made tracks, crash, and put the cars back by hand. They can also build tracks of their own together. There are three cars that drive differently, and a time trial against a ghost of your best lap. It hasn't been tuned on a real headset yet; what is left to check and what comes next are in [docs/progress.md](docs/progress.md).
 
 ## What already works
 
 - **Driving**: a trigger throttle, slides you can feel, magnet or no magnet, crashes, and putting the car back by hand ([docs/driving.md](docs/driving.md)), with sparks that show how hard the car is working ([docs/sparks.md](docs/sparks.md)).
 - **Moving round the table** by pulling yourself along with a grip ([docs/moving.md](docs/moving.md)).
 - **Getting into VR and into a lobby.** An in-VR start screen (play solo, solo with the practice opponent, start a lobby with a four-letter code, join one), a lobby on a Cloudflare Worker that pairs the two browsers, peer-to-peer WebRTC for game data and voice with a TURN relay fallback, the page's own Enter VR and microphone buttons, and handling for an opponent stepping away, reconnecting or leaving. See [docs/start-and-menu.md](docs/start-and-menu.md) and [lobby/README.md](lobby/README.md).
-- **Bodies and hands.** Low-poly gloves posed from the controllers' trigger, grip and touch sensors (point, fist, flat, thumbs-up) or from tracked hands, hands that lock onto whatever they grip, simple head-and-body avatars in a your colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
+- **Bodies and hands.** Low-poly gloves posed from the controllers' trigger, grip and touch sensors (point, fist, flat, thumbs-up) or from tracked hands, hands that lock onto whatever they grip, simple head-and-body avatars in a colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
 - **The game menu** in VR, on five pages: the race, the track, the car, microphone and opponent mute, your colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
 - **The practice opponent**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
@@ -20,8 +20,10 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 
 ## Hosting setup
 
+CI on `main` publishes the game to GitHub Pages, at `https://OWNER.github.io/bright-sparkz-vr/`. To set that up in this repository or a fork:
+
 1. In **Settings → Pages**, set the source to **GitHub Actions**. (Pages on a private repository needs a paid GitHub plan.)
-2. For the lobby, which pairs the two players, add the Cloudflare secrets described in [lobby/README.md](lobby/README.md). CI then deploys the lobby and builds the game against its address. Never paste these secrets into a chat.
+2. For the lobby, which pairs the two players, add the Cloudflare secrets described in [lobby/README.md](lobby/README.md). CI then deploys the lobby and builds the game against its address. Without the secrets the game still plays solo. Never paste these secrets into a chat.
 
 ## Run it
 
@@ -125,10 +127,18 @@ lobby/                     lobby: Cloudflare Worker (deployed) and Node server (
 test/                      unit and geometry tests (Vitest)
 scripts/xr-smoke-test.mjs  emulated-headset test driven through the IWSDK CLI
 scripts/net-test.mjs       two-player test in two browser profiles
-docs/                      design notes, testing, progress, and findings from the airship's spikes
+docs/                      design notes, testing, progress, and findings from an earlier game's experiments
 .claude/skills/            the Claude skill for building features
 ```
 
 Code in `src/sim/` has no rendering or IWSDK imports, so the host's simulation could later move to a server if a game needs it. Players connect peer to peer over WebRTC after meeting in the lobby ([docs/spikes/s4-networking.md](docs/spikes/s4-networking.md)); voice runs on the same connection ([docs/spikes/s5-voice.md](docs/spikes/s5-voice.md)); loose objects are simulated by whoever last held them ([docs/spikes/s7-throwing.md](docs/spikes/s7-throwing.md)).
 
 IWSDK conventions for this project are in [AGENTS.md](AGENTS.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. Before opening a pull request, run `npm run typecheck`, `npm test`, `npm run lint` and `npm run format`; CI runs these and the browser tests ([docs/testing.md](docs/testing.md)). Say which headset and browser you tried it on, if any.
+
+## Licence
+
+[MIT](LICENSE). The models and sounds are made in code in this repository. The libraries it uses are installed from npm under their own licences.
