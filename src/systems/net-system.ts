@@ -834,9 +834,10 @@ export class NetSystem extends createSystem({}) {
       this.opponentLocks[side].update(dt, kind, this.tmpPos, this.tmpQuat, hand.mesh.position, hand.mesh.quaternion, curls);
       if (kind === HoldKind.Throttle) {
         holding = true;
-        this.throttle.update(side, hand.mesh.position, hand.mesh.quaternion, curls);
+        this.throttle.update(hand, curls);
+      } else {
+        hand.pose(curls);
       }
-      hand.pose(curls);
     }
     if (!holding) this.throttle.hide();
   }

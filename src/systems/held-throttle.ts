@@ -1,7 +1,8 @@
-import { type Mesh, type Quaternion, Vector3 } from '@iwsdk/core';
+import { type Mesh, Vector3 } from '@iwsdk/core';
+import type { PosedHand } from '../scene-assets/hand.scene-asset.js';
 import { Throttle } from '../scene-assets/throttle.scene-asset.js';
 import { settings } from '../settings.js';
-import { type FingerCurls, holdThrottle } from '../sim/hand-pose.js';
+import { type FingerCurls, triggerFinger } from '../sim/hand-pose.js';
 import { TABLE } from '../sim/play-area.js';
 import { building } from './build-state.js';
 import { handUse } from './grip-system.js';
@@ -56,11 +57,15 @@ export class HeldThrottle {
     this.shown.visible = false;
   }
 
-  /** Put it in the `side` hand drawn at `position` and `quaternion`, and close `curls` round it. Returns how far the trigger is pulled, 0 to 1. */
-  update(side: 'left' | 'right', position: Vector3, quaternion: Quaternion, curls: FingerCurls): number {
+  /** Put it in `hand` where that is drawn, and close the hand round it with the index finger doing what `curls` says. Returns how far the trigger is pulled, 0 to 1. */
+  update(hand: PosedHand, curls: FingerCurls): number {
     const { shown } = this;
+    const { side } = hand;
+    const { position, quaternion } = hand.mesh;
     if (shown.side !== side) shown.setSide(side);
-    const pull = holdThrottle(curls);
+    const reach = triggerFinger(curls);
+    const pull = Math.max(0, reach);
+    hand.holdController(reach);
     shown.hold(position, quaternion, pull);
     let nearest = this.socket;
     let best = shown.visible ? position.distanceTo(nearest) - MOVE_PLUG : Number.POSITIVE_INFINITY;

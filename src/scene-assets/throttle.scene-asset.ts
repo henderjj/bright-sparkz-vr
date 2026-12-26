@@ -30,9 +30,13 @@ const LEAD = 0x5b6067;
 const PLUG = 0xc23b2e;
 const mm = 0.001;
 
-/** Where the handle's middle is in the right wrist's frame, and how far the controller points down from the back of the hand, rad. */
-const MIDDLE = new Vector3(0.006, -0.041, -0.073);
-const POINTS_DOWN = 0.47;
+/**
+ * Where the controller lies in a right hand, in the wrist's frame: the
+ * handle's middle, m, and how far it points down from the back of the hand,
+ * leans and rolls, rad. The fingers are posed for exactly this place
+ * (`ROUND_CONTROLLER` in hand.scene-asset.ts).
+ */
+const IN_HAND = { middle: new Vector3(-0.004, -0.04, -0.082), down: 0.713, lean: 0.134, roll: 0.2 } as const;
 
 /** The trigger's pivot, m, and how far it swings when pulled right in, rad. */
 const PIVOT = new Vector3(0, 0.046, -0.03);
@@ -41,8 +45,54 @@ const SWING = 0.62;
 /** Where the lead leaves the handle, m. */
 export const LEAD_FROM = new Vector3(0, -0.058, 0.008);
 
-/** A flat outline of [forward, up] points in mm, `thick` mm across with rounded edges. */
-function slab(outline: readonly (readonly [number, number])[], thick: number, round: number): BufferGeometry {
+/** A flat outline of [forward, up] points in mm, `thick` mm across with edges rounded by `round` mm. */
+export interface SlabShape {
+  outline: readonly (readonly [number, number])[];
+  thick: number;
+  round: number;
+}
+/** Handle and housing in one moulding, like a stubby pistol. */
+export const BODY_SHAPE: SlabShape = {
+  outline: [
+    [-13, -52],
+    [10, -56],
+    [15, -48],
+    [14, -20],
+    [17, 6],
+    [20, 30],
+    [40, 36],
+    [52, 40],
+    [54, 58],
+    [48, 66],
+    [-8, 66],
+    [-20, 58],
+    [-22, 42],
+    [-15, 24],
+    [-13, 0],
+    [-15, -30],
+  ],
+  thick: 25,
+  round: 6,
+};
+/** A curved finger-piece, about its pivot. */
+export const TRIGGER_SHAPE: SlabShape = {
+  outline: [
+    [-5, 2],
+    [6, 4],
+    [14, -4],
+    [18, -14],
+    [20, -28],
+    [23, -31],
+    [17.5, -32],
+    [13.8, -26],
+    [9, -16],
+    [2, -8],
+  ],
+  thick: 13,
+  round: 2,
+};
+
+function slab({ outline, thick, round }: SlabShape): BufferGeometry {
   const shape = new Shape();
   outline.forEach(([z, y], i) => (i === 0 ? shape.moveTo(z, y) : shape.lineTo(z, y)));
   shape.closePath();
@@ -63,28 +113,7 @@ function bodyParts(color: number): Part[] {
   const parts: Part[] = [
     // Handle and housing in one moulding, like a stubby pistol.
     {
-      geometry: slab(
-        [
-          [-13, -52],
-          [10, -56],
-          [15, -48],
-          [14, -20],
-          [17, 6],
-          [20, 30],
-          [40, 36],
-          [52, 40],
-          [54, 58],
-          [48, 66],
-          [-8, 66],
-          [-20, 58],
-          [-22, 42],
-          [-15, 24],
-          [-13, 0],
-          [-15, -30],
-        ],
-        25,
-        6,
-      ),
+      geometry: slab(BODY_SHAPE),
       color,
     },
     // The seam where its two halves meet, and the vents over the resistor that gets hot.
@@ -113,22 +142,7 @@ function triggerGeometry(): BufferGeometry {
   // A curved finger-piece hanging from the pivot.
   return mergeParts([
     {
-      geometry: slab(
-        [
-          [-5, 2],
-          [6, 4],
-          [14, -4],
-          [18, -14],
-          [20, -28],
-          [25, -39],
-          [19, -40],
-          [13, -30],
-          [9, -16],
-          [2, -8],
-        ],
-        13,
-        2,
-      ),
+      geometry: slab(TRIGGER_SHAPE),
       color: TRIGGER,
     },
   ]);
@@ -175,13 +189,15 @@ export class Throttle {
   setSide(side: 'left' | 'right'): void {
     (this as { side: 'left' | 'right' }).side = side;
     // Up is towards the thumb and forwards the way the fingers point; a left hand holds it at the mirrored place.
-    const up = new Vector3(-1, 0, 0);
-    const forward = new Vector3(0, -Math.sin(POINTS_DOWN), -Math.cos(POINTS_DOWN));
+    const inWrist = new Matrix4()
+      .makeBasis(new Vector3(0, 1, 0), new Vector3(-1, 0, 0), new Vector3(0, 0, 1))
+      .multiply(new Matrix4().makeRotationY(IN_HAND.down))
+      .multiply(new Matrix4().makeRotationZ(-IN_HAND.roll))
+      .multiply(new Matrix4().makeRotationX(-IN_HAND.lean));
     const place = wristPlace(side);
-    const at = MIDDLE.clone().applyMatrix4(place);
-    up.transformDirection(place);
-    forward.transformDirection(place);
-    const back = forward.negate();
+    const at = IN_HAND.middle.clone().applyMatrix4(place);
+    const up = new Vector3().setFromMatrixColumn(inWrist, 1).transformDirection(place);
+    const back = new Vector3().setFromMatrixColumn(inWrist, 2).transformDirection(place);
     this.inGrip.makeBasis(new Vector3().crossVectors(up, back), up, back).setPosition(at);
     this.inGrip.decompose(this.offset, this.turn, new Vector3());
   }

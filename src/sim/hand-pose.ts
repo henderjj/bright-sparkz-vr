@@ -132,21 +132,13 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** The index finger on the hand controller's trigger: lifted clear of it, resting on it, and pulled right in. */
-const ON_TRIGGER = { lifted: 0.2, resting: 0.36, pulled: 0.62 } as const;
-/** The other fingers round its handle, and the thumb along its side. */
-const ROUND_HANDLE = 0.75;
-const THUMB_ALONG = 0.36;
-
 /**
- * Close `curls` round the hand controller, keeping what the index finger is
- * doing. Returns how far that finger has the trigger pulled, 0 to 1.
+ * Where the index finger is on the hand controller's trigger, for `curls`:
+ * -1 lifted clear of it, 0 resting on it, 1 pulled right in. The rest of the
+ * hand stays closed round the handle whatever the real fingers do
+ * (`PosedHand.holdController`).
  */
-export function holdThrottle(curls: FingerCurls): number {
-  const pull = clamp01((curls.index - INDEX_RESTING) / (1 - INDEX_RESTING));
-  const settled = clamp01((curls.index - INDEX_LIFTED) / (INDEX_RESTING - INDEX_LIFTED));
-  curls.index = ON_TRIGGER.lifted + (ON_TRIGGER.resting - ON_TRIGGER.lifted) * settled + (ON_TRIGGER.pulled - ON_TRIGGER.resting) * pull;
-  curls.grip = ROUND_HANDLE;
-  curls.thumb = THUMB_ALONG;
-  return pull;
+export function triggerFinger(curls: FingerCurls): number {
+  if (curls.index < INDEX_RESTING) return clamp01((curls.index - INDEX_LIFTED) / (INDEX_RESTING - INDEX_LIFTED)) - 1;
+  return clamp01((curls.index - INDEX_RESTING) / (1 - INDEX_RESTING));
 }

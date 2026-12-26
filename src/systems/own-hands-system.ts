@@ -118,9 +118,10 @@ export class OwnHandsSystem extends createSystem({}) {
         }
         if (holdsThrottle(side)) {
           holding = true;
-          this.pull = this.throttle.update(side, hand.position, hand.quaternion, curls);
+          this.pull = this.throttle.update(this.hands[side], curls);
+        } else {
+          this.hands[side].pose(curls);
         }
-        this.hands[side].pose(curls);
       }
     }
     if (!holding) this.throttle.hide();
