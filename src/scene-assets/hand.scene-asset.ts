@@ -64,6 +64,34 @@ const THUMB_DOWN: readonly Vec3[] = [
 ];
 
 /**
+ * The hand round the hand controller, as turns about each bone's X, Y and Z,
+ * rad (docs/hands.md): held like a pistol, with the handle against the palm
+ * and the web of the thumb behind it, three fingers wrapped round the front,
+ * and the thumb over the back and forwards along the far side. Found by
+ * fitting the hand to the controller's shape so that skin and plastic touch
+ * without passing through each other. It only fits the controller where
+ * `IN_HAND` (throttle.scene-asset.ts) puts it: change them together, and
+ * test/hand-pose.test.ts measures the overlap.
+ */
+const ROUND_CONTROLLER: readonly Vec3[] = [
+  [-0.977, 0.12, 0],
+  [-1.341, 0, 0],
+  [-0.652, 0, 0],
+  [-0.96, 0.04, 0],
+  [-1.264, 0, 0],
+  [-0.68, 0, 0],
+  [-0.658, 0.09, 0],
+  [-1.21, 0, 0],
+  [-0.692, 0, 0],
+  [0.08, 0.25, 0.553],
+  [-0.48, 0, 0],
+  [-0.191, 0, 0],
+];
+/** The index finger's bends on the trigger: lifted clear of it, resting on it and pulled right in, rad. */
+const ON_TRIGGER = { lifted: [-0.3, -0.35, -0.2], resting: [-0.605, -0.595, -0.369], pulled: [-0.51, -1.076, -0.649] } as const;
+const INDEX_GATHER = -0.041;
+
+/**
  * Where a right wrist sits in its controller's grip space, from IWSDK's
  * controller-hand pose for a squeezed grip (AnimatedControllerHand). The grip
  * space has its origin in the middle of the fist, -Z along the handle
@@ -151,6 +179,20 @@ function poseBones(bones: readonly PosableBone[], curls: FingerCurls): void {
   }
 }
 
+/** Close the bones round the hand controller, with the index finger at `reach` (`triggerFinger`). No allocation. */
+function poseRoundController(bones: readonly PosableBone[], reach: number): void {
+  const { resting } = ON_TRIGGER;
+  const towards = reach < 0 ? ON_TRIGGER.lifted : ON_TRIGGER.pulled;
+  const k = Math.abs(reach);
+  for (let s = 0; s < 3; s++) {
+    turn(bones[1 + s], resting[s] + (towards[s] - resting[s]) * k, s === 0 ? INDEX_GATHER : 0, 0);
+  }
+  for (let i = 0; i < ROUND_CONTROLLER.length; i++) {
+    const t = ROUND_CONTROLLER[i];
+    turn(bones[4 + i], t[0], t[1], t[2]);
+  }
+}
+
 function bytes(base64: string): DataView {
   const text = atob(base64);
   const out = new Uint8Array(text.length);
@@ -225,6 +267,11 @@ export class PosedHand {
   /** Bend the fingers to `curls`. */
   pose(curls: FingerCurls): void {
     poseBones(this.bones, curls);
+  }
+
+  /** Close the hand round the hand controller, with the index finger at `reach`: -1 clear of the trigger, 0 resting on it, 1 pulled in. */
+  holdController(reach: number): void {
+    poseRoundController(this.bones, reach);
   }
 
   /** The skin tone, by its number in SKIN_TONES. */

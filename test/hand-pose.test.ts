@@ -1,9 +1,9 @@
-import { type BufferAttribute, type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from '@iwsdk/core';
+import { type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import { lerpAvatar } from '../src/net/pose-buffer.js';
 import { createAvatarPose, decodePose, encodePose, POSE_PACKET_BYTES, POSE_PACKET_MIN_BYTES } from '../src/net/pose-codec.js';
 import { HAND_BONES, PosedHand, SKIN_TONES } from '../src/scene-assets/hand.scene-asset.js';
-import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
+import { BODY_SHAPE, type SlabShape, Throttle, TRIGGER_SHAPE } from '../src/scene-assets/throttle.scene-asset.js';
 import { JOINT_COUNT } from '../src/sim/hand-grip.js';
 import {
   type ControllerFingers,
@@ -11,9 +11,9 @@ import {
   curlsFromController,
   curlsFromJoints,
   easeCurls,
-  holdThrottle,
   type PoseName,
   poseName,
+  triggerFinger,
 } from '../src/sim/hand-pose.js';
 
 const controller = (trigger: number, triggerTouched: boolean, squeeze: number, thumbTouched: boolean): ControllerFingers => ({
@@ -244,41 +244,72 @@ describe('the posed hand model', () => {
 });
 
 describe('the hand controller', () => {
-  it('has the index finger follow the trigger while the others hold the handle', () => {
-    const held = (input: ControllerFingers) => {
-      const curls = curlsFromController(input, createFingerCurls());
-      return { pull: holdThrottle(curls), ...curls };
-    };
-    const lifted = held(controller(0, false, 0, false));
-    const resting = held(controller(0, true, 0, false));
-    const pulled = held(controller(1, true, 1, true));
-    expect([lifted.pull, resting.pull, pulled.pull]).toEqual([0, 0, 1]);
-    expect(lifted.index).toBeLessThan(resting.index);
-    expect(resting.index).toBeLessThan(pulled.index);
-    // Pulling or letting go of the grip button doesn't open the hand that holds it.
-    expect(lifted.grip).toBe(pulled.grip);
-    expect(held(controller(0.5, true, 0, false)).pull).toBeCloseTo(0.5);
+  it('has the index finger follow the trigger', () => {
+    const reach = (trigger: number, touched: boolean) =>
+      triggerFinger(curlsFromController(controller(trigger, touched, 0, false), createFingerCurls()));
+    expect([reach(0, false), reach(0, true), reach(1, true)]).toEqual([-1, 0, 1]);
+    expect(reach(0.5, true)).toBeCloseTo(0.5);
   });
 
-  it('puts the trigger under the fingertip, in either hand', () => {
-    for (const side of ['left', 'right'] as const) {
+  // Skin gives a little, so it may sink this far into the plastic, m.
+  const GIVE = 0.0015;
+  const TOUCHING = 0.002;
+  const BONES = { palm: [0], index: [3], middle: [5, 6], ring: [8, 9], little: [11, 12], thumb: [14, 15] } as const;
+
+  for (const side of ['left', 'right'] as const) {
+    it(`is held in the ${side} hand without the hand passing through it`, () => {
       const hand = new PosedHand(side, 1);
       const throttle = new Throttle(0x2f6db3, side);
-      for (const trigger of [0, 1]) {
-        const curls = curlsFromController(controller(trigger, true, 0, true), createFingerCurls());
-        throttle.hold(new Vector3(), new Quaternion(), holdThrottle(curls));
-        hand.pose(curls);
-        throttle.mesh.updateMatrixWorld(true);
-        const finger = throttle.mesh.children[0];
-        const last = hand.boneOrigin(3, new Vector3());
-        // The nearest point of the finger-piece to the finger's last joint: within the finger's own length.
-        const at = finger.worldToLocal(last);
-        const nearest = new Vector3();
-        let best = Number.POSITIVE_INFINITY;
-        const p = (finger as Mesh).geometry.getAttribute('position');
-        for (let i = 0; i < p.count; i++) best = Math.min(best, nearest.fromBufferAttribute(p as BufferAttribute, i).distanceTo(at));
-        expect(best).toBeLessThan(0.024);
+      for (const reach of [-1, -0.5, 0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1]) {
+        hand.holdController(reach);
+        throttle.hold(new Vector3(), new Quaternion(), Math.max(0, reach));
+        const gap = { body: gaps(hand, throttle.mesh, BODY_SHAPE), trigger: gaps(hand, throttle.mesh.children[0] as Mesh, TRIGGER_SHAPE) };
+        expect(Math.min(...gap.body), `controller at ${reach}`).toBeGreaterThan(-GIVE);
+        expect(Math.min(...gap.trigger), `trigger at ${reach}`).toBeGreaterThan(-GIVE);
+        // Held, not floating: the palm, thumb and every finger touch it.
+        for (const [part, bones] of Object.entries(BONES)) {
+          if (part === 'index' && reach < 0) continue;
+          const from = part === 'index' ? gap.trigger : gap.body;
+          const nearest = Math.min(...from.filter((_, bone) => (bones as readonly number[]).includes(bone)));
+          expect(nearest, `${part} at ${reach}`).toBeLessThan(TOUCHING);
+        }
       }
-    }
-  });
+    });
+  }
 });
+
+/** The smallest gap between each bone's skin and a slab of the controller, m; negative is inside it. */
+function gaps(hand: PosedHand, part: Mesh, shape: SlabShape): number[] {
+  hand.mesh.updateMatrixWorld(true);
+  part.parent?.updateMatrixWorld(true);
+  part.updateMatrixWorld(true);
+  const { position, skinIndex, skinWeight } = hand.mesh.geometry.attributes;
+  const nearest = new Array<number>(HAND_BONES).fill(Number.POSITIVE_INFINITY);
+  const v = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    hand.mesh.getVertexPosition(i, v);
+    part.worldToLocal(hand.mesh.localToWorld(v));
+    let most = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, most)) most = k;
+    const bone = skinIndex.getComponent(i, most);
+    nearest[bone] = Math.min(nearest[bone], slabGap(v, shape));
+  }
+  return nearest;
+}
+
+/** Signed distance from `p` to a slab (`SlabShape`), m. */
+function slabGap(p: Vector3, { outline, thick, round }: SlabShape): number {
+  const x = -p.z * 1000;
+  const y = p.y * 1000;
+  let edge = Number.POSITIVE_INFINITY;
+  let inside = false;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    edge = Math.min(edge, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+  });
+  const a = (inside ? -edge : edge) + round;
+  const b = Math.abs(p.x * 1000) - thick / 2 + round;
+  return (Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - round) / 1000;
+}
