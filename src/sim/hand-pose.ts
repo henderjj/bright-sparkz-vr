@@ -136,7 +136,7 @@ function clamp01(v: number): number {
 const ON_TRIGGER = { lifted: 0.2, resting: 0.36, pulled: 0.62 } as const;
 /** The other fingers round its handle, and the thumb along its side. */
 const ROUND_HANDLE = 0.75;
-const THUMB_ALONG = 0.42;
+const THUMB_ALONG = 0.36;
 
 /**
  * Close `curls` round the hand controller, keeping what the index finger is
