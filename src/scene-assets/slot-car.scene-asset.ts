@@ -235,19 +235,26 @@ function digits(number: number, tall: number): { size: [number, number, number];
     const half = (tall - line) / 2;
     const side = (wide - line) / 2;
     const flat: [number, number, number] = [wide, line, 0.7];
-    // The uprights stop short of the strokes across, so none lies in another.
-    const up: [number, number, number] = [line, half - line, 0.7];
+    const lit = STROKES[Number(digit)];
+    // The uprights stop short of a stroke across, so none lies in another, and run on where there is none.
+    const upright = (sx: number, sy: number) => {
+      const from = lit[3] === '1' ? line / 2 : 0;
+      const to = half + (lit[sy > 0 ? 0 : 6] === '1' ? -line / 2 : line / 2);
+      const size: [number, number, number] = [line, to - from, 0.7];
+      const at: [number, number, number] = [x + sx * side, (sy * (from + to)) / 2, 0];
+      return { size, at };
+    };
     const strokes: { size: [number, number, number]; at: [number, number, number] }[] = [
       { size: flat, at: [x, half, 0] },
-      { size: up, at: [x - side, half / 2, 0] },
-      { size: up, at: [x + side, half / 2, 0] },
+      upright(-1, 1),
+      upright(1, 1),
       { size: flat, at: [x, 0, 0] },
-      { size: up, at: [x - side, -half / 2, 0] },
-      { size: up, at: [x + side, -half / 2, 0] },
+      upright(-1, -1),
+      upright(1, -1),
       { size: flat, at: [x, -half, 0] },
     ];
     strokes.forEach((s, k) => {
-      if (STROKES[Number(digit)][k] === '1') out.push(s);
+      if (lit[k] === '1') out.push(s);
     });
   });
   return out;
