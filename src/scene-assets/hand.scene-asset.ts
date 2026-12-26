@@ -1,85 +1,73 @@
 import {
   Bone,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CylinderGeometry,
   Matrix4,
-  MeshLambertMaterial,
-  Object3D,
+  MeshStandardMaterial,
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  type Texture,
+  Vector2,
   Vector3,
 } from '@iwsdk/core';
 import type { FingerCurls } from '../sim/hand-pose.js';
-import { mergeParts, type Part, shade } from './lowpoly.js';
+import { HAND_MODEL, HAND_RESTS } from './hand-model.js';
 
 /**
- * Low-poly gloved hands that take a pose (Phase 3 step 0, see docs/hands.md):
- * a palm, three box segments per finger and three for the thumb, each
- * weighted fully to one bone of a 16-bone skeleton (rigid skinning, so the
- * faceted look stays and nothing needs weight painting). About 300
- * triangles and one draw call per hand. The pose is three curls (index,
- * the other fingers, thumb), so posing a hand sets 15 bone rotations.
+ * Realistic bare hands that take a pose (docs/hands.md): one smooth skinned
+ * mesh of 2,314 triangles and 16 bones, with painted skin. The pose is three
+ * curls (index, the other fingers, thumb), so posing a hand sets 15 bone
+ * rotations.
  *
- * Built in the WebXR hand-joint frame of a right wrist: origin at the
- * wrist, fingers towards -Z, back of the hand +Y, thumb on the -X side,
- * cuff back along +Z. The mesh is drawn at a controller's (or tracked
- * hand's) grip pose: the root bone carries the wrist's place in grip space,
- * and a left hand is the right one mirrored, as the grip spaces are.
+ * The model is in the WebXR hand-joint frame of a right wrist: origin at the
+ * wrist, fingers towards -Z, back of the hand +Y, thumb on the -X side. The
+ * mesh is drawn at a controller's (or tracked hand's) grip pose: the root
+ * bone carries the wrist's place in grip space, and a left hand is the right
+ * one mirrored, as the grip spaces are.
  */
-
-const LEATHER = 0x6a4a30;
 
 type Vec3 = readonly [number, number, number];
 
-interface FingerSpec {
-  /** Knuckle, in the wrist frame. */
-  base: Vec3;
-  /** Proximal, middle and distal segment lengths, m. */
-  lengths: Vec3;
-  width: number;
-  /** Sideways spread of the open hand, rad (positive towards the thumb). */
-  splay: number;
-}
-
-const FINGERS: readonly FingerSpec[] = [
-  { base: [-0.0295, -0.009, -0.093], lengths: [0.042, 0.026, 0.022], width: 0.021, splay: 0.08 },
-  { base: [-0.0095, -0.009, -0.097], lengths: [0.046, 0.029, 0.024], width: 0.021, splay: 0.02 },
-  { base: [0.0105, -0.009, -0.094], lengths: [0.043, 0.027, 0.022], width: 0.02, splay: -0.04 },
-  { base: [0.0295, -0.011, -0.086], lengths: [0.034, 0.021, 0.019], width: 0.018, splay: -0.11 },
-];
-/** Bend of each finger joint when fully curled, rad: knuckle, middle and end joints. */
-const FINGER_BEND: Vec3 = [1.45, 1.75, 0.9];
-/** How much of the spread is left in a closed hand. */
-const CLOSED_SPLAY = 0.3;
-
-const THUMB_BASE: Vec3 = [-0.027, -0.021, -0.024];
-const THUMB_LENGTHS: Vec3 = [0.038, 0.031, 0.026];
-const THUMB_WIDTH = 0.023;
-/**
- * The thumb's first bone, lifted (out to the side, along the palm) and down
- * (over the front of the curled fingers, as round a controller's handle):
- * the way it points, and the side its pad faces, towards which it bends.
- */
-const THUMB_LIFTED = { dir: [-0.6, 0.2, -0.77] as Vec3, pad: [0.55, -0.83, 0] as Vec3 };
-const THUMB_DOWN = { dir: [-0.38, -0.42, -0.82] as Vec3, pad: [1, -0.1, 0] as Vec3 };
-/** Bend of the thumb's two outer joints, lifted and down, rad. */
-const THUMB_BEND_LIFTED: readonly [number, number] = [0.1, 0.08];
-const THUMB_BEND_DOWN: readonly [number, number] = [0.75, 0.6];
+/** Skin tones to choose from, from light to dark (sRGB). */
+export const SKIN_TONES = [0xf0c9ae, 0xdba785, 0xb97f5a, 0x8a5a3c, 0x573624] as const;
+/** The painted skin is stored at this fraction of its strength, so nails can be brighter than the skin round them. */
+const SKIN_GAIN = 1.3;
 
 /** Bone order: 0 wrist, then 3 per finger (index first), then 3 for the thumb. */
-export const HAND_BONES = 1 + FINGERS.length * 3 + 3;
-const THUMB_BONE = 1 + FINGERS.length * 3;
-/** Segments overlap past each joint by this much, so a bent joint shows no notch, m. */
-const OVERLAP = 0.008;
+export const HAND_BONES = HAND_RESTS.length;
+const FINGERS = 4;
+const THUMB_BONE = 1 + FINGERS * 3;
+
+/** Bend of each finger's joints when fully curled, rad: knuckle, middle and end joints. No two fingers close quite alike. */
+const FINGER_BEND: readonly Vec3[] = [
+  [1.2, 1.62, 0.92],
+  [1.32, 1.68, 0.95],
+  [1.38, 1.66, 0.92],
+  [1.42, 1.5, 0.85],
+];
+/** How far each finger turns in towards the middle of the palm as it closes, rad. */
+const FINGER_GATHER = [-0.04, 0.02, 0.1, 0.17] as const;
+/** The open hand is never quite flat: each finger's rest bend at each joint, rad. */
+const FINGER_REST = [0.1, 0.13, 0.16, 0.2] as const;
+
+/** The thumb's three joints lifted (out beside the palm) and down (over the curled fingers), as turns about each bone's X, Y and Z, rad. */
+const THUMB_LIFTED: readonly Vec3[] = [
+  [0.04, 0.1, 0],
+  [-0.05, 0, 0],
+  [-0.08, 0, 0],
+];
+const THUMB_DOWN: readonly Vec3[] = [
+  [-0.3, -0.42, -0.35],
+  [-0.55, 0, 0],
+  [-0.75, 0, 0],
+];
 
 /**
  * Where a right wrist sits in its controller's grip space, from IWSDK's
  * controller-hand pose for a squeezed grip (AnimatedControllerHand). The grip
  * space has its origin in the middle of the fist, -Z along the handle
- * towards the thumb and +X out of the back of a right hand, so the cuff
+ * towards the thumb and +X out of the back of a right hand, so the wrist
  * leaves the fist up and back along +Y and +Z rather than straight back.
  */
 const WRIST_IN_GRIP = new Matrix4().fromArray([
@@ -96,212 +84,117 @@ const MIRROR_X = new Matrix4().makeScale(-1, 1, 1);
  * joints in a fist. The hole runs 47° off the grip space's -Z. A left
  * hand's are these mirrored in X.
  */
-export const FIST_AXIS: readonly [number, number, number] = [0.19326625764369965, 0.700115978717804, -0.6873756647109985];
-export const FIST_CENTRE: readonly [number, number, number] = [0.016, -0.019, 0.011];
+export const FIST_AXIS: Vec3 = [0.19326625764369965, 0.700115978717804, -0.6873756647109985];
+export const FIST_CENTRE: Vec3 = [0.016, -0.019, 0.011];
 
-const xAxis = new Vector3();
-const yAxis = new Vector3();
-const zAxis = new Vector3();
-const basis = new Matrix4();
+const ONE = new Vector3(1, 1, 1);
 
-/** The rotation whose -Z points along `dir` and whose +X leans towards `pad`. */
-function aim(dir: Vec3, pad: Vec3, out: Quaternion): Quaternion {
-  zAxis.set(-dir[0], -dir[1], -dir[2]).normalize();
-  xAxis.set(pad[0], pad[1], pad[2]);
-  xAxis.addScaledVector(zAxis, -xAxis.dot(zAxis)).normalize();
-  yAxis.crossVectors(zAxis, xAxis);
-  basis.makeBasis(xAxis, yAxis, zAxis);
-  return out.setFromRotationMatrix(basis);
+/** The right (or mirrored left) wrist in its controller's grip space. */
+export function wristPlace(side: 'left' | 'right'): Matrix4 {
+  return side === 'left' ? new Matrix4().multiplyMatrices(MIRROR_X, WRIST_IN_GRIP) : WRIST_IN_GRIP.clone();
 }
 
-const thumbLifted = aim(THUMB_LIFTED.dir, THUMB_LIFTED.pad, new Quaternion());
-const thumbDown = aim(THUMB_DOWN.dir, THUMB_DOWN.pad, new Quaternion());
+/** A bone's rest turn, kept beside it so a pose is that turn and then the bend. */
+interface PosableBone {
+  bone: Bone;
+  rest: Quaternion;
+}
 
-/**
- * The hand's bones, in bone order, with the root at the wrist's grip-space
- * pose for `side`. Finger bones bend about their own X axis (curling
- * towards the palm, -Y) and spread about Y; the thumb's bend about Y
- * (towards its pad, +X).
- */
-function createBones(side: 'left' | 'right'): Bone[] {
-  const bones: Bone[] = [];
-  const root = new Bone();
-  root.name = 'wrist';
-  const place = side === 'left' ? new Matrix4().multiplyMatrices(MIRROR_X, WRIST_IN_GRIP) : WRIST_IN_GRIP;
-  place.decompose(root.position, root.quaternion, root.scale);
-  bones.push(root);
-  for (const finger of FINGERS) {
-    let parent: Bone = root;
-    for (let s = 0; s < 3; s++) {
-      const bone = new Bone();
-      bone.rotation.order = 'YXZ';
-      if (s === 0) {
-        bone.position.set(...finger.base);
-      } else {
-        bone.position.set(0, 0, -finger.lengths[s - 1]);
-      }
-      parent.add(bone);
-      bones.push(bone);
-      parent = bone;
-    }
-  }
-  let parent: Bone = root;
-  for (let s = 0; s < 3; s++) {
+/** The hand's bones, in bone order, with the root at the wrist's grip-space pose for `side`. */
+function createBones(side: 'left' | 'right'): PosableBone[] {
+  const place = (i: number) => {
+    const [x, y, z, qx, qy, qz, qw] = HAND_RESTS[i];
+    return new Matrix4().compose(new Vector3(x, y, z), new Quaternion(qx, qy, qz, qw), ONE);
+  };
+  return HAND_RESTS.map((_, i) => i).reduce<PosableBone[]>((bones, i) => {
     const bone = new Bone();
-    if (s === 0) {
-      bone.position.set(...THUMB_BASE);
+    if (i === 0) {
+      bone.name = 'wrist';
+      wristPlace(side).decompose(bone.position, bone.quaternion, bone.scale);
     } else {
-      bone.position.set(0, 0, -THUMB_LENGTHS[s - 1]);
+      // The first joint of a finger hangs from the wrist, the others from the one before.
+      const parent = (i - 1) % 3 === 0 ? 0 : i - 1;
+      place(parent).invert().multiply(place(i)).decompose(bone.position, bone.quaternion, bone.scale);
+      bones[parent].bone.add(bone);
     }
-    parent.add(bone);
-    bones.push(bone);
-    parent = bone;
-  }
-  return bones;
+    bones.push({ bone, rest: bone.quaternion.clone() });
+    return bones;
+  }, []);
+}
+
+const bend = new Quaternion();
+const axis = new Vector3();
+
+function turn({ bone, rest }: PosableBone, x: number, y: number, z: number): void {
+  bone.quaternion.copy(rest);
+  if (z !== 0) bone.quaternion.multiply(bend.setFromAxisAngle(axis.set(0, 0, 1), z));
+  if (y !== 0) bone.quaternion.multiply(bend.setFromAxisAngle(axis.set(0, 1, 0), y));
+  bone.quaternion.multiply(bend.setFromAxisAngle(axis.set(1, 0, 0), x));
 }
 
 /** Set the bones' rotations for a pose. No allocation. */
-function poseBones(bones: readonly Bone[], curls: FingerCurls): void {
-  for (let f = 0; f < FINGERS.length; f++) {
+function poseBones(bones: readonly PosableBone[], curls: FingerCurls): void {
+  for (let f = 0; f < FINGERS; f++) {
+    // A relaxed hand's fingers curl more towards the little finger.
     const curl = f === 0 ? curls.index : curls.grip;
-    const splay = FINGERS[f].splay * (1 - (1 - CLOSED_SPLAY) * curls.grip);
+    const most = FINGER_BEND[f];
+    const rest = FINGER_REST[f] * (1 - curl);
     for (let s = 0; s < 3; s++) {
-      bones[1 + f * 3 + s].rotation.set(-curl * FINGER_BEND[s], s === 0 ? splay : 0, 0);
+      turn(bones[1 + f * 3 + s], -curl * most[s] - rest, s === 0 ? curl * FINGER_GATHER[f] : 0, 0);
     }
   }
   const t = curls.thumb;
-  bones[THUMB_BONE].quaternion.slerpQuaternions(thumbLifted, thumbDown, t);
-  for (let s = 1; s < 3; s++) {
-    const bend = THUMB_BEND_LIFTED[s - 1] + (THUMB_BEND_DOWN[s - 1] - THUMB_BEND_LIFTED[s - 1]) * t;
-    bones[THUMB_BONE + s].rotation.set(0, -bend, 0);
-  }
-}
-
-/** The pose the mesh is built in: an open hand, thumb lifted. */
-const BIND_POSE: FingerCurls = { index: 0, grip: 0, thumb: 0 };
-
-/** A segment along its bone's -Z, from just behind the joint to its length. */
-function segment(length: number, width: number, height: number, color: number): Part {
-  return {
-    geometry: new BoxGeometry(width, height, length + OVERLAP),
-    color,
-    position: [0, 0, -(length - OVERLAP) / 2],
-  };
-}
-
-/** Each bone's parts, in that bone's own frame. */
-function boneParts(coat: number): Part[][] {
-  const parts: Part[][] = [];
-  parts.push([
-    // Back of the hand, a little wider at the knuckles, and the heel of the thumb under it.
-    { geometry: new BoxGeometry(0.084, 0.03, 0.085), color: LEATHER, position: [0, -0.008, -0.05] },
-    { geometry: new BoxGeometry(0.088, 0.022, 0.02), color: shade(LEATHER, 0.85), position: [0, -0.004, -0.088] },
-    { geometry: new BoxGeometry(0.03, 0.028, 0.05), color: LEATHER, position: [-0.026, -0.024, -0.035], rotation: [0, 0.35, 0] },
-    // Gauntlet cuff, closed at the back, with a band of coat colour round
-    // its open end so each lobby member's hands show whose they are. No arm:
-    // hands alone (decided 2026-10-10, after the arm angles never looked right).
-    {
-      geometry: new CylinderGeometry(0.05, 0.042, 0.05, 7),
-      color: LEATHER,
-      position: [0, -0.005, 0.02],
-      rotation: [Math.PI / 2, 0, 0],
-      scale: [1, 1, 0.8],
-    },
-    {
-      geometry: new CylinderGeometry(0.053, 0.051, 0.018, 7),
-      color: coat,
-      position: [0, -0.005, 0.052],
-      rotation: [Math.PI / 2, 0, 0],
-      scale: [1, 1, 0.8],
-    },
-  ]);
-  for (const finger of FINGERS) {
-    for (let s = 0; s < 3; s++) {
-      const taper = 1 - 0.07 * s;
-      parts.push([segment(finger.lengths[s], finger.width * taper, 0.0205 * taper, s === 2 ? shade(LEATHER, 0.92) : LEATHER)]);
-    }
-  }
   for (let s = 0; s < 3; s++) {
-    const taper = 1 - 0.08 * s;
-    parts.push([segment(THUMB_LENGTHS[s], THUMB_WIDTH * taper, 0.02 * taper, s === 2 ? shade(LEATHER, 0.92) : LEATHER)]);
+    const a = THUMB_LIFTED[s];
+    const b = THUMB_DOWN[s];
+    turn(bones[THUMB_BONE + s], a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
   }
-  return parts;
 }
 
-/**
- * The hand's triangles in grip space at `pose`, with each vertex's bone in
- * `skinIndex`, for side `side`. Built from a fresh skeleton, so it's
- * deterministic (asset modules are evaluated in two realms).
- */
-function posedGeometry(coat: number, side: 'left' | 'right', pose: FingerCurls): BufferGeometry {
-  const bones = createBones(side);
-  poseBones(bones, pose);
-  bones[0].updateMatrixWorld(true);
-  const groups = boneParts(coat);
-  const merged = groups.map((parts, bone) => {
-    const geometry = mergeParts(parts);
-    geometry.applyMatrix4(bones[bone].matrixWorld);
-    return geometry;
-  });
-  let count = 0;
-  for (const g of merged) {
-    count += g.getAttribute('position').count;
-  }
+function bytes(base64: string): DataView {
+  const text = atob(base64);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+  return new DataView(out.buffer);
+}
+
+/** The open hand in its bind pose, in the grip space of `side`. */
+export function handGeometry(side: 'left' | 'right'): BufferGeometry {
+  const place = wristPlace(side);
+  const position = bytes(HAND_MODEL.position);
+  const normal = bytes(HAND_MODEL.normal);
+  const count = normal.byteLength / 3;
   const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const skinIndex = new Uint16Array(count * 4);
-  const skinWeight = new Float32Array(count * 4);
-  let v = 0;
-  merged.forEach((g, bone) => {
-    const pos = g.getAttribute('position');
-    const col = g.getAttribute('color');
-    positions.set(pos.array as ArrayLike<number>, v * 3);
-    colors.set(col.array as ArrayLike<number>, v * 3);
-    for (let i = 0; i < pos.count; i++) {
-      skinIndex[(v + i) * 4] = bone;
-      skinWeight[(v + i) * 4] = 1;
-    }
-    v += pos.count;
-    g.dispose();
-  });
-  if (side === 'left') {
-    // Mirrored: swap two corners of every triangle so it faces outwards again.
-    for (const array of [positions, colors]) {
-      for (let tri = 0; tri < count; tri += 3) {
-        for (let k = 0; k < 3; k++) {
-          const a = array[(tri + 1) * 3 + k];
-          array[(tri + 1) * 3 + k] = array[(tri + 2) * 3 + k];
-          array[(tri + 2) * 3 + k] = a;
-        }
-      }
-    }
+  const normals = new Float32Array(count * 3);
+  const v = new Vector3();
+  for (let i = 0; i < count; i++) {
+    const at = (k: number) => (position.getInt16((i * 3 + k) * 2, true) / 32767) * HAND_MODEL.scale;
+    v.set(at(0), at(1), at(2))
+      .applyMatrix4(place)
+      .toArray(positions, i * 3);
+    v.set(normal.getInt8(i * 3), normal.getInt8(i * 3 + 1), normal.getInt8(i * 3 + 2))
+      .transformDirection(place)
+      .toArray(normals, i * 3);
+  }
+  const uv = bytes(HAND_MODEL.uv);
+  const uvs = new Float32Array(count * 2);
+  for (let i = 0; i < uvs.length; i++) uvs[i] = uv.getUint16(i * 2, true) / 65535;
+  const index = bytes(HAND_MODEL.index);
+  const triangles = new Uint16Array(index.byteLength / 2);
+  for (let i = 0; i < triangles.length; i++) {
+    // Mirrored: two corners of every triangle swap, so it faces outwards again.
+    const from = side === 'left' && i % 3 > 0 ? i - (i % 3) + (3 - (i % 3)) : i;
+    triangles[i] = index.getUint16(from * 2, true);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new BufferAttribute(colors, 3));
-  geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
-  geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4));
-  geometry.computeVertexNormals();
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+  geometry.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(bytes(HAND_MODEL.skinIndex).buffer), 4));
+  geometry.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(bytes(HAND_MODEL.skinWeight).buffer), 4, true));
+  geometry.setIndex(new BufferAttribute(triangles, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  return geometry;
-}
-
-/** A gloved hand with a coat-coloured cuff band for drawing at a grip pose, in coat colour `coat` (hex), built open. */
-export function handGeometry(coat: number, side: 'left' | 'right'): BufferGeometry {
-  return posedGeometry(coat, side, BIND_POSE);
-}
-
-/**
- * A hand fixed in one pose as plain geometry in the right wrist's frame
- * (fingers -Z, back +Y), for merging into a static mesh (a statue,
- * a hand on a sign).
- */
-export function staticHandGeometry(coat: number, pose: FingerCurls): BufferGeometry {
-  const geometry = posedGeometry(coat, 'right', pose);
-  geometry.deleteAttribute('skinIndex');
-  geometry.deleteAttribute('skinWeight');
-  geometry.applyMatrix4(new Matrix4().copy(WRIST_IN_GRIP).invert());
   return geometry;
 }
 
@@ -311,18 +204,20 @@ export function staticHandGeometry(coat: number, pose: FingerCurls): BufferGeome
  */
 export class PosedHand {
   readonly mesh: SkinnedMesh;
-  private readonly bones: Bone[];
+  private readonly bones: PosableBone[];
+  private readonly skin: MeshStandardMaterial;
 
   constructor(
-    coat: number,
     readonly side: 'left' | 'right',
+    tone: number,
   ) {
     this.bones = createBones(side);
-    poseBones(this.bones, BIND_POSE);
-    this.mesh = new SkinnedMesh(handGeometry(coat, side), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    this.mesh.add(this.bones[0]);
+    this.skin = new MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
+    this.setTone(tone);
+    this.mesh = new SkinnedMesh(handGeometry(side), this.skin);
+    this.mesh.add(this.bones[0].bone);
     this.mesh.updateMatrixWorld(true);
-    this.mesh.bind(new Skeleton(this.bones), new Matrix4());
+    this.mesh.bind(new Skeleton(this.bones.map((b) => b.bone)), new Matrix4());
     // Culling uses the open hand's bounds, which hold every pose.
     this.mesh.computeBoundingSphere();
   }
@@ -332,10 +227,18 @@ export class PosedHand {
     poseBones(this.bones, curls);
   }
 
-  /** Dress the cuff band in another coat colour (hex). */
-  setCoat(coat: number): void {
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = handGeometry(coat, this.side);
+  /** The skin tone, by its number in SKIN_TONES. */
+  setTone(tone: number): void {
+    this.skin.color.setHex(SKIN_TONES[tone] ?? SKIN_TONES[1]).multiplyScalar(this.skin.map ? SKIN_GAIN : 1);
+  }
+
+  /** The painted skin, once it has loaded: colours, and the bumps of creases, nails and knuckles. */
+  setSkin(map: Texture, bumps: Texture): void {
+    if (!this.skin.map) this.skin.color.multiplyScalar(SKIN_GAIN);
+    this.skin.map = map;
+    this.skin.normalMap = bumps;
+    this.skin.normalScale = new Vector2(1, 1);
+    this.skin.needsUpdate = true;
   }
 
   /** The middle of the closed fist, where a held handle runs, in the mesh's parent's space. */
@@ -347,9 +250,6 @@ export class PosedHand {
   /** Where a bone is, in the mesh's space, for tests. */
   boneOrigin(bone: number, out: Vector3): Vector3 {
     this.mesh.updateMatrixWorld(true);
-    tmpObject.matrix.copy(this.mesh.matrixWorld).invert();
-    return out.setFromMatrixPosition(this.bones[bone].matrixWorld).applyMatrix4(tmpObject.matrix);
+    return out.setFromMatrixPosition(this.bones[bone].bone.matrixWorld).applyMatrix4(this.mesh.matrixWorld.clone().invert());
   }
 }
-
-const tmpObject = new Object3D();

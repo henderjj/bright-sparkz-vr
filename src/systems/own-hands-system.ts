@@ -1,8 +1,11 @@
-import { createSystem, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
+import { AssetManager, createSystem, Quaternion, SRGBColorSpace, Vector3, VisibilityState } from '@iwsdk/core';
+import { onSettingChange } from '../live-settings.js';
+import { settings } from '../settings.js';
 import { copyCurls, createFingerCurls, poseName } from '../sim/hand-pose.js';
-import { createAvatarHand, playerCoat } from '../scene-assets/avatar.scene-asset.js';
+import { createAvatarHand, playerColor } from '../scene-assets/avatar.scene-asset.js';
 import type { PosedHand } from '../scene-assets/hand.scene-asset.js';
 import { forcedRelease, handCurls, handUse } from './grip-system.js';
+import { HeldThrottle, holdsThrottle } from './held-throttle.js';
 import { LOCK_SLIP, LockedHand } from './hand-lock.js';
 import { playerLook, holdKindOf, NetSystem } from './net-system.js';
 import { frameDelta } from '../sim/frame-clock.js';
@@ -10,9 +13,9 @@ import { frameDelta } from '../sim/frame-clock.js';
 const SIDES = ['left', 'right'] as const;
 
 /**
- * This player's own hands in VR (hands only, no arms): the same gloves the opponent
- * sees, in this player's coat colour, at each controller's (or tracked
- * hand's) grip pose, posed by the fingers on the controller (or the tracked
+ * This player's own hands in VR (hands only, no arms): the same hands the opponent
+ * sees, in this player's skin tone, with the hand controller in the throttle
+ * hand (held-throttle.ts), at each controller's (or tracked hand's) grip pose, posed by the fingers on the controller (or the tracked
  * hand's own; see GripSystem). While a hand holds a handle it is drawn
  * closed on the handle instead (grip locking, see hand-lock.ts), keeping the real hand's twist,
  * and lets go if the real hand strays more than LOCK_SLIP from it. The opponent's hands are locked here
@@ -32,6 +35,8 @@ export class OwnHandsSystem extends createSystem({}) {
   private locks = { left: new LockedHand('left'), right: new LockedHand('right') };
   /** The fingers as drawn: the player's, closed round anything they hold. */
   private curls = { left: createFingerCurls(), right: createFingerCurls() };
+  private throttle!: HeldThrottle;
+  private pull = 0;
   private net: NetSystem | undefined;
 
   init(): void {
@@ -46,9 +51,28 @@ export class OwnHandsSystem extends createSystem({}) {
     }
     this.shownColor = playerLook.color;
     this.hands = {
-      left: createAvatarHand(this.shownColor, 'left'),
-      right: createAvatarHand(this.shownColor, 'right'),
+      left: createAvatarHand('Your', 'left', settings.skin),
+      right: createAvatarHand('Your', 'right', settings.skin),
     };
+    this.throttle = new HeldThrottle(playerColor(this.shownColor), settings.throttleHand);
+    for (const mesh of this.throttle.meshes) this.world.createTransformEntity(mesh);
+    this.cleanupFuncs.push(
+      onSettingChange((key) => {
+        if (key === 'skin') for (const side of SIDES) this.hands[side].setTone(settings.skin);
+      }),
+    );
+    // The painted skin comes in the background; until then the hands are plain.
+    void Promise.all([AssetManager.loadTextureById('hand-skin'), AssetManager.loadTextureById('hand-bumps')]).then(([skin, bumps]) => {
+      skin.colorSpace = SRGBColorSpace;
+      for (const texture of [skin, bumps]) {
+        texture.flipY = false;
+        texture.anisotropy = 4;
+        texture.needsUpdate = true;
+      }
+      for (const side of SIDES) this.hands[side].setSkin(skin, bumps);
+      this.net ??= this.world.getSystem(NetSystem);
+      this.net?.setHandSkin(skin, bumps);
+    }, console.warn);
     for (const side of SIDES) {
       this.hands[side].mesh.visible = false;
       this.world.createTransformEntity(this.hands[side].mesh);
@@ -63,6 +87,8 @@ export class OwnHandsSystem extends createSystem({}) {
       curls: (side: (typeof SIDES)[number]) => ({ ...handCurls[side] }),
       /** How far each hand is eased onto what it holds (0 at the controller, 1 on the handle). */
       locked: (side: (typeof SIDES)[number]) => this.locks[side].blend,
+      /** The hand controller: which hand has it, and how far its trigger is pulled. */
+      throttle: () => (this.throttle.visible ? { side: this.throttle.side, pull: this.pull } : null),
       pose: (side: (typeof SIDES)[number]) => poseName(handCurls[side]),
     };
   }
@@ -72,11 +98,10 @@ export class OwnHandsSystem extends createSystem({}) {
     const dt = Math.min(delta, 0.1);
     if (playerLook.color !== this.shownColor) {
       this.shownColor = playerLook.color;
-      for (const side of SIDES) {
-        this.hands[side].setCoat(playerCoat(this.shownColor));
-      }
+      this.throttle.setColor(playerColor(this.shownColor));
     }
     const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    let holding = false;
     for (const side of SIDES) {
       const hand = this.hands[side].mesh;
       hand.visible = immersive && this.input.xr.getPrimaryInputSource(side) !== undefined;
@@ -91,9 +116,14 @@ export class OwnHandsSystem extends createSystem({}) {
         if (lock.strain > LOCK_SLIP) {
           forcedRelease[side] = true;
         }
+        if (holdsThrottle(side)) {
+          holding = true;
+          this.pull = this.throttle.update(side, hand.position, hand.quaternion, curls);
+        }
         this.hands[side].pose(curls);
       }
     }
+    if (!holding) this.throttle.hide();
     this.net ??= this.world.getSystem(NetSystem);
     this.net?.lockOpponentHands(dt);
   }

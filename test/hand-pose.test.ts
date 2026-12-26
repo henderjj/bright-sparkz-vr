@@ -1,8 +1,9 @@
-import { Vector3 } from '@iwsdk/core';
+import { type BufferAttribute, type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import { lerpAvatar } from '../src/net/pose-buffer.js';
 import { createAvatarPose, decodePose, encodePose, POSE_PACKET_BYTES, POSE_PACKET_MIN_BYTES } from '../src/net/pose-codec.js';
-import { HAND_BONES, PosedHand, staticHandGeometry } from '../src/scene-assets/hand.scene-asset.js';
+import { HAND_BONES, PosedHand, SKIN_TONES } from '../src/scene-assets/hand.scene-asset.js';
+import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
 import { JOINT_COUNT } from '../src/sim/hand-grip.js';
 import {
   type ControllerFingers,
@@ -10,6 +11,7 @@ import {
   curlsFromController,
   curlsFromJoints,
   easeCurls,
+  holdThrottle,
   type PoseName,
   poseName,
 } from '../src/sim/hand-pose.js';
@@ -170,17 +172,35 @@ describe('the posed hand model', () => {
   const INDEX_DISTAL = 3;
   const MIDDLE_DISTAL = 6;
 
-  it('is low-poly: one skinned mesh of 16 bones and a few hundred triangles', () => {
-    const hand = new PosedHand(0x2f6db3, 'right');
+  it('is one smooth skinned mesh of 16 bones, light enough to draw four of', () => {
+    const { mesh } = new PosedHand('right', 1);
     expect(HAND_BONES).toBe(16);
-    expect(hand.mesh.skeleton.bones.length).toBe(16);
-    const triangles = hand.mesh.geometry.getAttribute('position').count / 3;
-    expect(triangles).toBeGreaterThan(200);
-    expect(triangles).toBeLessThan(600);
+    expect(mesh.skeleton.bones.length).toBe(16);
+    const triangles = mesh.geometry.getIndex()!.count / 3;
+    expect(triangles).toBeGreaterThan(1500);
+    expect(triangles).toBeLessThan(3000);
+    // Every vertex is wholly held by its bones, and every triangle faces outwards.
+    const weight = mesh.geometry.getAttribute('skinWeight');
+    for (let v = 0; v < weight.count; v++) expect(weight.getX(v) + weight.getY(v) + weight.getZ(v) + weight.getW(v)).toBeCloseTo(1, 5);
+  });
+
+  it.each(['left', 'right'] as const)('faces outwards all round (%s)', (side) => {
+    const g = new PosedHand(side, 1).mesh.geometry;
+    const at = (name: string, i: number) => new Vector3().fromBufferAttribute(g.getAttribute(name) as BufferAttribute, i);
+    const index = g.getIndex()!;
+    let out = 0;
+    for (let t = 0; t < index.count; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => index.getX(t + k));
+      const face = at('position', b)
+        .sub(at('position', a))
+        .cross(at('position', c).sub(at('position', a)));
+      if (face.dot(at('normal', a)) > 0) out++;
+    }
+    expect(out / (index.count / 3)).toBeGreaterThan(0.98);
   });
 
   it('curls the fingers back towards the wrist in a fist', () => {
-    const hand = new PosedHand(0x2f6db3, 'right');
+    const hand = new PosedHand('right', 1);
     hand.pose(createFingerCurls(0, 0, 0));
     hand.boneOrigin(0, wrist);
     const openReach = hand.boneOrigin(MIDDLE_DISTAL, tip).distanceTo(wrist);
@@ -191,7 +211,7 @@ describe('the posed hand model', () => {
   });
 
   it('points with the index while the other fingers close', () => {
-    const hand = new PosedHand(0x2f6db3, 'right');
+    const hand = new PosedHand('right', 1);
     hand.pose(createFingerCurls(0.12, 1, 1));
     hand.boneOrigin(0, wrist);
     const index = hand.boneOrigin(INDEX_DISTAL, tip).distanceTo(wrist);
@@ -200,8 +220,8 @@ describe('the posed hand model', () => {
   });
 
   it('draws the left hand as the right one mirrored', () => {
-    const left = new PosedHand(0x2f6db3, 'left');
-    const right = new PosedHand(0x2f6db3, 'right');
+    const left = new PosedHand('left', 1);
+    const right = new PosedHand('right', 1);
     for (const hand of [left, right]) {
       hand.pose(createFingerCurls(0.3, 0.8, 0.5));
     }
@@ -212,11 +232,53 @@ describe('the posed hand model', () => {
     expect(l.z).toBeCloseTo(r.z, 5);
   });
 
-  it('keeps the fist for the static stress-test dummy', () => {
-    const geometry = staticHandGeometry(0x2f6db3, createFingerCurls(1, 1, 1));
-    expect(geometry.getAttribute('skinIndex')).toBeUndefined();
-    geometry.computeBoundingBox();
-    // In the wrist's frame: the fist ends well short of an open hand's reach.
-    expect(geometry.boundingBox!.min.z).toBeGreaterThan(-0.14);
+  it('changes skin tone, lighter to darker', () => {
+    const hand = new PosedHand('right', 0);
+    const skin = hand.mesh.material as MeshStandardMaterial;
+    const light = SKIN_TONES.map((_, i) => {
+      hand.setTone(i);
+      return skin.color.r + skin.color.g + skin.color.b;
+    });
+    for (let i = 1; i < light.length; i++) expect(light[i]).toBeLessThan(light[i - 1]);
+  });
+});
+
+describe('the hand controller', () => {
+  it('has the index finger follow the trigger while the others hold the handle', () => {
+    const held = (input: ControllerFingers) => {
+      const curls = curlsFromController(input, createFingerCurls());
+      return { pull: holdThrottle(curls), ...curls };
+    };
+    const lifted = held(controller(0, false, 0, false));
+    const resting = held(controller(0, true, 0, false));
+    const pulled = held(controller(1, true, 1, true));
+    expect([lifted.pull, resting.pull, pulled.pull]).toEqual([0, 0, 1]);
+    expect(lifted.index).toBeLessThan(resting.index);
+    expect(resting.index).toBeLessThan(pulled.index);
+    // Pulling or letting go of the grip button doesn't open the hand that holds it.
+    expect(lifted.grip).toBe(pulled.grip);
+    expect(held(controller(0.5, true, 0, false)).pull).toBeCloseTo(0.5);
+  });
+
+  it('puts the trigger under the fingertip, in either hand', () => {
+    for (const side of ['left', 'right'] as const) {
+      const hand = new PosedHand(side, 1);
+      const throttle = new Throttle(0x2f6db3, side);
+      for (const trigger of [0, 1]) {
+        const curls = curlsFromController(controller(trigger, true, 0, true), createFingerCurls());
+        throttle.hold(new Vector3(), new Quaternion(), holdThrottle(curls));
+        hand.pose(curls);
+        throttle.mesh.updateMatrixWorld(true);
+        const finger = throttle.mesh.children[0];
+        const last = hand.boneOrigin(3, new Vector3());
+        // The nearest point of the finger-piece to the finger's last joint: within the finger's own length.
+        const at = finger.worldToLocal(last);
+        const nearest = new Vector3();
+        let best = Number.POSITIVE_INFINITY;
+        const p = (finger as Mesh).geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) best = Math.min(best, nearest.fromBufferAttribute(p as BufferAttribute, i).distanceTo(at));
+        expect(best).toBeLessThan(0.024);
+      }
+    }
   });
 });

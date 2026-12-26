@@ -1,10 +1,10 @@
 import { createSystem, type Mesh, type MeshBasicMaterial } from '@iwsdk/core';
 import { onSettingChange } from '../live-settings.js';
 import { carGeometry, createGhostCar } from '../scene-assets/slot-car.scene-asset.js';
-import { settings } from '../settings.js';
+import { myCar, settings } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { ghostAt, type GhostLap, LapTimer, readGhost } from '../sim/ghost-lap.js';
-import { CAR } from '../sim/slot-car.js';
+import { CARS } from '../sim/slot-car.js';
 import { LINE_AT } from '../sim/track.js';
 import { building } from './build-state.js';
 import { SlotCarSystem } from './slot-car-system.js';
@@ -23,7 +23,7 @@ export const trial = {
 
 /** Records are kept for each track, car and magnet. */
 function recordKey(): string {
-  return `bright-sparkz.best.${settings.car}.${settings.magnet}.${course.code}`;
+  return `bright-sparkz.best.${myCar()}.${settings.magnet}.${course.code}`;
 }
 
 function kept(): GhostLap | null {
@@ -71,7 +71,7 @@ export class TrialSystem extends createSystem({}) {
     this.cleanupFuncs.push(
       () => course.changed.delete(again),
       onSettingChange((key) => {
-        if (key === 'mode' || key === 'car' || key === 'magnet') this.fresh();
+        if (key === 'mode' || key === 'car' || key === 'style' || key === 'magnet') this.fresh();
       }),
       () => {
         if (active === this) active = null;
@@ -120,8 +120,8 @@ export class TrialSystem extends createSystem({}) {
     if (!best || now < 0 || !ghostAt(best, now, this.shown)) return;
     const path = track.paths[this.shown.path];
     if (!path) return;
-    if (this.shape !== settings.car) this.reshape();
-    this.fleet.stand(this.ghost, path, this.shown.distance, this.shown.angle);
+    if (this.shape !== myCar()) this.reshape();
+    this.fleet.stand(this.ghost, path, this.shown.distance, this.shown.angle, CARS[myCar()].size);
     this.ghost.visible = true;
   }
 
@@ -142,11 +142,12 @@ export class TrialSystem extends createSystem({}) {
   }
 
   private reshape(): void {
-    this.shape = settings.car;
+    const model = myCar();
+    this.shape = model;
     this.ghost.geometry.dispose();
-    this.ghost.geometry = carGeometry({ model: settings.car, paint: 0xffffff, number: settings.number, magnet: 'none' }).translate(
+    this.ghost.geometry = carGeometry({ model, paint: 0xffffff, number: settings.number, magnet: 'none' }).translate(
       0,
-      -CAR.height / 2,
+      -CARS[model].size.height / 2,
       0,
     );
   }

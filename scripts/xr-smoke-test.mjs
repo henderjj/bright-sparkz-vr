@@ -591,6 +591,35 @@ async function main() {
       ],
     });
   }
+  // 1a2. The hand controller is in the throttle hand, and its trigger follows the finger.
+  iwsdk(['xr', 'set-gamepad-state'], {
+    device: 'controller-right',
+    buttons: [
+      { index: 0, value: 0.6, touched: true },
+      { index: 2, value: 0, touched: true },
+    ],
+  });
+  const held = await waitFor(
+    'the trigger to follow',
+    () => {
+      const t = evalInApp('window.__ownHands.throttle()');
+      return t && Math.abs(t.pull - 0.6) < 0.05 && t;
+    },
+    5000,
+  ).catch(() => evalInApp('window.__ownHands.throttle()'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-hand-controller.png'], {});
+  check(
+    'The throttle hand holds the controller, and its trigger moves with the pull',
+    held?.side === 'right' && Math.abs(held.pull - 0.6) < 0.05,
+    JSON.stringify(held),
+  );
+  iwsdk(['xr', 'set-gamepad-state'], {
+    device: 'controller-right',
+    buttons: [
+      { index: 0, value: 0, touched: false },
+      { index: 2, value: 0, touched: false },
+    ],
+  });
   iwsdk(['xr', 'set-device-state'], {});
 
   // 1b. Thumbstick walking stops the head at the table and the walls wherever
@@ -980,13 +1009,14 @@ async function main() {
   // 5c. Another car, and a time trial: a lap driven by the computer driver sets a record, and its ghost runs the next.
   await menuButtonPress();
   await rayClick(elementPosition('menu-panel', 'tab-car'));
-  await rayClick(elementPosition('menu-panel', 'row-car-2'));
+  await rayClick(elementPosition('menu-panel', 'row-style-0'));
+  await rayClick(elementPosition('menu-panel', 'row-car-3'));
   await rayClick(elementPosition('menu-panel', 'number-ten'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-choice.png'], {});
   const chosen = evalInApp('({ car: window.__settings.car, number: window.__settings.number })');
   const seen = evalInApp('window.__car.all().find((c) => c.id === 0)');
   check(
-    'The Car page changes the car and its number',
+    'The Car page changes the style, the car and its number',
     chosen.car === 'sixties' && chosen.number === 17 && seen.model === 'sixties' && seen.number === 17,
     `${JSON.stringify(chosen)}, on the track ${seen.model} ${seen.number}`,
   );

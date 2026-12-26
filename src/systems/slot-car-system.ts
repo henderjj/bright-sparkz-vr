@@ -37,7 +37,7 @@ import {
   createCar,
   carGeometry,
 } from '../scene-assets/slot-car.scene-asset.js';
-import { settings } from '../settings.js';
+import { myCar, settings } from '../settings.js';
 import { type CarBody, createContact, GENTLE, type Knock, touch } from '../sim/contact.js';
 import { Driver, SKILLS } from '../sim/driver.js';
 import { frameDelta } from '../sim/frame-clock.js';
@@ -45,7 +45,17 @@ import { LIP, TABLE } from '../sim/play-area.js';
 import { type SlotSpot, slotUnder } from '../sim/put-back.js';
 import { MAX_CARS } from '../sim/race.js';
 import { ReleaseVelocityTracker } from '../sim/release-velocity.js';
-import { CAR, type CarModel, CARS, type Launch, type MagnetKind, SlotCar, SPIN_OFF, throttleFromTrigger } from '../sim/slot-car.js';
+import {
+  carIn,
+  type CarModel,
+  CARS,
+  type CarSize,
+  type Launch,
+  type MagnetKind,
+  SlotCar,
+  SPIN_OFF,
+  throttleFromTrigger,
+} from '../sim/slot-car.js';
 import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
@@ -97,11 +107,8 @@ const MOST_AHEAD = 0.4;
 const CORRECT_TIME = 0.09;
 /** Two cars that have just knocked don't knock again for this long, s, unless pressed together. */
 const KNOCK_EVERY = 0.12;
-/** What the two computer cars are. */
-const COMPUTER_CARS: readonly { model: CarModel; number: number }[] = [
-  { model: 'eighties', number: 27 },
-  { model: 'sixties', number: 51 },
-];
+/** The two computer cars' race numbers. They drive the same type of car as the player who runs them. */
+const COMPUTER_NUMBERS = [27, 51] as const;
 /** The practice opponent's share of the limit. */
 const BOT_SHARE = 0.8;
 /** It puts the player's car back after this long, s. */
@@ -284,6 +291,7 @@ export class SlotCarSystem extends createSystem({}) {
     if (netLink.isHost) this.cars[2].car.magnet = this.cars[3].car.magnet = settings.magnet;
     this.chooseLooks();
     this.readThrottle(mine);
+    netLink.throttle = mine.throttle;
     this.grabOrLetGo();
     for (const c of this.cars) {
       if (!c.active) continue;
@@ -311,28 +319,18 @@ export class SlotCarSystem extends createSystem({}) {
     const look: CarLook = { model: 'hypercar', paint: PLAYER_COLORS[id], number: id + 1, magnet: 'standard' };
     const mesh = createCar(look);
     mesh.name = `Slot Car ${id + 1}`;
-    // The body's origin is its middle; the model's is on the track's surface.
-    mesh.geometry.translate(0, -CAR.height / 2, 0);
     mesh.position.set(id, PARKED_Y, 0);
     mesh.visible = false;
     const entity = this.world.createTransformEntity(mesh);
     const car = new SlotCar(course.track.lanes[id & 1]);
-    entity.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.1, angularDamping: 0.6 });
-    entity.addComponent(PhysicsShape, {
-      shape: PhysicsShapeType.Box,
-      dimensions: [CAR.width, CAR.height, CAR.length],
-      density: car.spec.mass / (CAR.width * CAR.height * CAR.length),
-      friction: 0.35,
-      restitution: 0.25,
-    });
     entity.addComponent(Grabbed);
     const shadow = createCarShadow();
     const ring = createCrashRing();
     shadow.visible = false;
     this.world.createTransformEntity(shadow);
     this.world.createTransformEntity(ring);
-    this.bodies.push({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, mass: car.spec.mass });
-    return {
+    this.bodies.push({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, spec: car.spec });
+    const built: FleetCar = {
       id,
       car,
       active: false,
@@ -364,6 +362,35 @@ export class SlotCarSystem extends createSystem({}) {
       crashesHeard: -1,
       sentAt: 0,
     };
+    this.shape(built);
+    return built;
+  }
+
+  /** Give car `c` the model, body and weight its look asks for. */
+  private shape(c: FleetCar): void {
+    const { entity, look, mesh, shadow } = c;
+    const spec = CARS[look.model];
+    const { width, height, length } = spec.size;
+    mesh.geometry.dispose();
+    // The body's origin is its middle; the model's is on the track's surface.
+    mesh.geometry = carGeometry(look).translate(0, -height / 2, 0);
+    shadow.scale.set(width * 1.7, 1, length * 1.36);
+    if (c.car.spec === spec && entity.hasComponent(PhysicsBody)) return;
+    c.car.spec = spec;
+    // The collider is fixed once made, so a car of another size gets a new body.
+    if (entity.hasComponent(PhysicsBody)) {
+      entity.removeComponent(PhysicsBody);
+      entity.removeComponent(PhysicsShape);
+    }
+    entity.addComponent(PhysicsBody, { state: PhysicsState.Dynamic, linearDamping: 0.1, angularDamping: 0.6 });
+    entity.addComponent(PhysicsShape, {
+      shape: PhysicsShapeType.Box,
+      dimensions: [width, height, length],
+      density: spec.mass / (width * height * length),
+      friction: 0.35,
+      restitution: 0.25,
+    });
+    if (c.active && c.place === 'slot') this.drawInSlot(c);
   }
 
   private addKeys(): void {
@@ -445,10 +472,11 @@ export class SlotCarSystem extends createSystem({}) {
       position: () => mine().mesh.position.toArray(),
       /** Where a car stands in the slot at `distance` on `lane`: its middle and heading. */
       slotAt: (lane: number, distance: number) => {
+        const { pin, height } = mine().car.spec.size;
         const p = course.track.lanes[lane].at(distance, createTrackPoint());
         return {
           pin: [p.x, TRACK_TOP + p.y, p.z],
-          middle: [p.x + Math.sin(p.yaw) * CAR.pin, TRACK_TOP + p.y + CAR.height / 2, p.z + Math.cos(p.yaw) * CAR.pin],
+          middle: [p.x + Math.sin(p.yaw) * pin, TRACK_TOP + p.y + height / 2, p.z + Math.cos(p.yaw) * pin],
           yaw: p.yaw,
         };
       },
@@ -527,7 +555,7 @@ export class SlotCarSystem extends createSystem({}) {
     }
   }
 
-  /** Dress every car: a player's in their colour, model and number, computer cars in colours nobody has. */
+  /** Dress every car: a player's in their colour, model and number, computer cars in the host's model and colours nobody has. */
   private chooseLooks(): void {
     const mine = playerLook.color;
     const theirs = netLink.connected ? playerLook.opponent : -1;
@@ -535,13 +563,14 @@ export class SlotCarSystem extends createSystem({}) {
     for (const c of this.cars) {
       const own = c.id === this.me;
       let index = own ? mine : theirs;
-      let model: CarModel = own ? settings.car : playerLook.opponentCar;
+      let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar);
       let number = own ? settings.number : playerLook.opponentNumber;
       if (c.id > 1) {
         while (spare === mine || spare === theirs || (mine === theirs && spare === (mine + 1) % PLAYER_COLORS.length)) spare++;
         index = spare++;
-        model = COMPUTER_CARS[c.id - 2].model;
-        number = COMPUTER_CARS[c.id - 2].number;
+        model = this.me === 0 ? myCar() : carIn(settings.style, playerLook.opponentCar);
+        number = COMPUTER_NUMBERS[c.id - 2];
+        if (number === settings.number || (theirs >= 0 && number === playerLook.opponentNumber)) number++;
       } else if (index < 0) continue;
       // Both the same colour: the guest's car takes the next one, on both pages.
       if (c.id === 1 && mine === theirs) index++;
@@ -553,9 +582,7 @@ export class SlotCarSystem extends createSystem({}) {
       look.model = model;
       look.number = number;
       look.magnet = magnet;
-      c.car.spec = CARS[model];
-      c.mesh.geometry.dispose();
-      c.mesh.geometry = carGeometry(look).translate(0, -CAR.height / 2, 0);
+      this.shape(c);
       (c.ring.material as MeshBasicMaterial).color.setHex(paint);
       if (own) this.ghost.geometry.copy(carGeometry(look));
     }
@@ -606,7 +633,7 @@ export class SlotCarSystem extends createSystem({}) {
   /** Two rows of two behind the line, each car in the lane its number gives it. */
   private gridCar(c: FleetCar): void {
     const lane = (c.id & 1) ^ (this.swapped ? 1 : 0);
-    const behind = GRID_GAP + (CAR.length / 2 - CAR.pin) + (c.id >> 1) * GRID_ROW;
+    const behind = GRID_GAP + (c.car.spec.size.length / 2 - c.car.spec.size.pin) + (c.id >> 1) * GRID_ROW;
     this.intoSlot(c, lane, course.track.lanes[lane].distanceAt(LINE_AT - behind));
   }
 
@@ -645,7 +672,7 @@ export class SlotCarSystem extends createSystem({}) {
     // Behind a slower car in the same lane: hold back, and change lane where the track allows.
     for (const other of this.cars) {
       if (other === c || !other.active || other.place !== 'slot' || other.car.path !== c.car.path) continue;
-      const gap = c.car.path.wrap(other.car.distance - c.car.distance) - CAR.length;
+      const gap = c.car.path.wrap(other.car.distance - c.car.distance) - (c.car.spec.size.length + other.car.spec.size.length) / 2;
       if (gap > 0.35 || other.car.speed > c.car.speed + 0.1) continue;
       if (settings.laneButton && course.track.crossings.length > 0 && gap > 0.05) c.car.change = true;
       return gap < 0.05 + 0.12 * (c.car.speed - other.car.speed) ? 0 : Math.min(throttle, 0.5);
@@ -673,30 +700,30 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** Stand the drawn car on its slot, tail out as it slides, nose up on a ramp, leaning on a bank. */
   private drawInSlot(c: FleetCar): void {
-    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle);
+    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle, c.car.spec.size);
     const { x, y, z, yaw } = this.point;
     c.pickup.set(x, TRACK_TOP + y + 0.001, z);
     c.heading.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   }
 
   /** Put a car's `mesh` (its origin the middle of the car) on `path` with the pin at `distance`; that spot is left in `point`. */
-  stand(mesh: Mesh, path: Path, distance: number, angle: number): void {
+  stand(mesh: Mesh, path: Path, distance: number, angle: number, size: CarSize): void {
     let climb = 0;
     let middle = 0;
     if (course.track.hilly) {
       // The tail stands on the road behind the pin, so the car doesn't dig in at the foot of a ramp.
-      const tail = path.at(Math.max(0, distance - CAR.axle), this.point).y;
+      const tail = path.at(Math.max(0, distance - size.axle), this.point).y;
       const nose = path.at(distance, this.point).y;
-      climb = Math.atan2(nose - tail, CAR.axle);
-      middle = ((tail - nose) * CAR.pin) / CAR.axle;
+      climb = Math.atan2(nose - tail, size.axle);
+      middle = ((tail - nose) * size.pin) / size.axle;
     }
     const { x, y, z, yaw, bank } = path.at(distance, this.point);
     const face = yaw + angle;
-    const lift = CAR.height / 2;
+    const lift = size.height / 2;
     mesh.position.set(
-      x + Math.sin(face) * CAR.pin - Math.cos(face) * Math.sin(bank) * lift,
+      x + Math.sin(face) * size.pin - Math.cos(face) * Math.sin(bank) * lift,
       TRACK_TOP + y + middle + lift * Math.cos(bank),
-      z + Math.cos(face) * CAR.pin + Math.sin(face) * Math.sin(bank) * lift,
+      z + Math.cos(face) * size.pin + Math.sin(face) * Math.sin(bank) * lift,
     );
     mesh.quaternion.setFromEuler(this.euler.set(climb, face, bank));
   }
@@ -706,7 +733,7 @@ export class SlotCarSystem extends createSystem({}) {
     const l = c.car.launch(c.launch);
     this.markOff(c);
     c.crashes++;
-    c.mesh.position.set(l.x, TRACK_TOP + l.y + CAR.height / 2 + 0.004, l.z);
+    c.mesh.position.set(l.x, TRACK_TOP + l.y + c.car.spec.size.height / 2 + 0.004, l.z);
     c.mesh.quaternion.setFromEuler(this.euler.set(0, l.yaw, 0));
     const speed = Math.sqrt(l.vx * l.vx + l.vz * l.vz);
     // Rolling over the outside wheels: about the way it is going, away from the bend.
@@ -827,7 +854,7 @@ export class SlotCarSystem extends createSystem({}) {
     this.forward.set(0, 0, -1).applyQuaternion(c.mesh.quaternion);
     this.roof.set(0, 1, 0).applyQuaternion(c.mesh.quaternion);
     const had = c.spot.lane >= 0;
-    const has = slotUnder(course.track, p.x, p.y, p.z, this.forward.x, this.forward.z, this.roof.y, c.offProgress, c.spot);
+    const has = slotUnder(course.track, p.x, p.y, p.z, this.forward.x, this.forward.z, this.roof.y, c.car.spec.size, c.offProgress, c.spot);
     if (has && !had) this.pulse(side, 0.3, 20);
   }
 
@@ -951,7 +978,7 @@ export class SlotCarSystem extends createSystem({}) {
     const halfZ = TABLE.depth / 2 - EDGE_INSET;
     p.x = TABLE.x + Math.max(-halfX, Math.min(halfX, p.x - TABLE.x));
     p.z = TABLE.z + Math.max(-halfZ, Math.min(halfZ, p.z - TABLE.z));
-    p.y = TABLE.height + TRACK_THICKNESS + CAR.height / 2 + 0.002;
+    p.y = TABLE.height + TRACK_THICKNESS + c.car.spec.size.height / 2 + 0.002;
     // Along the nearer edge.
     const alongX = halfZ - Math.abs(p.z - TABLE.z) < halfX - Math.abs(p.x - TABLE.x);
     c.mesh.quaternion.setFromEuler(this.euler.set(0, alongX ? -Math.PI / 2 : 0, 0));
@@ -999,7 +1026,7 @@ export class SlotCarSystem extends createSystem({}) {
     out.z = p.z;
     this.forward.set(0, 0, -1).applyQuaternion(c.mesh.quaternion);
     out.yaw = Math.atan2(-this.forward.x, -this.forward.z);
-    out.mass = c.car.spec.mass;
+    out.spec = c.car.spec;
     if (c.place === 'slot') {
       out.vx = c.heading.x * c.car.speed;
       out.vz = c.heading.z * c.car.speed;
@@ -1205,7 +1232,8 @@ export class SlotCarSystem extends createSystem({}) {
     const p = mesh.position;
     // The shadow lies under the car on whatever is below it, and fades as the car is lifted.
     const ground = c.place === 'slot' ? c.pickup.y - 0.001 : this.groundUnder(p.x, p.y, p.z);
-    const height = p.y - CAR.height / 2 - ground;
+    const half = c.car.spec.size.height / 2;
+    const height = p.y - half - ground;
     const onTable = Math.abs(p.x - TABLE.x) < TABLE.width / 2 && Math.abs(p.z - TABLE.z) < TABLE.depth / 2;
     shadow.visible = onTable && height > -0.03 && height < 0.25;
     if (shadow.visible) {
@@ -1214,7 +1242,7 @@ export class SlotCarSystem extends createSystem({}) {
       if (c.place === 'slot') {
         shadow.quaternion.copy(mesh.quaternion);
         // Down through the car's own floor to the road, a hair above it.
-        this.roof.set(0, 0.0012 - CAR.height / 2, 0).applyQuaternion(mesh.quaternion);
+        this.roof.set(0, 0.0012 - half, 0).applyQuaternion(mesh.quaternion);
         shadow.position.copy(p).add(this.roof);
       } else {
         shadow.quaternion.setFromEuler(this.euler.set(0, yaw, 0));
@@ -1254,8 +1282,9 @@ export class SlotCarSystem extends createSystem({}) {
     for (const c of this.cars) {
       if (!c.heldBy || c.spot.lane < 0) continue;
       const p = course.track.lanes[c.spot.lane].at(c.spot.distance, this.point);
+      const { pin } = c.car.spec.size;
       this.ghost.visible = true;
-      this.ghost.position.set(p.x + Math.sin(p.yaw) * CAR.pin, TRACK_TOP + p.y, p.z + Math.cos(p.yaw) * CAR.pin);
+      this.ghost.position.set(p.x + Math.sin(p.yaw) * pin, TRACK_TOP + p.y, p.z + Math.cos(p.yaw) * pin);
       this.ghost.quaternion.setFromEuler(this.euler.set(p.pitch, p.yaw, p.bank));
     }
   }

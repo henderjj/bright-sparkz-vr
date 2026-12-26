@@ -1,14 +1,14 @@
 # Hands
 
-Each player sees their own hands as low-poly gloves posed from the controllers or tracked hands, and sees the opponent's the same way. No arms are drawn: elbow angles worked out from the hands never looked right in the headset. While a hand grips a handle it is drawn closed on the handle (grip locking). This note is how it was built in the game this template came from; the numbers are the ones in the code.
+Each player sees their own bare hands, realistic and posed from the controllers or tracked hands, with a trigger controller in the throttle hand. They see the opponent as a floating racing helmet with the same kind of hands. No arms are drawn: elbow angles worked out from the hands never looked right in the headset. While a hand grips a handle it is drawn closed on the handle (grip locking). This note is how it was built in the game this template came from; the numbers are the ones in the code.
 
 ## Controller models are never loaded
 
-IWSDK draws the WebXR input-profile model of each controller (and a generic hand model for tracked hands) at its grip pose, fetched from a CDN. Hiding them isn't enough: IWSDK 1.0.1's input manager sets the model visible again every frame (`visualAdapter.visual.model.visible = isPrimary` in `XRInputManager.updateControllersAndHands`), so they showed inside the gloves. `OwnHandsSystem` stops the adapters loading a model at all. On Quest 3 that saves two models of 4,470 triangles in six draw calls each, a 430 KB download and their per-frame button animation. The emulated-headset test checks the models stay unloaded.
+IWSDK draws the WebXR input-profile model of each controller (and a generic hand model for tracked hands) at its grip pose, fetched from a CDN. Hiding them isn't enough: IWSDK 1.0.1's input manager sets the model visible again every frame (`visualAdapter.visual.model.visible = isPrimary` in `XRInputManager.updateControllersAndHands`), so they showed inside the drawn hands. `OwnHandsSystem` stops the adapters loading a model at all. On Quest 3 that saves two models of 4,470 triangles in six draw calls each, a 430 KB download and their per-frame button animation. The emulated-headset test checks the models stay unloaded.
 
-In WebXR the grip space's origin is the middle of the fist, −Z runs along the controller's handle towards the thumb and +X points out of the back of a right hand ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/XRInputSource/gripSpace)). The glove is modelled in its own wrist frame and placed in grip space with IWSDK's wrist pose for a hand squeezing a controller (`AnimatedControllerHand.pressedPose`). Left hands are the right one mirrored, as the grip spaces are.
+In WebXR the grip space's origin is the middle of the fist, −Z runs along the controller's handle towards the thumb and +X points out of the back of a right hand ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/XRInputSource/gripSpace)). The hand is modelled in its own wrist frame and placed in grip space with IWSDK's wrist pose for a hand squeezing a controller (`AnimatedControllerHand.pressedPose`). Left hands are the right one mirrored, as the grip spaces are.
 
-## Posed low-poly hands
+## Posing them
 
 A fist, pointing, a flat hand and a thumbs-up, from what the controllers report.
 
@@ -38,13 +38,33 @@ That gives the named poses for free: a flat hand (nothing held), a fist (grip an
 
 ### The model
 
-A procedurally built, flat-shaded skinned mesh per hand (`src/scene-assets/hand.scene-asset.ts`), like the rest of the low-poly models: a palm block with a knuckle ridge and a thumb heel, three box segments per finger and three for the thumb, each segment weighted fully to one bone (rigid skinning, which keeps the faceted look and needs no weight painting). Segments overlap past each joint so a bent joint shows no notch. 16 bones and about 300 triangles with the cuff and its band (the old glove was 124), one draw call per hand as before, coloured by vertex like the avatars. Built in code rather than loaded, so there is nothing to download and it can't fail to arrive. The gauntlet cuff ends in a narrow band of the player's coat colour, so the two players' hands are told apart. A fully curled finger bends 83°, 100° and 52° at its three joints; the thumb turns from lying out along the palm to across the front of the curled fingers. The left hand is the right one mirrored.
+The mesh is the generic hand from the [WebXR input profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, copyright Amazon, kept beside it in `scripts/hand-model/`): 1,360 vertices, 2,314 triangles, with weights painted so the skin stretches smoothly over each joint. It comes in plain grey, so `scripts/hand-model/bake.py` paints it: nails with their half-moons and free edges, knuckle wrinkles, the creases inside the fingers and palm, veins and tendons on the back, pores, and redder palms and fingertips. It makes three files:
 
-The CPU cost is setting 15 bone rotations per hand per frame from three numbers; skinning runs on the GPU. The opponent's hands take the three curls too: three bytes per hand at the end of the pose packet. A packet without them, from a page on an older build, draws fists. The practice opponent's scripted hands are sent closed while they hold something and relaxed otherwise.
+- `src/scene-assets/hand-model.ts`: the mesh as base64, with its 25 joints joined into the 16 bones the game poses. It is in the code, so hands can't fail to arrive.
+- `public/textures/hand-skin.jpg` and `hand-normal.png`: colours and bumps, 1024 × 1024, shared by all four hands. They load in the background; until then hands are plain.
+
+Run it again after changing it: `python3 scripts/hand-model/bake.py` (about a minute; needs numpy and Pillow).
+
+One draw call a hand, with a standard (lit per pixel) material. The left hand is the right one mirrored. The CPU cost is setting 15 bone rotations per hand per frame from three numbers; skinning runs on the GPU. No two fingers close quite alike, and an open hand is never quite flat.
+
+The You page has five skin tones under **Your hands**, kept in the browser and sent to the opponent with the colour, car and number.
+
+The opponent's hands take the three curls too: three bytes per hand at the end of the pose packet. A packet without them draws fists.
 
 Pictures of each pose in the emulated headset: the XR test saves `artifacts/xr-hands-flat.png`, `-fist`, `-point` and `-thumbs-up` (CI uploads them with the test artifacts).
 
-Alternatives considered: morph targets per finger group (cheap, but blending straight lines between open and closed shortens fingers mid-curl), swapping between pre-built pose meshes (no smooth transitions) and the input-profile hand models (realistic rather than low-poly, a CDN download, and the same per-frame re-show bug as the controllers).
+## The hand controller
+
+The throttle hand holds a controller like those of the Sixties: a plastic pistol grip with a yellow trigger and a lead ([the real one](https://brightontoymuseum.co.uk/index/Hand_Throttle,_blue_(Scalextric_A265))). The grip is in the player's colour rather than always blue, to match their car and helmet. `src/scene-assets/throttle.scene-asset.ts` has the model and `src/systems/held-throttle.ts` who holds it.
+
+- **The trigger** swings with the real one, and the index finger with it. The other fingers stay round the handle and the thumb along its side, whatever the grip button does.
+- **The lead** hangs from the handle to a red plug at the nearest of ten places round the table's edge, 1.7 m of it, lying on the floor or table if it reaches. It only bends in the drawing: it never pulls or snags.
+- **Put down** while that hand holds a car or a piece of track, and while the track is being built. The other hand is always free.
+- **The opponent's** is drawn the same way: what each hand holds goes in the pose packet (`HoldKind.Throttle`), and the trigger's pull is their index finger's curl.
+
+## The helmet
+
+The opponent's head is a full-face racing helmet in their colour, with two white bands and a dark visor (`src/scene-assets/avatar.scene-asset.ts`). There is no body: nothing below the neck is tracked.
 
 ## Locking hands to what they hold
 
@@ -58,3 +78,11 @@ While a hand grips a handle (a crank, a rope, a lever, a wheel: whatever the gam
 - **Order.** OwnHandsSystem runs after the systems that move controls, so a locked hand sits on its handle in the same frame the handle moves; it also locks the opponent's hands (through NetSystem).
 
 Checks: unit tests for the easing, the turn onto the handle and the kept twist (`test/hand-lock.test.ts`). When you add a handle, add an XR step that the drawn hand sits on it while it is worked and that pulling the hand 40 cm off lets go, and a net check that the opponent's hand is drawn on it.
+
+## Headset check
+
+1. Hold your hands up and turn them over. Say whether they look and move like yours, and whether the size is right.
+2. Pick your skin tone on the You page.
+3. Race with the controller in your hand. The drawn trigger should move with the real one, and the handle should lie where the real controller's does. Try it in each hand (Car page, **Throttle hand**).
+4. Walk round the table. The lead should trail behind you without getting in the way.
+5. With an opponent, look at their helmet and hands as they race.

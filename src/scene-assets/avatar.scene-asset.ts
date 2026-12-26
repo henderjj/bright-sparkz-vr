@@ -1,152 +1,211 @@
-import {
-  type BufferGeometry,
-  BoxGeometry,
-  ConeGeometry,
-  CylinderGeometry,
-  IcosahedronGeometry,
-  Mesh,
-  MeshLambertMaterial,
-  TorusGeometry,
-} from '@iwsdk/core';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from '@iwsdk/core';
 import { PosedHand } from './hand.scene-asset.js';
-import { mergeParts, type Part, shade } from './lowpoly.js';
+import { shade } from './lowpoly.js';
 
 /**
- * Stylised lobby avatar: an aviator in a leather flying cap and goggles, a
- * long coat in the player colour, a scarf, gloves and boots. Real-world
- * proportions for a 1.75 m adult, kept low-poly and flat-shaded: about 900
- * triangles in all.
- *
- * The networked avatar (spike S4) is split into parts that move separately,
- * each one draw call: the head follows the remote headset; the torso hangs
- * below it and turns only with its heading; the legs stand on the floor below
- * the torso and stretch to the head's height; each glove follows a
- * controller's grip pose. The stress-test dummy merges the same parts into
- * one mesh.
+ * How another driver looks (docs/hands.md): a full-face racing helmet in
+ * their colour where their head is, and their two hands. No body: nothing
+ * below the neck is tracked, and a made-up one never sits right.
  */
 
 export const PLAYER_COLORS = [0x2f6db3, 0xc0563a, 0x3f8f5a, 0x8a4fb0, 0xd19a2a, 0x2a9a9a, 0x9a3a5a, 0x5a5a5a];
-/** Names for the coat colours, for the lobby panel. */
+/** Names for the players' colours, for the lobby panel. */
 export const PLAYER_COLOR_NAMES = ['Blue', 'Brick', 'Green', 'Plum', 'Mustard', 'Teal', 'Wine', 'Slate'];
-const SKIN = 0xe0b48f;
-const LEATHER = 0x6a4a30;
-const GLASS = 0x9fd3e8;
-const BRASS = 0xc9a03a;
-const SCARF = 0xe8dcc0;
-const TROUSERS = 0x4a3f36;
-const BOOTS = 0x2e2119;
+const WHITE = 0xf1ede2;
+const VISOR = 0x10151d;
+const RUBBER = 0x15171a;
+const LINING = 0x24262b;
+const STEEL = 0x9aa0a8;
 
-/** Standing eye height the dummy is built for, m. */
-const EYE_HEIGHT = 1.62;
-/** Height of the top of the legs at that eye height; the legs mesh is built this long, m. */
-export const LEG_LENGTH = 0.8;
-/** How far the top of the legs is below the eyes, m. */
-export const HIP_BELOW_EYES = EYE_HEIGHT - LEG_LENGTH;
-/** The body's centre line is this far behind the eyes, m. */
-const BODY_BACK = 0.09;
+const DEG = Math.PI / 180;
+/** The middle of the helmet from the eyes, m, and its half width, height and depth. */
+const MIDDLE = new Vector3(0, 0.012, 0.078);
+const HALF = new Vector3(0.124, 0.142, 0.15);
+/** The visor's opening: how far round to each side it goes, and its lower and upper edge ahead, degrees. */
+const SIDE = 74;
+const LOW = -15;
+const HIGH = 21;
+/** The helmet ends here, below the chin, degrees. */
+const BRIM = -50;
 
-/** Head parts, with the origin at the eye centre and the face towards -Z. */
-function headParts(): Part[] {
-  return [
-    // Skull, a little narrower than it is deep, and a smaller jaw below it.
-    { geometry: new IcosahedronGeometry(0.1, 1), color: SKIN, position: [0, 0.03, 0.065], scale: [0.85, 1, 0.95] },
-    { geometry: new IcosahedronGeometry(0.07, 1), color: SKIN, position: [0, -0.055, 0.035], scale: [0.95, 0.8, 1] },
-    {
-      geometry: new ConeGeometry(0.014, 0.03, 4),
-      color: shade(SKIN, 0.92),
-      position: [0, -0.028, -0.034],
-      rotation: [-Math.PI / 2 - 0.35, 0, 0],
-    },
-    // Leather flying cap with ear flaps.
-    { geometry: new IcosahedronGeometry(0.108, 1), color: LEATHER, position: [0, 0.06, 0.07], scale: [0.88, 0.72, 0.98] },
-    { geometry: new BoxGeometry(0.025, 0.08, 0.06), color: LEATHER, position: [-0.083, -0.015, 0.07] },
-    { geometry: new BoxGeometry(0.025, 0.08, 0.06), color: LEATHER, position: [0.083, -0.015, 0.07] },
-    // Goggles over the eyes.
-    { geometry: new TorusGeometry(0.03, 0.01, 4, 8), color: BRASS, position: [-0.038, 0.005, -0.035] },
-    { geometry: new TorusGeometry(0.03, 0.01, 4, 8), color: BRASS, position: [0.038, 0.005, -0.035] },
-    {
-      geometry: new CylinderGeometry(0.026, 0.026, 0.01, 8),
-      color: GLASS,
-      position: [-0.038, 0.005, -0.035],
-      rotation: [Math.PI / 2, 0, 0],
-    },
-    {
-      geometry: new CylinderGeometry(0.026, 0.026, 0.01, 8),
-      color: GLASS,
-      position: [0.038, 0.005, -0.035],
-      rotation: [Math.PI / 2, 0, 0],
-    },
-  ];
+/** The shell `out` m proud of its surface, `round` degrees round from straight ahead and `up` degrees up. */
+function shell(round: number, up: number, out: number, at: Vector3): Vector3 {
+  const a = round * DEG;
+  const e = up * DEG;
+  // The chin bar stands forward, and the back of the neck tucks in.
+  const front = Math.max(0, Math.cos(a));
+  const chin = 0.024 * front ** 3 * Math.exp(-(((up + 34) / 17) ** 2));
+  const nape = 0.016 * Math.max(0, -Math.cos(a)) * Math.max(0, Math.min(1, (-up - 5) / 45));
+  const reach = 1 + (out + chin - nape) / HALF.z;
+  return at
+    .set(Math.sin(a) * Math.cos(e) * HALF.x, Math.sin(e) * HALF.y, -Math.cos(a) * Math.cos(e) * HALF.z)
+    .multiplyScalar(reach)
+    .add(MIDDLE);
 }
 
-/** Neck, coat and scarf, with the origin at the eye centre; turned only by heading. */
-function torsoParts(coat: number): Part[] {
-  const z = BODY_BACK;
-  const flat = 0.62;
-  return [
-    { geometry: new CylinderGeometry(0.045, 0.05, 0.1, 6), color: SKIN, position: [0, -0.15, z - 0.02] },
-    // Chest from shoulders (0.2 m below the eyes) to waist, then the coat skirt to just above the knee.
-    { geometry: new CylinderGeometry(0.19, 0.15, 0.4, 8), color: coat, position: [0, -0.4, z], scale: [1, 1, flat] },
-    { geometry: new IcosahedronGeometry(0.075, 0), color: coat, position: [-0.165, -0.23, z], scale: [1, 0.75, 1] },
-    { geometry: new IcosahedronGeometry(0.075, 0), color: coat, position: [0.165, -0.23, z], scale: [1, 0.75, 1] },
-    { geometry: new CylinderGeometry(0.15, 0.2, 0.4, 8), color: shade(coat, 0.85), position: [0, -0.81, z], scale: [1, 1, 0.7] },
-    // Belt and buckle.
-    { geometry: new CylinderGeometry(0.157, 0.157, 0.04, 8), color: LEATHER, position: [0, -0.6, z], scale: [1, 1, 0.65] },
-    { geometry: new BoxGeometry(0.05, 0.03, 0.012), color: BRASS, position: [0, -0.6, z - 0.1] },
-    // Scarf round the neck with one end hanging down the chest.
-    { geometry: new CylinderGeometry(0.07, 0.115, 0.08, 8), color: SCARF, position: [0, -0.19, z - 0.01], scale: [1, 1, 0.8] },
-    { geometry: new BoxGeometry(0.055, 0.17, 0.015), color: SCARF, position: [0.05, -0.31, z - 0.115], rotation: [0.12, 0, 0.1] },
-  ];
+const ahead = new Vector3();
+const behind = new Vector3();
+const across = new Vector3();
+/** The way the shell faces there, from the points either side. */
+function facing(round: number, up: number, out: Vector3): Vector3 {
+  if (up > 88) return out.set(0, 1, 0);
+  across.subVectors(shell(round + 1, up, 0, ahead), shell(round - 1, up, 0, behind));
+  out.subVectors(shell(round, up + 1, 0, ahead), shell(round, up - 1, 0, behind));
+  return out.cross(across).normalize();
 }
 
-/** Trousers and boots, standing on the floor at the origin, built for hips at `LEG_LENGTH`. */
-function legParts(): Part[] {
-  const z = BODY_BACK;
-  const parts: Part[] = [];
-  for (const x of [-0.085, 0.085]) {
-    parts.push(
-      {
-        geometry: new CylinderGeometry(0.075, 0.058, LEG_LENGTH - 0.08, 6),
-        color: TROUSERS,
-        position: [x, 0.08 + (LEG_LENGTH - 0.08) / 2, z],
-      },
-      { geometry: new BoxGeometry(0.09, 0.1, 0.2), color: BOOTS, position: [x, 0.05, z - 0.04] },
-    );
+type Angles = readonly [round: number, up: number];
+
+/** The visor opening's lower and upper edges `round` degrees round, closing in a curve at its ends. */
+function opening(round: number): readonly [number, number] {
+  const k = Math.min(1, Math.abs(round) / SIDE);
+  const tall = Math.sqrt(Math.max(0, 1 - k ** 5));
+  const middle = (LOW + HIGH) / 2 + 2 * k;
+  return [middle + (LOW - (LOW + HIGH) / 2) * tall, middle + (HIGH - (LOW + HIGH) / 2) * tall];
+}
+
+/** Smooth-shaded triangles in one colour each, collected into one geometry. */
+class Smooth {
+  private positions: number[] = [];
+  private normals: number[] = [];
+  private colors: number[] = [];
+
+  add(geometry: BufferGeometry, color: number): void {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    const c = new Color(color);
+    this.positions.push(...g.getAttribute('position').array);
+    this.normals.push(...g.getAttribute('normal').array);
+    for (let i = 0; i < g.getAttribute('position').count; i++) this.colors.push(c.r, c.g, c.b);
   }
-  return parts;
+
+  /** A sheet of `rows` by `columns` quads lying `proud` m off the shell, `at` saying how far round and up each corner is, in degrees. */
+  sheet(rows: number, columns: number, proud: number, at: (row: number, column: number) => Angles, color: (row: number) => number): void {
+    const positions = new Float32Array((rows + 1) * (columns + 1) * 3);
+    const normals = new Float32Array(positions.length);
+    const p = new Vector3();
+    const n = new Vector3();
+    for (let r = 0, i = 0; r <= rows; r++) {
+      for (let c = 0; c <= columns; c++, i += 3) {
+        const [round, up] = at(r, c);
+        shell(round, up, proud, p).toArray(positions, i);
+        facing(round, up, n).toArray(normals, i);
+      }
+    }
+    for (let r = 0; r < rows; r++) {
+      const index: number[] = [];
+      for (let c = 0; c < columns; c++) {
+        const a = r * (columns + 1) + c;
+        const b = a + columns + 1;
+        index.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+      const row = new BufferGeometry();
+      row.setAttribute('position', new BufferAttribute(positions, 3));
+      row.setAttribute('normal', new BufferAttribute(normals, 3));
+      row.setIndex(index);
+      this.add(row, color(r));
+    }
+  }
+
+  geometry(): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
+    return g;
+  }
 }
 
-function partsMesh(parts: Part[], name: string): Mesh {
-  const mesh = new Mesh(mergeParts(parts), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  mesh.name = name;
+/** The helmet in player colour `index`, its origin between the eyes and its face towards -Z. */
+export function helmetGeometry(index: number): BufferGeometry {
+  const paint = playerColor(index);
+  const out = new Smooth();
+  const round = 48;
+  const at = (c: number) => -180 + (360 * c) / round;
+  // Below the opening, then above it: the rows bend to follow its edges, so the edge is clean.
+  const below = 7;
+  const above = 14;
+  out.sheet(
+    below,
+    round,
+    0,
+    (r, c) => [at(c), BRIM + ((opening(at(c))[0] - BRIM) * r) / below],
+    (r) => (r < 1 ? RUBBER : paint),
+  );
+  // Level again from the first of the two white bands round the crown.
+  const brow = 3;
+  const BANDS = 37;
+  out.sheet(
+    above,
+    round,
+    0,
+    (r, c) => {
+      const from = opening(at(c))[1];
+      return [at(c), r < brow ? from + ((BANDS - from) * r) / brow : BANDS + ((90 - BANDS) * (r - brow)) / (above - brow)];
+    },
+    (r) => (r === brow || r === brow + 1 || r === brow + 3 ? WHITE : paint),
+  );
+  // The visor lies just proud of the shell, over a rubber edge.
+  const wide = 28;
+  const cover = (proud: number, over: number, color: (row: number) => number) =>
+    out.sheet(
+      8,
+      wide,
+      proud,
+      (r, c) => {
+        // Closer together towards the ends, where the edge curves most.
+        const k = Math.sin((-1 + (2 * c) / wide) * (Math.PI / 2));
+        const [low, high] = opening(k * SIDE);
+        return [k * (SIDE + over), low - over + ((high - low + 2 * over) * r) / 8];
+      },
+      color,
+    );
+  cover(0.0012, 2.4, () => RUBBER);
+  // Darker towards the bottom, as the room's light catches the top.
+  cover(0.0042, 0, (r) => shade(VISOR, 1 + 0.22 * r));
+  // Its pivots, the vents in the chin bar, and the padding inside the neck.
+  const p = new Vector3();
+  const q = new Vector3();
+  for (const side of [-1, 1]) {
+    shell(side * (SIDE + 9), 4, 0.001, p);
+    out.add(new CylinderGeometry(0.0125, 0.0135, 0.006, 20).rotateZ(Math.PI / 2).translate(p.x, p.y, p.z), RUBBER);
+    out.add(new CylinderGeometry(0.0065, 0.0065, 0.0084, 14).rotateZ(Math.PI / 2).translate(p.x, p.y, p.z), STEEL);
+    for (const slot of [0, 1]) {
+      const from = side * (6 + slot * 13);
+      out.sheet(
+        1,
+        5,
+        0.0015,
+        (r, c) => [from + side * 9 * (side > 0 ? c / 5 : 1 - c / 5), -36 + r * 5],
+        () => RUBBER,
+      );
+    }
+  }
+  shell(0, BRIM, 0, p);
+  shell(180, BRIM, 0, q);
+  out.add(
+    new SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+      .scale(HALF.x * 0.68, 0.03, (q.z - p.z) * 0.47)
+      .rotateX(Math.PI)
+      .translate(0, (p.y + q.y) / 2 + 0.011, (p.z + q.z) / 2),
+    LINING,
+  );
+  return out.geometry();
+}
+
+export function createHelmet(index: number): Mesh {
+  const mesh = new Mesh(helmetGeometry(index), new MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0 }));
+  mesh.name = 'Helmet';
   return mesh;
 }
 
-export function createAvatarHead(index: number): Mesh {
-  return partsMesh(headParts(), `Player ${index + 1} Head`);
-}
-
-export function createAvatarTorso(index: number): Mesh {
-  return partsMesh(torsoParts(PLAYER_COLORS[index % PLAYER_COLORS.length]), `Player ${index + 1} Torso`);
-}
-
-export function createAvatarLegs(index: number): Mesh {
-  return partsMesh(legParts(), `Player ${index + 1} Legs`);
-}
-
-/** The coat-coloured parts' geometry in player colour `index`, to recolour an opponent. */
-export function avatarTorsoGeometry(index: number): BufferGeometry {
-  return mergeParts(torsoParts(PLAYER_COLORS[index % PLAYER_COLORS.length]));
-}
-
-/** The coat colour (hex) of player colour `index`. */
-export function playerCoat(index: number): number {
+/** The colour (hex) of player colour `index`: their car, helmet and controller. */
+export function playerColor(index: number): number {
   return PLAYER_COLORS[index % PLAYER_COLORS.length];
 }
 
-/** A posable glove (no arm) in player colour `index`, for drawing at a grip pose. */
-export function createAvatarHand(index: number, side: 'left' | 'right'): PosedHand {
-  const hand = new PosedHand(PLAYER_COLORS[index % PLAYER_COLORS.length], side);
-  hand.mesh.name = `Player ${index + 1} ${side === 'left' ? 'Left' : 'Right'} Hand`;
+/** A posable hand of skin tone `tone`, for drawing at a grip pose. */
+export function createAvatarHand(owner: string, side: 'left' | 'right', tone: number): PosedHand {
+  const hand = new PosedHand(side, tone);
+  hand.mesh.name = `${owner} ${side === 'left' ? 'Left' : 'Right'} Hand`;
   return hand;
 }

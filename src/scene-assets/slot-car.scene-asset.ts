@@ -10,14 +10,15 @@ import {
   MeshLambertMaterial,
   OctahedronGeometry,
   RingGeometry,
+  SphereGeometry,
 } from '@iwsdk/core';
-import { CAR, type CarModel, type MagnetKind } from '../sim/slot-car.js';
+import { type CarModel, CARS, type MagnetKind } from '../sim/slot-car.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
 
 /**
  * The cars, 1:32 and of no real make: a modern closed Le Mans prototype with
- * a tail fin, a long-tailed one from the Eighties and a rounded coupe from
- * the Sixties. Each one's origin is the middle of the body on the track's
+ * a tail fin, a long-tailed one from the Eighties, and from the Sixties a
+ * rounded coupe and a cigar-shaped grand prix car. Each one's origin is the middle of the body on the track's
  * surface, nose towards -Z. One mesh each, under 2,000 triangles.
  */
 
@@ -85,6 +86,10 @@ interface Shape {
   cockpit: readonly (readonly [number, number, number, number])[];
   /** The last cockpit station whose sides are glass. */
   glassTo: number;
+  /** Front and rear axles: how far along, and their wheels' radius and tyres' width. */
+  axles: readonly [number, number];
+  radius: readonly [number, number];
+  tyres: readonly [number, number];
   /** The wheels' distance out, and the roundels'. */
   wheels: number;
   doors: number;
@@ -95,7 +100,7 @@ interface Shape {
 }
 type Box = (size: [number, number, number], position: [number, number, number], color: number, rotation?: [number, number, number]) => void;
 
-const SHAPES: Record<CarModel, Shape> = {
+const SHAPES: Record<Exclude<CarModel, 'grandprix'>, Shape> = {
   hypercar: {
     body: [
       [-78, 25, 8.5, 15, 8],
@@ -119,6 +124,9 @@ const SHAPES: Record<CarModel, Shape> = {
       [62, 5, 2, 20.5],
     ],
     glassTo: 3,
+    axles: [-50, 38],
+    radius: [11.2, 11.2],
+    tyres: [11, 11],
     wheels: 26.2,
     doors: 29.6,
     bonnet: [-51, 13.6, 0.13],
@@ -158,6 +166,9 @@ const SHAPES: Record<CarModel, Shape> = {
       [46, 9, 6, 19.8],
     ],
     glassTo: 3,
+    axles: [-50, 38],
+    radius: [11.2, 11.2],
+    tyres: [11, 11],
     wheels: 26,
     doors: 31.1,
     bonnet: [-55, 13.7, 0.17],
@@ -176,38 +187,41 @@ const SHAPES: Record<CarModel, Shape> = {
   },
   sixties: {
     body: [
-      [-76, 15, 11, 8, 10.6],
-      [-71, 22.5, 16, 12, 14],
-      [-60, 27, 21.5, 14.5, 17],
-      [-47, 28.4, 23.5, 15.5, 18.6],
-      [-30, 27.2, 20.4, 16, 18.8],
-      [-6, 26.6, 19.4, 16.5, 18.6],
-      [16, 27.4, 21.4, 16.5, 19.6],
-      [34, 28.6, 24.6, 16.5, 21],
-      [52, 28, 24, 16, 20.6],
-      [66, 25.5, 20.5, 14, 18.4],
-      [74, 21.5, 18, 12, 17],
+      [-64.4, 14.6, 10.4, 7.8, 10],
+      [-60.1, 21.9, 15.2, 11.7, 13.3],
+      [-50.8, 26.2, 20.4, 14.1, 16.1],
+      [-39.8, 27.6, 22.3, 15.1, 17.6],
+      [-25.4, 26.4, 19.3, 15.6, 17.8],
+      [-5.1, 25.9, 18.4, 16, 17.6],
+      [13.6, 26.6, 20.3, 16, 18.6],
+      [28.8, 27.8, 23.3, 16, 19.9],
+      [44, 27.2, 22.7, 15.6, 19.5],
+      [55.9, 24.8, 19.4, 13.6, 17.4],
+      [62.7, 20.9, 17, 11.7, 16.1],
     ],
     cockpit: [
-      [-32, 12, 8, 18.2],
-      [-14, 16, 11.5, 31],
-      [-2, 16.5, 12, 34],
-      [12, 16, 11.5, 33.6],
-      [34, 13, 8.5, 28.6],
-      [62, 8, 4, 19.6],
+      [-27.1, 11.7, 7.8, 17.2],
+      [-11.9, 15.6, 11.2, 29.4],
+      [-1.7, 16, 11.7, 32.2],
+      [10.2, 15.6, 11.2, 31.8],
+      [28.8, 12.6, 8.3, 27.1],
+      [52.5, 7.8, 3.9, 18.6],
     ],
     glassTo: 3,
-    wheels: 23.4,
-    doors: 26.9,
-    bonnet: [-45, 19.2, 0.04],
+    axles: [-39.4, 36],
+    radius: [10.3, 10.6],
+    tyres: [9, 10.5],
+    wheels: 23.3,
+    doors: 26.2,
+    bonnet: [-38, 18.2, 0.04],
     trim: (box, paint) => {
       // A lip on the tail, bumperless nose, round lamps and an exhaust each side.
-      box([38, 1.6, 7], [0, 19.6, 70.5], paint, [-0.35, 0, 0]);
-      box([22, 3.4, 2.4], [0, 8.4, -75.4], CARBON);
+      box([38, 1.6, 7], [0, 18.6, 59.6], paint, [-0.35, 0, 0]);
+      box([22, 3.4, 2.4], [0, 8, -63.9], CARBON);
       for (const side of [-1, 1]) {
-        box([7, 5, 3], [side * 20, 14.6, -70.6], LAMP, [0.5, side * 0.35, 0]);
-        box([4.6, 4.6, 2.4], [side * 15.5, 13, 73.6], TAIL_LAMP);
-        box([3.4, 3.4, 5], [side * 7, 6, 73.5], RIM);
+        box([6, 4.4, 3], [side * 18.4, 13.4, -58.4], LAMP, [0.5, side * 0.35, 0]);
+        box([4.6, 4.6, 2.4], [side * 15, 12.4, 62.3], TAIL_LAMP);
+        box([3.4, 3.4, 5], [side * 7, 6, 62.2], RIM);
       }
     },
   },
@@ -215,10 +229,26 @@ const SHAPES: Record<CarModel, Shape> = {
 const FLOOR = 3;
 const mm = 0.001;
 
-/** Where the axles are, m from the middle: the rear one is what the physics swings about the pin. */
-const REAR_AXLE = CAR.axle - CAR.pin;
-const FRONT_AXLE = -0.05;
-const WHEEL_RADIUS = 0.0112;
+/** What the grand prix car's running gear is, mm: narrow wheels out in the air, bigger at the back. */
+const CIGAR = {
+  /** How far along, half width, underside and top. */
+  body: [
+    [-55.5, 4.5, 8.5, 13],
+    [-52, 7.6, 5.5, 16],
+    [-44, 10, 4, 18],
+    [-30, 11.6, 3.4, 19.4],
+    [-14, 12.6, 3, 20.6],
+    [10, 12.6, 3, 20.6],
+    [24, 11.6, 3.4, 19.6],
+    [38, 9, 5, 17],
+    [47, 6.5, 6.4, 14.6],
+  ],
+  axles: [-37, 35],
+  radius: [9.4, 10.4],
+  tyres: [5.6, 7.4],
+  wheels: 20.4,
+} as const;
+const OVERALLS = 0x6f9cc4;
 
 /** Which of a digit's seven strokes are drawn: top, upper left, upper right, middle, lower left, lower right, bottom. */
 const STROKES = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
@@ -269,8 +299,8 @@ export interface CarLook {
   magnet: MagnetKind;
 }
 
-function carParts({ model, paint, number, magnet }: CarLook): Part[] {
-  const shape = SHAPES[model];
+/** A closed car's painted body, glass, wings and lamps. */
+function shellParts(shape: Shape, paint: number): Part[] {
   const body = loft(
     shape.body.map(([z, w, top, inner, bonnet]) => ({
       z: z * mm,
@@ -299,14 +329,79 @@ function carParts({ model, paint, number, magnet }: CarLook): Part[] {
     (face, station) => (station === 0 || (face < 2 && station < shape.glassTo) ? GLASS : face === 2 && station > 0 ? STRIPE : paint),
   );
   const parts: Part[] = [...body, ...cockpit];
-  const box: Box = (size, position, color, rotation) =>
+  shape.trim(boxInto(parts), paint);
+  return parts;
+}
+
+/** Boxes in millimetres, added to `parts`. */
+function boxInto(parts: Part[]): Box {
+  return (size, position, color, rotation) =>
     parts.push({
       geometry: new BoxGeometry(size[0] * mm, size[1] * mm, size[2] * mm),
       color,
       position: [position[0] * mm, position[1] * mm, position[2] * mm],
       rotation,
     });
-  shape.trim(box, paint);
+}
+
+/** The cigar-shaped grand prix car: driver in the open, engine behind, and the wheels on thin arms. */
+function cigarParts(paint: number): Part[] {
+  const parts = loft(
+    CIGAR.body.map(([z, w, low, top]) => ({
+      z: z * mm,
+      points: [
+        [w * 0.6 * mm, low * mm],
+        [w * mm, (low + (top - low) * 0.34) * mm],
+        [w * mm, (low + (top - low) * 0.68) * mm],
+        [w * 0.62 * mm, top * mm],
+        [w * 0.2 * mm, top * mm],
+        [0, top * mm],
+      ],
+    })),
+    (face, station) => (face === 0 ? shade(paint, 0.7) : face === 4 && station > 0 ? STRIPE : paint),
+  );
+  const box = boxInto(parts);
+  const tube = (radius: number, length: number, at: [number, number, number], color: number, rotation?: [number, number, number]) =>
+    parts.push({
+      geometry: new CylinderGeometry(radius * mm, radius * mm, length * mm, 7),
+      color,
+      position: [at[0] * mm, at[1] * mm, at[2] * mm],
+      rotation,
+    });
+  // The nose's air intake, the cockpit's opening, and the driver: shoulders, helmet and goggles.
+  box([6, 3.4, 1.6], [0, 10.7, -55.6], CARBON);
+  box([14, 1.6, 19], [0, 20.6, -1.5], CARBON);
+  box([12.6, 4.4, 6], [0, 21.2, 2.4], OVERALLS);
+  parts.push({ geometry: new SphereGeometry(4.3 * mm, 10, 8), color: STRIPE, position: [0, 23.4 * mm, 1.6 * mm] });
+  box([5.4, 1.9, 2], [0, 23.2, -2.4], GLASS);
+  // The windscreen wraps round in front of him.
+  box([10, 5.4, 0.9], [0, 22.4, -11.4], GLASS, [-0.5, 0, 0]);
+  for (const side of [-1, 1]) {
+    box([0.9, 4.6, 8], [side * 7, 22, -7.4], GLASS, [0, side * 0.32, 0]);
+    // The engine's intake trumpets, and a long exhaust down each side.
+    for (let i = 0; i < 4; i++) tube(1.2, 5, [side * 3.6, 21.6, 13 + i * 4], RIM);
+    tube(1.5, 34, [side * 8.4, 17.6, 40], RIM, [Math.PI / 2, 0, 0]);
+    // Suspension arms, and the mirrors.
+    for (const [axle, y] of [
+      [CIGAR.axles[0], 9.4],
+      [CIGAR.axles[1], 10.4],
+    ]) {
+      box([13, 0.9, 1.4], [side * 13, y + 3.4, axle - 2.4], CARBON, [0, side * 0.2, 0]);
+      box([13, 0.9, 1.4], [side * 13, y - 3, axle + 2.4], CARBON, [0, side * -0.2, 0]);
+    }
+    box([3, 2, 0.9], [side * 11, 22.6, -9], RIM);
+  }
+  // The gearbox behind the tail.
+  box([9, 7, 6], [0, 10.4, 49], CARBON);
+  return parts;
+}
+
+function carParts({ model, paint, number, magnet }: CarLook): Part[] {
+  const cigar = model === 'grandprix';
+  const parts = cigar ? cigarParts(paint) : shellParts(SHAPES[model], paint);
+  const gear = cigar ? CIGAR : SHAPES[model];
+  const box = boxInto(parts);
+  const pin = CARS[model].size.pin;
   // The race number on a roundel on each door, and on the bonnet for the driver behind the table.
   const plate = (place: (geometry: BufferGeometry) => BufferGeometry, radius: number, tall: number) => {
     parts.push({ geometry: place(new CylinderGeometry(radius * mm, radius * mm, 1.6 * mm, 14).rotateX(Math.PI / 2)), color: STRIPE });
@@ -316,31 +411,35 @@ function carParts({ model, paint, number, magnet }: CarLook): Part[] {
     }
   };
   for (const side of [-1, 1]) {
-    plate((g) => g.rotateY((side * Math.PI) / 2).translate(side * shape.doors * mm, 12.6 * mm, 0), 6.6, 7);
+    const [out, up, along] = cigar ? [12.8, 11.6, 14] : [SHAPES[model].doors, 12.6, 0];
+    plate((g) => g.rotateY((side * Math.PI) / 2).translate(side * out * mm, up * mm, along * mm), cigar ? 5.8 : 6.6, cigar ? 6 : 7);
   }
-  const [bz, by, tilt] = shape.bonnet;
-  plate((g) => g.rotateX(-Math.PI / 2 + tilt).translate(0, by * mm, bz * mm), 7.4, 8);
-  for (const z of [FRONT_AXLE, REAR_AXLE]) {
+  const [bz, by, tilt] = cigar ? [-25, 19.9, 0.07] : SHAPES[model].bonnet;
+  plate((g) => g.rotateX(-Math.PI / 2 + tilt).translate(0, by * mm, bz * mm), cigar ? 6 : 7.4, cigar ? 6.4 : 8);
+  gear.axles.forEach((z, i) => {
+    const wide = gear.tyres[i] * mm;
+    const tall = gear.radius[i] * mm;
     for (const side of [-1, 1]) {
       const wheel = (radius: number, width: number, x: number, color: number) =>
         parts.push({
           geometry: new CylinderGeometry(radius, radius, width, 14).rotateZ(Math.PI / 2),
           color,
-          position: [side * x, WHEEL_RADIUS, z],
+          position: [side * x, tall, z * mm],
         });
-      wheel(WHEEL_RADIUS, 0.011, shape.wheels * mm, TYRE);
-      wheel(WHEEL_RADIUS * 0.62, 0.011, (shape.wheels + 0.6) * mm, RIM);
+      wheel(tall, wide, gear.wheels * mm, TYRE);
+      wheel(tall * 0.62, wide, (gear.wheels + 0.6) * mm, RIM);
     }
-  }
+  });
   // The magnet clipped under the floor, ahead of the rear axle: the strong one is longer.
   if (magnet !== 'none') {
     const long = magnet === 'strong' ? 15 : 9;
-    for (const side of [-1, 1]) box([11, 1.6, long], [side * 5.5, 2.6, 22], side > 0 ? 0xc8322a : 0x9aa3ad);
+    for (const side of [-1, 1])
+      box([cigar ? 6 : 11, 1.6, long], [side * (cigar ? 3 : 5.5), 2.6, cigar ? 16 : 22], side > 0 ? 0xc8322a : 0x9aa3ad);
   }
   // The guide under the nose that runs in the slot, with the pickup braids beside it.
-  parts.push({ geometry: new BoxGeometry(0.0024, 0.009, 0.012), color: CARBON, position: [0, -0.0015, -CAR.pin] });
+  parts.push({ geometry: new BoxGeometry(0.0024, 0.009, 0.012), color: CARBON, position: [0, -0.0015, -pin] });
   for (const side of [-1, 1]) {
-    parts.push({ geometry: new BoxGeometry(0.0022, 0.0016, 0.012), color: 0xc98a4a, position: [side * 0.0036, 0.0012, -CAR.pin] });
+    parts.push({ geometry: new BoxGeometry(0.0022, 0.0016, 0.012), color: 0xc98a4a, position: [side * 0.0036, 0.0012, -pin] });
   }
   return parts;
 }
@@ -398,9 +497,9 @@ export function createChangeArrow(): Mesh {
   return mesh;
 }
 
-/** A soft dark patch under the car, in place of a real shadow. Black at the middle fading to nothing at the rim. */
+/** A soft dark patch under the car, in place of a real shadow, 1 m each way until it is scaled to the car. Black at the middle fading to nothing at the rim. */
 export function createCarShadow(): Mesh {
-  return softPatch('Car Shadow', CAR.width * 0.85, CAR.length * 0.68, [0, 0, 0, 0.6], false);
+  return softPatch('Car Shadow', 0.5, 0.5, [0, 0, 0, 0.6], false);
 }
 
 /** The faint light the sparks throw on the track. */

@@ -3,10 +3,11 @@ import { heightShown, menuLobbyLine, stepHeight } from '../game-flow.js';
 import { changeSetting, type LiveItem, LIVE_ITEMS, MAX_OPTIONS, onSettingChange } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
-import { settings } from '../settings.js';
+import { SKIN_TONES } from '../scene-assets/hand.scene-asset.js';
+import { myCar, settings } from '../settings.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
 import { SAVE_SLOTS, savedTracks, saveTrack, trackLink } from '../saved-tracks.js';
-import type { CarModel } from '../sim/slot-car.js';
+import { CAR_MODELS, type CarModel, carIn, type RaceStyle } from '../sim/slot-car.js';
 import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
@@ -24,7 +25,7 @@ import { chooseCode, chooseTrack, course } from './track-system.js';
 const DISTANCE = 1.3;
 const DROP = 0.2;
 
-/** The ring round the coat colour in effect, and round the others. */
+/** The ring round the colour in effect, and round the others. */
 const SWATCH_ON = '#1d1d1d';
 const SWATCH_OFF = 'rgba(0, 0, 0, 0)';
 
@@ -97,9 +98,16 @@ const CAR_ABOUT: Record<CarModel, string> = {
   hypercar: 'Balanced. A good first car.',
   eighties: 'The fastest on a straight, and slower to change direction.',
   sixties: 'Slides early, and is easy to catch.',
+  grandprix: 'Small and light. Quick away, and lively in a bend.',
 };
+const STYLE_ABOUT: Record<RaceStyle, string> = {
+  traditional: 'Small sixties cars on plain track, for everyone at the table.',
+  modern: "Today's bigger cars on track with kerbs, for everyone at the table.",
+};
+const CAR_ROW = LIVE_ITEMS.find((item) => item.key === 'car')!;
 /** The race number is stepped rather than picked from a row. */
 const NUMBER_ITEM: LiveItem = { key: 'number', label: 'Race number', options: [], current: (s) => String(s.number) };
+const SKIN_ITEM: LiveItem = { key: 'skin', label: 'Your hands', options: [], current: (s) => String(s.skin) };
 const joinedLobby = () => netLink.connected;
 
 /** The menu's pages. */
@@ -125,7 +133,7 @@ interface GameMenuDebug {
  * they were looking when they opened it. Every setting shows all its
  * choices, the one in effect highlighted, so one press picks any of them,
  * on five pages: Race (and Practice, shortcuts straight to a situation to
- * test), Track, Car, You (coat, standing or seated, height) and View. In a
+ * test), Track, Car, You (colour, hands, standing or seated, height) and View. In a
  * lobby, the lobby's state and the two voices show under every page.
  */
 export class GameMenuSystem extends createSystem({}) {
@@ -169,6 +177,10 @@ export class GameMenuSystem extends createSystem({}) {
         lobbyControls.setColor(i);
         this.render();
       });
+    });
+    SKIN_TONES.forEach((tone, i) => {
+      asset.getElementById(`skin-${i}-dot`)?.setProperties({ backgroundColor: `#${tone.toString(16).padStart(6, '0')}` });
+      ui.on(`skin-${i}`, () => changeSetting(SKIN_ITEM, String(i)));
     });
     const step = (direction: 1 | -1) => {
       const height = stepHeight(
@@ -390,8 +402,15 @@ export class GameMenuSystem extends createSystem({}) {
       this.select(`own-${i}`, code !== null && code === course.code);
     });
     const racing = settings.mode === 'race';
+    CAR_ROW.options.forEach(([model], i) => {
+      ui.show(
+        `row-car-${i}`,
+        CAR_MODELS.some((m) => m === model && carIn(settings.style, m) === m),
+      );
+    });
     ui.setText('number-value', String(settings.number));
-    ui.setText('car-about', CAR_ABOUT[settings.car]);
+    ui.setText('style-about', STYLE_ABOUT[settings.style]);
+    ui.setText('car-about', CAR_ABOUT[myCar()]);
     ui.show('menu-clear', settings.mode === 'trial');
     ui.show('row-rivals', settings.mode !== 'trial');
     ui.show('row-laneButton', racing);
@@ -404,6 +423,7 @@ export class GameMenuSystem extends createSystem({}) {
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));
     ui.setText('track-about', this.trackNote || (READY_TRACKS[course.ready]?.about ?? 'A track of your own.'));
     PLAYER_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));
+    SKIN_TONES.forEach((_, i) => this.select(`skin-${i}`, i === settings.skin));
     const own = body.choice.height <= 0;
     ui.setText('height-value', heightShown(body.choice.height, ownHeight()));
     this.select('height-own', own);
@@ -416,7 +436,7 @@ export class GameMenuSystem extends createSystem({}) {
     }
     this.selected.set(id, on);
     const element = this.ui?.asset.getElementById(id);
-    if (id.startsWith('coat-')) {
+    if (id.startsWith('coat-') || id.startsWith('skin-')) {
       element?.setProperties({ borderColor: on ? SWATCH_ON : SWATCH_OFF });
     } else {
       element?.setProperties({ variant: on ? 'primary' : 'secondary' } as never);

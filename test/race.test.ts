@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HYPERCAR } from '../src/sim/slot-car.js';
 import { createContact, touch, type CarBody } from '../src/sim/contact.js';
 import { lapTime, Race } from '../src/sim/race.js';
 import { rng } from '../src/sim/random.js';
@@ -103,7 +104,7 @@ describe('two cars touching', () => {
     yaw,
     vx: -Math.sin(yaw) * speed,
     vz: -Math.cos(yaw) * speed,
-    mass: 0.09,
+    spec: HYPERCAR,
   });
   const out = createContact();
 

@@ -15,7 +15,7 @@ Two players and up to two computer cars on the same track, with start lights, la
 
 ## Computer cars
 
-Easy, medium and hard drive at 72, 86 and 95 % of what the tyres can take, and make a mistake now and then. They use the same physics as a player's car, with no extra grip and no catching up. They brake for a slower car ahead and change lane where the track lets them. The practice opponent drives the same way, and puts your car back if you leave it lying for nine seconds.
+Easy, medium and hard drive at 72, 86 and 95 % of what the tyres can take, and make a mistake now and then. They drive the same type of car as you (in a lobby, as the host), with the same physics, with no extra grip and no catching up. They brake for a slower car ahead and change lane where the track lets them. The practice opponent drives the same way, and puts your car back if you leave it lying for nine seconds.
 
 ## Numbers
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { type CarSpec, CARS, cornerSpeed, HYPERCAR, type MagnetKind, SlotCar, throttleFromTrigger } from '../src/sim/slot-car.js';
+import {
+  CAR_MODELS,
+  carIn,
+  type CarSpec,
+  CARS,
+  cornerSpeed,
+  HYPERCAR,
+  type MagnetKind,
+  SlotCar,
+  throttleFromTrigger,
+} from '../src/sim/slot-car.js';
 import { chainsOf, layChain, type SectionKind } from '../src/sim/layout.js';
 import { createTrackPoint, RADIUS, type Run, Track } from '../src/sim/track.js';
 import { readyTrack } from '../src/sim/tracks.js';
@@ -140,6 +150,27 @@ describe('the three cars', () => {
     expect(cornerSpeed(RADIUS.R2, sixties, 'none')).toBeLessThan(cornerSpeed(RADIUS.R2, hypercar, 'none') * 0.95);
     expect(margin(sixties)).toBeGreaterThan(margin(hypercar));
     expect(margin(sixties)).toBeGreaterThan(margin(eighties));
+  });
+});
+
+describe('traditional and modern cars', () => {
+  it('are true 1:32: the sixties cars are smaller than the prototypes', () => {
+    // Real length and width in mm (docs/cars-and-magnets.md has the sources).
+    const real = { hypercar: [5100, 2000], sixties: [4064, 1778], grandprix: [3553, 1548] } as const;
+    for (const [model, [length, width]] of Object.entries(real) as [keyof typeof real, readonly [number, number]][]) {
+      const { size } = CARS[model];
+      expect(Math.abs(size.length / (length / 32000) - 1)).toBeLessThan(0.03);
+      expect(Math.abs(size.width / (width / 32000) - 1)).toBeLessThan(0.03);
+    }
+  });
+
+  it('swap for their opposite number in the other style, and back', () => {
+    for (const model of CAR_MODELS) {
+      const [old, now] = [carIn('traditional', model), carIn('modern', model)];
+      expect([old, now]).toContain(model);
+      expect(carIn('modern', old)).toBe(now);
+      expect(carIn('traditional', now)).toBe(old);
+    }
   });
 });
 

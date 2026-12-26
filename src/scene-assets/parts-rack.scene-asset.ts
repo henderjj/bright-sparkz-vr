@@ -1,7 +1,16 @@
-import { BoxGeometry, CylinderGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial } from '@iwsdk/core';
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  CylinderGeometry,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+} from '@iwsdk/core';
 import { newSection } from '../sim/builder.js';
 import { SECTION_KINDS, type SectionKind } from '../sim/layout.js';
 import { TABLE } from '../sim/play-area.js';
+import type { RaceStyle } from '../sim/slot-car.js';
 import { mergeParts, type Part } from './lowpoly.js';
 import { trackGeometry } from './track.scene-asset.js';
 
@@ -39,7 +48,7 @@ export const RACK_SLOTS: readonly RackSlot[] = ([1, -1] as const).flatMap((side)
   })),
 );
 
-export function createPartsRack(): Mesh {
+export function partsRackGeometry(style: RaceStyle): BufferGeometry {
   const parts: Part[] = [];
   for (const side of [1, -1]) {
     const z = TABLE.z + side * (TABLE.depth / 2 + RACK.depth / 2);
@@ -60,14 +69,18 @@ export function createPartsRack(): Mesh {
   }
   for (const slot of RACK_SLOTS) {
     parts.push({
-      geometry: trackGeometry([newSection(slot.kind, 1, 0, 0)]).translate(0, -TABLE.height, 0),
+      geometry: trackGeometry([newSection(slot.kind, 1, 0, 0)], style).translate(0, -TABLE.height, 0),
       color: 'own',
       position: [slot.x, RACK.top + 0.0004, slot.z],
       rotation: [0, slot.side > 0 ? 0 : Math.PI, 0],
       scale: [RACK_SCALE, RACK_SCALE, RACK_SCALE],
     });
   }
-  const mesh = new Mesh(mergeParts(parts), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  return mergeParts(parts);
+}
+
+export function createPartsRack(style: RaceStyle = 'modern'): Mesh {
+  const mesh = new Mesh(partsRackGeometry(style), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   mesh.name = 'Parts Rack';
   mesh.visible = false;
   return mesh;

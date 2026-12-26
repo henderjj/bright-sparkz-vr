@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshLambertMaterial } from '@iwsdk/core';
 import { chainsOf, type Section, sectionAt } from '../sim/layout.js';
+import type { RaceStyle } from '../sim/slot-car.js';
 import { TABLE } from '../sim/play-area.js';
 import { createTrackPoint, LINE_AT, type Path, SLOT_SPACING, Track, TRACK_THICKNESS, TRACK_WIDTH, type TrackPoint } from '../sim/track.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
@@ -71,12 +72,13 @@ interface Strip {
 const asphalt = (section: number) => (section % 2 ? ASPHALT : shade(ASPHALT, 0.86));
 
 /** Road with two slots sunk into it. The strips meet edge to edge, so none lies over another. */
-function slottedStrips(): Strip[] {
+function slottedStrips(kerbs: boolean): Strip[] {
   const lane = SLOT_SPACING / 2;
-  const kerb = (_section: number, step: number, bend: boolean) => (bend ? (step % 2 ? KERB : LINE) : ASPHALT);
+  const kerb = (_section: number, step: number, bend: boolean) => (bend && kerbs ? (step % 2 ? KERB : LINE) : ASPHALT);
+  const edge = () => (kerbs ? LINE : ASPHALT);
   const strips: Strip[] = [
     { a: -HALF, b: -EDGE_LINE[1], up: 0, color: kerb },
-    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: () => LINE },
+    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: edge },
   ];
   let from: number = -EDGE_LINE[0];
   for (const c of [-lane, lane]) {
@@ -89,30 +91,42 @@ function slottedStrips(): Strip[] {
     from = c + RAIL_OUT;
   }
   strips.push({ a: from, b: EDGE_LINE[0], up: 0, color: asphalt });
-  strips.push({ a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: () => LINE });
+  strips.push({ a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: edge });
   strips.push({ a: EDGE_LINE[1], b: HALF, up: 0, color: kerb });
   return strips;
 }
 
 /** Plain road, for sections whose slots wander: they are laid on top. */
-function plainStrips(color: (section: number) => number, lined: boolean): Strip[] {
+function plainStrips(color: (section: number) => number, lined: boolean, line = LINE): Strip[] {
   if (!lined) return [{ a: -HALF, b: HALF, up: 0, color }];
   return [
     { a: -HALF, b: -EDGE_LINE[1], up: 0, color: () => ASPHALT },
-    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: () => LINE },
+    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: () => line },
     { a: -EDGE_LINE[0], b: EDGE_LINE[0], up: 0, color },
-    { a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: () => LINE },
+    { a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: () => line },
     { a: EDGE_LINE[1], b: HALF, up: 0, color: () => ASPHALT },
   ];
 }
 
-const SLOTTED = slottedStrips();
-const PLAIN = plainStrips(asphalt, true);
-const CHANGERS = plainStrips((i) => shade(CHANGER, i % 2 ? 1 : 0.86), true);
+/** Today's track has red and white kerbs and edge lines; the sixties' was plain. */
+const LOOKS = {
+  modern: roadStrips(true),
+  traditional: roadStrips(false),
+} as const satisfies Record<RaceStyle, unknown>;
+
+function roadStrips(kerbs: boolean) {
+  const line = kerbs ? LINE : ASPHALT;
+  return {
+    slotted: slottedStrips(kerbs),
+    plain: plainStrips(asphalt, true, line),
+    changers: plainStrips((i) => shade(CHANGER, i % 2 ? 1 : 0.86), true, line),
+  };
+}
 /** Both roads of a crossroads are one colour, so nothing shows where they meet. */
 const BARE = plainStrips(() => ASPHALT, false);
 
-function roadParts(track: Track): Part[] {
+function roadParts(track: Track, style: RaceStyle): Part[] {
+  const look = LOOKS[style];
   const faces = new Faces();
   const p = createTrackPoint();
   const q = createTrackPoint();
@@ -121,7 +135,7 @@ function roadParts(track: Track): Part[] {
     const hill = run.from !== run.to;
     const wanders =
       run.kind === 'swap' || run.kind === 'change' || run.kind === 'changeCurve' || run.kind === 'squeeze' || run.kind === 'cross';
-    const strips = !wanders ? SLOTTED : run.kind === 'cross' ? BARE : run.kind === 'squeeze' ? PLAIN : CHANGERS;
+    const strips = !wanders ? look.slotted : run.kind === 'cross' ? BARE : run.kind === 'squeeze' ? look.plain : look.changers;
     const steps = bend ? Math.round(run.angle / (Math.PI / 32)) : hill ? 8 : 1;
     // The second road of a crossroads is only its two arms: the first covers the middle.
     const arm = 0.5 - HALF / Math.max(run.length, 1e-6);
@@ -246,19 +260,19 @@ function gantryParts(track: Track, run: number): Part[] {
 const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 /** Everything a layout looks like, finished or not. */
-export function trackGeometry(sections: readonly Section[]): BufferGeometry {
+export function trackGeometry(sections: readonly Section[], style: RaceStyle = 'modern'): BufferGeometry {
   const parts: Part[] = [];
   for (const chain of chainsOf(sections)) {
     const track = new Track(chain.runs, chain.closed);
-    parts.push(...roadParts(track), ...pillarParts(track, sections));
+    parts.push(...roadParts(track, style), ...pillarParts(track, sections));
     const start = chain.runs.findIndex((r) => r.kind === 'start');
     if (start >= 0) parts.push(...gantryParts(track, start));
   }
   return mergeParts(parts);
 }
 
-export function createTrackMesh(sections: readonly Section[]): Mesh {
-  const mesh = new Mesh(trackGeometry(sections), material);
+export function createTrackMesh(sections: readonly Section[], style: RaceStyle = 'modern'): Mesh {
+  const mesh = new Mesh(trackGeometry(sections, style), material);
   mesh.name = 'Track';
   return mesh;
 }

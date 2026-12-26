@@ -4,9 +4,10 @@ import * as avatar from '../src/scene-assets/avatar.scene-asset.js';
 import * as room from '../src/scene-assets/race-room.scene-asset.js';
 import * as car from '../src/scene-assets/slot-car.scene-asset.js';
 import { createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
+import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
-import { CAR_MODELS } from '../src/sim/slot-car.js';
+import { CAR_MODELS, RACE_STYLES } from '../src/sim/slot-car.js';
 import { layReady, READY_TRACKS } from '../src/sim/tracks.js';
 import { coplanarOverlaps, describeOverlaps, trianglesOf } from './support/coplanar.js';
 
@@ -60,7 +61,7 @@ describe('no faces that flicker through each other (z-fighting)', () => {
   });
 
   it.each(READY_TRACKS.map((t, i) => [t.name, i] as const))('on the track and gantry: %s', (_, i) => {
-    expectNone([createTrackMesh(layReady(i))], MINIATURE_GAP, facingDown, 4e-6);
+    for (const style of RACE_STYLES) expectNone([createTrackMesh(layReady(i), style)], MINIATURE_GAP, facingDown, 4e-6);
   });
 
   it('on the parts rack beside the table', () => {
@@ -78,12 +79,10 @@ describe('no faces that flicker through each other (z-fighting)', () => {
     for (const prop of [room.createBlock(0), room.createBlock(1)]) expectNone([prop], DECK_GAP);
   });
 
-  it('on the lobby', () => {
-    for (const index of [0, 1]) {
-      expectNone([avatar.createAvatarHead(index)], DECK_GAP);
-      expectNone([avatar.createAvatarTorso(index)], DECK_GAP);
-      expectNone([avatar.createAvatarLegs(index)], DECK_GAP);
-    }
+  it('on a driver: the helmet and the hand controller', () => {
+    // Toy-sized detail seen from an arm's length away, as the cars are.
+    for (const index of [0, 1]) expectNone([avatar.createHelmet(index)], MINIATURE_GAP, undefined, 4e-6);
+    expectNone([new Throttle(0x2f6db3, 'right').mesh], MINIATURE_GAP, undefined, 4e-6);
   });
 
   it('catches two boxes painted different colours sharing a face', async () => {

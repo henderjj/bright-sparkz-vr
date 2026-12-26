@@ -4,7 +4,7 @@ import type { FingerCurls } from '../sim/hand-pose.js';
 
 /**
  * Grip locking (see docs/hands.md): while a hand holds a handle (a crank, a
- * rope, a lever, a wheel: whatever your game adds), its glove is drawn closed on the handle rather
+ * rope, a lever, a wheel: whatever your game adds), it is drawn closed on the handle rather
  * than at the controller, with the handle through the middle of the fist,
  * turned only as far as that takes, so it keeps the twist of the player's
  * real hand. It eases between the two over 80 ms on taking hold and letting
@@ -26,6 +26,8 @@ export const HoldKind = {
   None: 0,
   /** A block (ThrowablesSystem): drawn in the hand, so the hand isn't locked. */
   Block: 1,
+  /** The hand controller (held-throttle.ts): drawn in the hand, so the hand isn't locked. */
+  Throttle: 2,
 } as const;
 
 /**

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from '../src/sim/play-area.js';
 import { slotUnder, type SlotSpot } from '../src/sim/put-back.js';
-import { CAR } from '../src/sim/slot-car.js';
+import { HYPERCAR } from '../src/sim/slot-car.js';
 import { createTrackPoint, TRACK_THICKNESS } from '../src/sim/track.js';
 import { readyTrack } from '../src/sim/tracks.js';
 
+const CAR = HYPERCAR.size;
 const track = readyTrack(0);
 const OFF = 3;
 
@@ -18,7 +19,7 @@ function held(lane: number, distance: number, { side = 0, up = 0.02, turn = 0, r
   const z = p.z + Math.sin(p.yaw) * side - fz * CAR.pin;
   const out: SlotSpot = { lane: -1, distance: 0 };
   const y = TABLE.height + TRACK_THICKNESS + CAR.height / 2 + up;
-  return slotUnder(track, x, y, z, fx, fz, roof, track.lanes[0].progress(OFF), out) ? out : null;
+  return slotUnder(track, x, y, z, fx, fz, roof, CAR, track.lanes[0].progress(OFF), out) ? out : null;
 }
 
 describe('putting a car back', () => {
@@ -60,7 +61,7 @@ describe('putting a car back', () => {
     const [fx, fz] = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
     const y = TABLE.height + TRACK_THICKNESS + CAR.height / 2 + 0.02;
     const at = lane.progress(over);
-    expect(slotUnder(flyover, p.x - fx * CAR.pin, y + 0.09, p.z - fz * CAR.pin, fx, fz, 1, at, spot)).toBe(true);
-    expect(slotUnder(flyover, p.x - fx * CAR.pin, y, p.z - fz * CAR.pin, fx, fz, 1, at, spot)).toBe(false);
+    expect(slotUnder(flyover, p.x - fx * CAR.pin, y + 0.09, p.z - fz * CAR.pin, fx, fz, 1, CAR, at, spot)).toBe(true);
+    expect(slotUnder(flyover, p.x - fx * CAR.pin, y, p.z - fz * CAR.pin, fx, fz, 1, CAR, at, spot)).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { createSystem, type Entity, Euler, type Mesh, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState } from '@iwsdk/core';
+import { onSettingChange } from '../live-settings.js';
 import { createColliderBox } from '../scene-assets/race-room.scene-asset.js';
 import { createTrackMesh, trackColliders, trackGeometry } from '../scene-assets/track.scene-asset.js';
 import { saveSettings, settings } from '../settings.js';
@@ -52,10 +53,11 @@ export class TrackSystem extends createSystem({}) {
   private mesh!: Mesh;
   private colliders: Entity[] = [];
   private session = false;
+  private shown: readonly Section[] = [];
 
   init(): void {
     active = this;
-    this.mesh = createTrackMesh(course.sections);
+    this.mesh = createTrackMesh(course.sections, settings.style);
     this.world.createTransformEntity(this.mesh);
     course.code = encodeLayout(course.sections);
     this.lay();
@@ -67,6 +69,11 @@ export class TrackSystem extends createSystem({}) {
     netLink.events.set('course-ask', (e) => {
       if (netLink.isHost && typeof e.track === 'string') this.choose(e.track);
     });
+    this.cleanupFuncs.push(
+      onSettingChange((key) => {
+        if (key === 'style') this.show(this.shown);
+      }),
+    );
     this.cleanupFuncs.push(() => {
       netLink.events.delete('course');
       netLink.events.delete('course-ask');
@@ -142,8 +149,9 @@ export class TrackSystem extends createSystem({}) {
 
   /** Draw these sections on the table: a track being built, or the finished one again. */
   show(sections: readonly Section[]): void {
+    this.shown = sections;
     this.mesh.geometry.dispose();
-    this.mesh.geometry = trackGeometry(sections);
+    this.mesh.geometry = trackGeometry(sections, settings.style);
   }
 
   private lay(): void {
