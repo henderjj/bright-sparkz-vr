@@ -4,8 +4,8 @@ Two players and up to two computer cars on the same track, with start lights, la
 
 ## What the player does
 
-- **Your car** is the colour you pick on the menu's You page. The host starts in the outside lane and the guest beside them. In the second row are the computer cars, in colours nobody wears.
-- **Free running** (the menu's Race page) counts laps and times with nothing at stake. **Race** adds the lights and a finish.
+- **Your car**, its number and its magnet are on the menu's Car page ([cars-and-magnets.md](cars-and-magnets.md)), and its colour on the You page. The host starts in the outside lane and the guest beside them. In the second row are the computer cars, in colours nobody wears.
+- **Free running** (the menu's Race page) counts laps and times with nothing at stake. **Race** adds the lights and a finish. **Time trial** is you against your own record ([time-trial.md](time-trial.md)).
 - **Start the race** puts everyone on the grid. Five red lights come on a second apart and go out after a moment that differs each time. Move early and your power is cut for one second.
 - **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, as slot-car clubs do.
 - **Contact:** a car hit from behind is pushed on. A hit on the tail in a bend swings it out, and a hard one knocks the car off.

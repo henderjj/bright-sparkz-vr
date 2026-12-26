@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerSpeed, HYPERCAR, type MagnetKind, SlotCar, throttleFromTrigger } from '../src/sim/slot-car.js';
+import { type CarSpec, CARS, cornerSpeed, HYPERCAR, type MagnetKind, SlotCar, throttleFromTrigger } from '../src/sim/slot-car.js';
 import { chainsOf, layChain, type SectionKind } from '../src/sim/layout.js';
 import { createTrackPoint, RADIUS, type Run, Track } from '../src/sim/track.js';
 import { readyTrack } from '../src/sim/tracks.js';
@@ -117,6 +117,29 @@ describe('sliding and coming off', () => {
     const along = -Math.sin(p.yaw) * l.vx - Math.cos(p.yaw) * l.vz;
     expect(along).toBeGreaterThan(speed * 0.6);
     expect(l.spin).toBeGreaterThan(0);
+  });
+});
+
+describe('the three cars', () => {
+  /** How far over the limit a car can be held for two seconds, none on the magnet. */
+  const margin = (spec: CarSpec) => {
+    const limit = cornerSpeed(RADIUS.R2, spec, 'none');
+    for (let by = 1.02; by < 2; by += 0.02) {
+      const car = circling(RADIUS.R2, limit * by, 'none');
+      car.spec = spec;
+      for (let t = 0; t < 2; t += 1 / 90) if (!car.update(1 / 90, (limit * by) / spec.topSpeed + 0.03)) return by;
+    }
+    return 2;
+  };
+
+  it('differ as their descriptions say', () => {
+    const { hypercar, eighties, sixties } = CARS;
+    expect(eighties.topSpeed).toBeGreaterThan(hypercar.topSpeed);
+    expect(sixties.topSpeed).toBeLessThan(hypercar.topSpeed);
+    // The coupe slides at a lower speed, and is the easiest to catch.
+    expect(cornerSpeed(RADIUS.R2, sixties, 'none')).toBeLessThan(cornerSpeed(RADIUS.R2, hypercar, 'none') * 0.95);
+    expect(margin(sixties)).toBeGreaterThan(margin(hypercar));
+    expect(margin(sixties)).toBeGreaterThan(margin(eighties));
   });
 });
 

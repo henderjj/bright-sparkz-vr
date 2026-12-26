@@ -37,9 +37,24 @@ export interface CarSpec {
   pull: number;
   /** m/s, where the motor's pull fades to nothing. */
   topSpeed: number;
+  /** Tyres bite harder the further they slide: this much more grip by the time the car comes off. It is what makes a slide catchable. */
+  bite: number;
+  /** How hard the body resists turning: its radius of gyration, m. */
+  gyration: number;
 }
 
-export const HYPERCAR: CarSpec = { name: 'Hypercar', mass: 0.09, grip: 0.9, pull: 0.95, topSpeed: 5 };
+export const HYPERCAR: CarSpec = { name: 'Hypercar', mass: 0.09, grip: 0.9, pull: 0.95, topSpeed: 5, bite: 0.35, gyration: 0.07 };
+
+/** The cars to choose from. They share a chassis and differ in these numbers and their bodies. */
+export const CARS = {
+  hypercar: HYPERCAR,
+  /** Fast on the straights, slow to change direction. */
+  eighties: { name: 'Eighties prototype', mass: 0.085, grip: 0.87, pull: 0.98, topSpeed: 5.7, bite: 0.32, gyration: 0.08 },
+  /** Slides early and is easy to catch. */
+  sixties: { name: 'Sixties coupe', mass: 0.08, grip: 0.76, pull: 0.88, topSpeed: 4.8, bite: 0.75, gyration: 0.062 },
+} as const satisfies Record<string, CarSpec>;
+export type CarModel = keyof typeof CARS;
+export const CAR_MODELS = Object.keys(CARS) as CarModel[];
 
 /** The magnet clipped under the car. Downforce in kg of extra weight, as slot racers measure it. */
 export const MAGNETS = {
@@ -57,10 +72,6 @@ export const SPIN_OFF = Math.PI / 4;
 export const PIN_LIMIT = 20;
 /** Slip angle at which the rear tyres give all the grip they have, radians. */
 const FULL_GRIP_SLIP = 0.09;
-/** How hard the body resists turning: its radius of gyration, m. */
-export const GYRATION = 0.07;
-/** Soft tyres bite harder the further they slide: this much more grip by the time the car comes off. It is what makes a slide catchable. */
-const SLIDE_BITE = 0.35;
 /** Rolling drag, m/s², and drag that grows with speed, 1/m. */
 const ROLLING = 0.3;
 const AIR = 0.015;
@@ -186,7 +197,7 @@ export class SlotCar {
     const wanted = (spec.pull / spec.mass) * this.current;
     const drive = Math.max(-0.95 * grip, Math.min(0.95 * grip, wanted));
     const sideGrip = Math.sqrt(grip * grip - drive * drive);
-    const bite = 1 + SLIDE_BITE * Math.max(0, (slip - FULL_GRIP_SLIP) / (SPIN_OFF - FULL_GRIP_SLIP));
+    const bite = 1 + spec.bite * Math.max(0, (slip - FULL_GRIP_SLIP) / (SPIN_OFF - FULL_GRIP_SLIP));
     const hold = sideGrip * bite * Math.max(-1, Math.min(1, slide / FULL_GRIP_SLIP));
 
     // Along the lane: the motor, less drag and the scrub of a sliding tail.
@@ -203,7 +214,7 @@ export class SlotCar {
     // (A parked car doesn't lean on its pin: the inward pull comes in with speed.)
     const cornering = v * v * curvature * level - GRAVITY * lean * Math.min(1, v * 2);
     const swing = cornering * cos - real * sin;
-    this.turning += ((swing - hold) * CAR.gravity * dt) / (CAR.gravity * CAR.gravity + GYRATION * GYRATION);
+    this.turning += ((swing - hold) * CAR.gravity * dt) / (CAR.gravity * CAR.gravity + spec.gyration * spec.gyration);
     this.angle += (this.turning - v * curvature) * dt;
     this.speed = next;
     this.advance(next * dt);

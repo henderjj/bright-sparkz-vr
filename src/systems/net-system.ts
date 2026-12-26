@@ -1,4 +1,6 @@
 import { type BufferGeometry, createSystem, Euler, Mesh, Object3D, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
+import { onSettingChange } from '../live-settings.js';
+import { CAR_MODELS, type CarModel } from '../sim/slot-car.js';
 import { lobbyControls } from '../net/lobby-controls.js';
 import { LobbyUi } from '../net/lobby-ui.js';
 import { normaliseRoomCode } from '../net/lobby-protocol.js';
@@ -88,7 +90,7 @@ function loadPlayerColor(): number {
 }
 
 /** This player's coat colour, for their own hands (OwnHandsSystem) and car, and the opponent's as last told. */
-export const playerLook = { color: 0, opponent: 1 };
+export const playerLook = { color: 0, opponent: 1, opponentCar: 'hypercar' as CarModel, opponentNumber: 8 };
 
 /**
  * How far behind the newest packet to draw the opponent: long enough that the
@@ -284,7 +286,7 @@ export class NetSystem extends createSystem({}) {
           console.info(`[Net] ${state}${detail ? `: ${detail}` : ''}`);
           clearInterval(this.statsTimer);
           if (state === 'connected') {
-            this.session.sendEvent({ t: 'look', color: this.color });
+            this.sendLook();
             // Which route the connection took, and how long it took to set up.
             setTimeout(() => {
               void this.session
@@ -489,7 +491,16 @@ export class NetSystem extends createSystem({}) {
       if (Number.isInteger(index) && index >= 0 && index < PLAYER_COLORS.length && index !== this.remoteColor) {
         this.recolorRemote(index);
       }
+      const model = CAR_MODELS.find((m) => m === event.car);
+      if (model) playerLook.opponentCar = model;
+      const number = Number(event.number);
+      if (Number.isInteger(number) && number >= 1 && number <= 99) playerLook.opponentNumber = number;
     });
+    this.cleanupFuncs.push(
+      onSettingChange((key) => {
+        if (key === 'car' || key === 'number') this.sendLook();
+      }),
+    );
     // Spike S10: tell the opponent when this player stops seeing the game
     // (headset off, Meta button, tab hidden). These events still fire while
     // the page's frames are paused.
@@ -557,9 +568,13 @@ export class NetSystem extends createSystem({}) {
     } catch {
       // Private browsing: the colour lasts for this visit only.
     }
-    if (this.session.state === 'connected') {
-      this.session.sendEvent({ t: 'look', color: index });
-    }
+    this.sendLook();
+  }
+
+  /** Tell the opponent this player's colour, car and race number. */
+  private sendLook(): void {
+    if (this.session.state !== 'connected') return;
+    this.session.sendEvent({ t: 'look', color: this.color, car: settings.car, number: settings.number } as { t: string });
   }
 
   /** Dress the opponent in coat colour `index`. */

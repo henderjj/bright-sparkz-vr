@@ -2,7 +2,7 @@ import { type CarSpec, cornerSpeed, type MagnetKind, SlotCar } from './slot-car.
 import { createTrackPoint, type Path, type Track } from './track.js';
 
 /**
- * A computer driver, engine-free (docs/computer-cars.md). It knows how fast
+ * A computer driver, engine-free (docs/racing.md). It knows how fast
  * each part of the track can be taken and works the same trigger a player
  * does, at a chosen share of that limit. It also times a lap for the course
  * editor's estimate.

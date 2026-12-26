@@ -33,8 +33,9 @@ import {
   createChangeArrow,
   createCrashRing,
   createGhostCar,
-  createHypercar,
-  hypercarGeometry,
+  type CarLook,
+  createCar,
+  carGeometry,
 } from '../scene-assets/slot-car.scene-asset.js';
 import { settings } from '../settings.js';
 import { type CarBody, createContact, GENTLE, type Knock, touch } from '../sim/contact.js';
@@ -44,8 +45,8 @@ import { LIP, TABLE } from '../sim/play-area.js';
 import { type SlotSpot, slotUnder } from '../sim/put-back.js';
 import { MAX_CARS } from '../sim/race.js';
 import { ReleaseVelocityTracker } from '../sim/release-velocity.js';
-import { CAR, type Launch, type MagnetKind, SlotCar, SPIN_OFF, throttleFromTrigger } from '../sim/slot-car.js';
-import { createTrackPoint, LINE_AT, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
+import { CAR, type CarModel, CARS, type Launch, type MagnetKind, SlotCar, SPIN_OFF, throttleFromTrigger } from '../sim/slot-car.js';
+import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
@@ -96,6 +97,11 @@ const MOST_AHEAD = 0.4;
 const CORRECT_TIME = 0.09;
 /** Two cars that have just knocked don't knock again for this long, s, unless pressed together. */
 const KNOCK_EVERY = 0.12;
+/** What the two computer cars are. */
+const COMPUTER_CARS: readonly { model: CarModel; number: number }[] = [
+  { model: 'eighties', number: 27 },
+  { model: 'sixties', number: 51 },
+];
 /** The practice opponent's share of the limit. */
 const BOT_SHARE = 0.8;
 /** It puts the player's car back after this long, s. */
@@ -137,6 +143,7 @@ export interface CarView {
 }
 
 interface FleetCar extends CarView {
+  look: CarLook;
   entity: Entity;
   shadow: Mesh;
   ring: Mesh;
@@ -272,9 +279,10 @@ export class SlotCarSystem extends createSystem({}) {
     const dt = Math.min(delta, 0.25);
     const now = performance.now();
     this.checkSession();
-    this.choosePaint();
     const mine = this.cars[this.me];
-    mine.car.magnet = settings.magnet;
+    mine.car.magnet = raceInfo.magnet ?? settings.magnet;
+    if (netLink.isHost) this.cars[2].car.magnet = this.cars[3].car.magnet = settings.magnet;
+    this.chooseLooks();
     this.readThrottle(mine);
     this.grabOrLetGo();
     for (const c of this.cars) {
@@ -300,7 +308,8 @@ export class SlotCarSystem extends createSystem({}) {
   // --- Setting up -----------------------------------------------------------
 
   private build(id: number): FleetCar {
-    const mesh = createHypercar(PLAYER_COLORS[id]);
+    const look: CarLook = { model: 'hypercar', paint: PLAYER_COLORS[id], number: id + 1, magnet: 'standard' };
+    const mesh = createCar(look);
     mesh.name = `Slot Car ${id + 1}`;
     // The body's origin is its middle; the model's is on the track's surface.
     mesh.geometry.translate(0, -CAR.height / 2, 0);
@@ -334,6 +343,7 @@ export class SlotCarSystem extends createSystem({}) {
       launch: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0 },
       throttle: 0,
       paint: PLAYER_COLORS[id],
+      look,
       mesh,
       entity,
       shadow,
@@ -400,6 +410,8 @@ export class SlotCarSystem extends createSystem({}) {
       crashes: c.crashes,
       lap: c.car.path.length,
       paint: c.paint,
+      model: c.look.model,
+      number: c.look.number,
       at: c.mesh.position.toArray(),
       owned: this.ownership.owns(c.id),
     });
@@ -481,11 +493,12 @@ export class SlotCarSystem extends createSystem({}) {
       for (let id = 0; id < MAX_CARS; id++) this.setActive(id, false);
       return;
     }
+    const rivals = settings.mode === 'trial' ? 0 : settings.rivals;
     this.setActive(0, true);
     this.setActive(1, joined);
     if (key !== 'guest') {
-      this.setActive(2, settings.rivals > 0);
-      this.setActive(3, settings.rivals > 1);
+      this.setActive(2, rivals > 0);
+      this.setActive(3, rivals > 1);
     } else {
       // The host's computer cars show while its packets about them come in.
       const now = performance.now();
@@ -514,30 +527,38 @@ export class SlotCarSystem extends createSystem({}) {
     }
   }
 
-  /** Each player's car is their coat's colour; computer cars take two nobody wears. */
-  private choosePaint(): void {
+  /** Dress every car: a player's in their colour, model and number, computer cars in colours nobody has. */
+  private chooseLooks(): void {
     const mine = playerLook.color;
     const theirs = netLink.connected ? playerLook.opponent : -1;
     let spare = 0;
     for (const c of this.cars) {
-      let index = c.id === this.me ? mine : theirs;
+      const own = c.id === this.me;
+      let index = own ? mine : theirs;
+      let model: CarModel = own ? settings.car : playerLook.opponentCar;
+      let number = own ? settings.number : playerLook.opponentNumber;
       if (c.id > 1) {
         while (spare === mine || spare === theirs || (mine === theirs && spare === (mine + 1) % PLAYER_COLORS.length)) spare++;
         index = spare++;
+        model = COMPUTER_CARS[c.id - 2].model;
+        number = COMPUTER_CARS[c.id - 2].number;
       } else if (index < 0) continue;
-      // Both in the same coat: the guest's car takes the next colour, on both pages.
+      // Both the same colour: the guest's car takes the next one, on both pages.
       if (c.id === 1 && mine === theirs) index++;
       const paint = PLAYER_COLORS[index % PLAYER_COLORS.length];
-      if (paint !== c.paint || c.mesh.userData.painted !== paint) this.repaint(c, paint);
+      const { magnet } = c.car;
+      const { look } = c;
+      if (look.paint === paint && look.model === model && look.number === number && look.magnet === magnet) continue;
+      look.paint = c.paint = paint;
+      look.model = model;
+      look.number = number;
+      look.magnet = magnet;
+      c.car.spec = CARS[model];
+      c.mesh.geometry.dispose();
+      c.mesh.geometry = carGeometry(look).translate(0, -CAR.height / 2, 0);
+      (c.ring.material as MeshBasicMaterial).color.setHex(paint);
+      if (own) this.ghost.geometry.copy(carGeometry(look));
     }
-  }
-
-  private repaint(c: FleetCar, paint: number): void {
-    c.paint = paint;
-    c.mesh.userData.painted = paint;
-    c.mesh.geometry.dispose();
-    c.mesh.geometry = hypercarGeometry(paint).translate(0, -CAR.height / 2, 0);
-    (c.ring.material as MeshBasicMaterial).color.setHex(paint);
   }
 
   /** A different track: every car starts again on its grid. */
@@ -608,7 +629,8 @@ export class SlotCarSystem extends createSystem({}) {
   /** Ask to cross over at the next lane changer, or think better of it. */
   private toggleChange(): void {
     const mine = this.cars[this.me];
-    if (building.on || mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id)) return;
+    if (building.on || !settings.laneButton || mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id))
+      return;
     mine.car.change = !mine.car.change;
     this.pulse(settings.throttleHand, 0.3, 25);
   }
@@ -625,7 +647,7 @@ export class SlotCarSystem extends createSystem({}) {
       if (other === c || !other.active || other.place !== 'slot' || other.car.path !== c.car.path) continue;
       const gap = c.car.path.wrap(other.car.distance - c.car.distance) - CAR.length;
       if (gap > 0.35 || other.car.speed > c.car.speed + 0.1) continue;
-      if (course.track.crossings.length > 0 && gap > 0.05) c.car.change = true;
+      if (settings.laneButton && course.track.crossings.length > 0 && gap > 0.05) c.car.change = true;
       return gap < 0.05 + 0.12 * (c.car.speed - other.car.speed) ? 0 : Math.min(throttle, 0.5);
     }
     return throttle;
@@ -651,25 +673,29 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** Stand the drawn car on its slot, tail out as it slides, nose up on a ramp, leaning on a bank. */
   private drawInSlot(c: FleetCar): void {
-    const { car, mesh } = c;
-    const track = course.track;
-    const p = car.path.at(car.distance, this.point);
-    const { x, y, z, yaw, pitch, bank } = p;
+    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle);
+    const { x, y, z, yaw } = this.point;
     c.pickup.set(x, TRACK_TOP + y + 0.001, z);
     c.heading.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const face = yaw + car.angle;
-    // The tail stands on the road behind the pin, so the car doesn't dig in at the foot of a ramp.
-    let climb = pitch;
-    let middle = y;
-    if (track.hilly) {
-      const tail = car.path.at(Math.max(0, car.distance - CAR.axle), this.point);
-      climb = Math.atan2(y - tail.y, CAR.axle);
-      middle = y - ((y - tail.y) * CAR.pin) / CAR.axle;
+  }
+
+  /** Put a car's `mesh` (its origin the middle of the car) on `path` with the pin at `distance`; that spot is left in `point`. */
+  stand(mesh: Mesh, path: Path, distance: number, angle: number): void {
+    let climb = 0;
+    let middle = 0;
+    if (course.track.hilly) {
+      // The tail stands on the road behind the pin, so the car doesn't dig in at the foot of a ramp.
+      const tail = path.at(Math.max(0, distance - CAR.axle), this.point).y;
+      const nose = path.at(distance, this.point).y;
+      climb = Math.atan2(nose - tail, CAR.axle);
+      middle = ((tail - nose) * CAR.pin) / CAR.axle;
     }
+    const { x, y, z, yaw, bank } = path.at(distance, this.point);
+    const face = yaw + angle;
     const lift = CAR.height / 2;
     mesh.position.set(
       x + Math.sin(face) * CAR.pin - Math.cos(face) * Math.sin(bank) * lift,
-      TRACK_TOP + middle + lift * Math.cos(bank),
+      TRACK_TOP + y + middle + lift * Math.cos(bank),
       z + Math.cos(face) * CAR.pin + Math.sin(face) * Math.sin(bank) * lift,
     );
     mesh.quaternion.setFromEuler(this.euler.set(climb, face, bank));

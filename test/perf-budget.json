@@ -2,44 +2,44 @@
   "about": "Per-scene budgets for scripts/perf-budget.mjs: each is the count when last set plus 15%, capped at 150 draw calls and 500000 triangles. Raise one on purpose with npm run test:budget -- --update (docs/testing.md#performance-budget).",
   "scenes": {
     "start": {
-      "drawCalls": 17,
-      "triangles": 6477,
-      "sceneTriangles": 6482,
-      "visibleMeshes": 19,
-      "programs": 9,
-      "geometries": 18,
+      "drawCalls": 18,
+      "triangles": 9233,
+      "sceneTriangles": 9237,
+      "visibleMeshes": 20,
+      "programs": 10,
+      "geometries": 19,
       "textures": 6,
-      "objects": 701
+      "objects": 777
     },
     "play": {
-      "drawCalls": 11,
-      "triangles": 5831,
-      "sceneTriangles": 5836,
-      "visibleMeshes": 13,
-      "programs": 7,
-      "geometries": 14,
+      "drawCalls": 12,
+      "triangles": 8586,
+      "sceneTriangles": 8591,
+      "visibleMeshes": 14,
+      "programs": 9,
+      "geometries": 15,
       "textures": 3,
-      "objects": 697
+      "objects": 773
     },
     "race": {
-      "drawCalls": 15,
-      "triangles": 16126,
-      "sceneTriangles": 16130,
-      "visibleMeshes": 18,
-      "programs": 7,
-      "geometries": 21,
+      "drawCalls": 17,
+      "triangles": 19668,
+      "sceneTriangles": 19672,
+      "visibleMeshes": 19,
+      "programs": 9,
+      "geometries": 22,
       "textures": 3,
-      "objects": 718
+      "objects": 794
     },
     "build": {
-      "drawCalls": 13,
-      "triangles": 19833,
-      "sceneTriangles": 19838,
-      "visibleMeshes": 15,
-      "programs": 9,
-      "geometries": 19,
+      "drawCalls": 14,
+      "triangles": 22354,
+      "sceneTriangles": 22359,
+      "visibleMeshes": 17,
+      "programs": 10,
+      "geometries": 20,
       "textures": 4,
-      "objects": 718
+      "objects": 794
     }
   }
 }

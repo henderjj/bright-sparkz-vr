@@ -1,4 +1,4 @@
-import { CAR, GYRATION } from './slot-car.js';
+import { CAR, HYPERCAR } from './slot-car.js';
 
 /**
  * Two slot cars touching, engine-free (docs/racing.md). Cars in the slot
@@ -152,7 +152,7 @@ function knock(car: CarBody, impulse: number, nx: number, nz: number, at: Contac
   const rx = at.x - (car.x + fx * CAR.pin);
   const rz = at.z - (car.z + fz * CAR.pin);
   out.along = forward;
-  out.kick = (TAIL * push * (rz * nx - rx * nz)) / (CAR.gravity * CAR.gravity + GYRATION * GYRATION);
+  out.kick = (TAIL * push * (rz * nx - rx * nz)) / (CAR.gravity * CAR.gravity + HYPERCAR.gyration * HYPERCAR.gyration);
   out.back = 0;
   out.off = Math.abs(left) > KNOCK_OFF;
 }

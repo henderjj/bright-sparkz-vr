@@ -17,6 +17,7 @@ import { GANTRY_LAMPS } from '../scene-assets/track.scene-asset.js';
 import { type Settings, settings } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { MAX_SECTIONS } from '../sim/layout.js';
+import { MAGNETS, type MagnetKind } from '../sim/slot-car.js';
 import { ROOM, TABLE } from '../sim/play-area.js';
 import { lapTime, LIGHTS, MAX_CARS, Race, type RacePhase } from '../sim/race.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS } from '../sim/track.js';
@@ -24,6 +25,7 @@ import { building } from './build-state.js';
 import { playerLook, netLink } from './net-system.js';
 import { raceInfo } from './race-info.js';
 import { SlotCarSystem } from './slot-car-system.js';
+import { trial } from './trial-system.js';
 import { course } from './track-system.js';
 
 const LAMP_OFF = new Color(0x3a100e);
@@ -58,15 +60,18 @@ interface RaceNews {
 }
 
 /** The settings that are shared rather than each player's own. */
-const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill'] as const;
+const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill', 'laneButton', 'sameMagnet'] as const;
 
 function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[number]> | null {
   const laps = Math.round(Number(e.laps));
   const rivals = Math.round(Number(e.rivals));
   if (!(laps >= 1 && laps <= 50) || !(rivals >= 0 && rivals <= 2)) return null;
   const skill = e.skill === 'easy' || e.skill === 'hard' ? e.skill : 'medium';
-  return { mode: e.mode === 'race' ? 'race' : 'free', laps, halves: e.halves === true, rivals, skill };
+  const mode = e.mode === 'race' || e.mode === 'trial' ? e.mode : 'free';
+  return { mode, laps, halves: e.halves === true, rivals, skill, laneButton: e.laneButton !== false, sameMagnet: e.sameMagnet === true };
 }
+
+const MAGNET_KINDS = Object.keys(MAGNETS) as MagnetKind[];
 
 let active: RaceSystem | null = null;
 
@@ -107,8 +112,6 @@ export class RaceSystem extends createSystem({}) {
   private joined = false;
   /** The shared rules are being taken over, not picked here. */
   private adopting = false;
-  /** Lights began, on this page's clock, ms (for the guest). */
-  private lightsFrom = 0;
 
   init(): void {
     active = this;
@@ -135,6 +138,7 @@ export class RaceSystem extends createSystem({}) {
       this.stale = true;
     };
     building.changed.add(onBuild);
+    trial.changed.add(onBuild);
     netLink.events.set('race', (e) => this.onNews(e));
     netLink.events.set('race-ask', (e) => {
       if (netLink.isHost) this.ask(e.what === 'stop' ? 'stop' : 'start');
@@ -149,17 +153,19 @@ export class RaceSystem extends createSystem({}) {
       if (netLink.isHost) {
         this.newRules();
         this.sendRules();
-      }
+      } else raceInfo.magnet = rules.sameMagnet ? (MAGNET_KINDS.find((m) => m === e.magnet) ?? null) : null;
     });
     this.cleanupFuncs.push(
       () => course.changed.delete(onCourse),
       () => building.changed.delete(onBuild),
+      () => trial.changed.delete(onBuild),
       () => netLink.events.delete('race'),
       () => netLink.events.delete('race-ask'),
       () => netLink.events.delete('race-rules'),
       onSettingChange((key) => {
+        if (key === 'magnet' && netLink.isHost && settings.sameMagnet) this.sendRules();
         if (this.adopting || !(RULES as readonly string[]).includes(key)) return;
-        if (netLink.isHost && key !== 'rivals' && key !== 'skill') this.newRules();
+        if (netLink.isHost && (key === 'mode' || key === 'laps' || key === 'halves')) this.newRules();
         this.sendRules();
       }),
       () => {
@@ -197,6 +203,7 @@ export class RaceSystem extends createSystem({}) {
     }
     if (this.joined !== netLink.connected) {
       this.joined = netLink.connected;
+      raceInfo.magnet = null;
       if (netLink.isHost) {
         this.race.open();
         this.sendRules();
@@ -218,15 +225,15 @@ export class RaceSystem extends createSystem({}) {
       return;
     }
     if (building.on) return;
-    if (what === 'stop' || settings.mode === 'free') this.race.open();
+    if (what === 'stop' || settings.mode !== 'race') this.race.open();
     this.fleet?.grid(false);
     if (what === 'start' && settings.mode === 'race') this.beginRace();
   }
 
   private sendRules(): void {
     if (!netLink.connected) return;
-    const { mode, laps, halves, rivals, skill } = settings;
-    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, rivals, skill } as { t: string });
+    const { mode, laps, halves, rivals, skill, laneButton, sameMagnet, magnet } = settings;
+    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, rivals, skill, laneButton, sameMagnet, magnet } as { t: string });
   }
 
   /** The rules changed: whatever race was on is off. */
@@ -283,7 +290,7 @@ export class RaceSystem extends createSystem({}) {
     }
     raceInfo.phase = race.phase;
     raceInfo.goAt = race.goAt * 1000;
-    this.lightsFrom = race.lightsFrom * 1000;
+    raceInfo.lightsFrom = race.lightsFrom * 1000;
     for (let i = 0; i < MAX_CARS; i++) raceInfo.cutUntil[i] = race.cars[i].cutUntil * 1000;
     if (race.version === this.seenVersion && !(netLink.connected && now - this.toldAt > 2000)) return;
     this.seenVersion = race.version;
@@ -317,7 +324,7 @@ export class RaceSystem extends createSystem({}) {
     netLink.sendEvent({
       t: 'race',
       news: this.news,
-      from: this.lightsFrom,
+      from: raceInfo.lightsFrom,
       goAt: raceInfo.goAt,
       cut: Array.from(raceInfo.cutUntil),
       now,
@@ -332,7 +339,7 @@ export class RaceSystem extends createSystem({}) {
     this.news = news;
     raceInfo.phase = news.phase;
     raceInfo.goAt = netLink.toLocal(Number(e.goAt));
-    this.lightsFrom = netLink.toLocal(Number(e.from));
+    raceInfo.lightsFrom = netLink.toLocal(Number(e.from));
     for (let i = 0; i < MAX_CARS; i++) {
       const cut = Number(e.cut[i]);
       raceInfo.cutUntil[i] = cut > 0 ? netLink.toLocal(cut) : 0;
@@ -351,7 +358,7 @@ export class RaceSystem extends createSystem({}) {
     if (!netLink.isHost && raceInfo.phase === 'lights' && now >= raceInfo.goAt) raceInfo.phase = 'racing';
     const since = (now - raceInfo.goAt) / 1000;
     let lit = 0;
-    if (raceInfo.phase === 'lights' && since < 0) lit = Math.max(0, Math.min(LIGHTS, Math.floor((now - this.lightsFrom) / 1000)));
+    if (raceInfo.phase === 'lights' && since < 0) lit = Math.max(0, Math.min(LIGHTS, Math.floor((now - raceInfo.lightsFrom) / 1000)));
     else if (raceInfo.phase === 'racing' && since < GO_SECONDS) lit = LIGHTS + 1;
     if (lit === this.lit) return;
     this.lit = lit;
@@ -392,6 +399,7 @@ export class RaceSystem extends createSystem({}) {
 
   private heading(): string {
     const { news } = this;
+    if (trial.on) return 'Time trial';
     if (news.phase === 'open') return course.name;
     const laps = `${news.laps} laps`;
     if (news.phase === 'done') return `Finished: ${laps}`;
@@ -456,10 +464,10 @@ export class RaceSystem extends createSystem({}) {
     ctx.textAlign = 'right';
     ctx.font = '500 34px sans-serif';
     ctx.fillStyle = '#aab2bd';
-    ctx.fillText(news.phase === 'open' ? `${course.track.lap.toFixed(1)} m a lap` : course.name, w - 44, 64, 300);
+    ctx.fillText(news.phase === 'open' && !trial.on ? `${course.track.lap.toFixed(1)} m a lap` : course.name, w - 44, 64, 300);
     ctx.font = '600 30px sans-serif';
     const columns = [560, 700, 850, w - 44];
-    ['Laps', 'Last', 'Best', news.phase === 'open' ? '' : 'Gap'].forEach((t, i) => ctx.fillText(t, columns[i], 124));
+    ['Laps', 'Last', 'Best', trial.on ? 'Record' : news.phase === 'open' ? '' : 'Gap'].forEach((t, i) => ctx.fillText(t, columns[i], 124));
     const lines = [...news.lines].sort((a, b) => a.place - b.place || a.id - b.id);
     lines.forEach((line, row) => {
       const y = 188 + row * 84;
@@ -472,12 +480,15 @@ export class RaceSystem extends createSystem({}) {
       ctx.fillText(line.place > 0 ? `${line.place}  ${this.nameOf(line.id)}` : this.nameOf(line.id), 116, y, 340);
       ctx.textAlign = 'right';
       ctx.fillText(String(line.laps), columns[0], y);
-      ctx.fillText(lapTime(line.last), columns[1], y, 130);
+      // This page's own time trial is timed here, to the frame.
+      const own = trial.on && line.id === (this.fleet?.me ?? 0);
+      ctx.fillText(lapTime(own ? trial.last : line.last), columns[1], y, 130);
       ctx.fillText(lapTime(line.best), columns[2], y, 130);
       ctx.font = '600 38px sans-serif';
       ctx.fillStyle = line.jumped && news.phase === 'lights' ? '#ff6a4d' : '#cfd5dc';
-      const gap =
-        line.finish > 0
+      const gap = own
+        ? lapTime(trial.record)
+        : line.finish > 0
           ? lapTime(line.finish)
           : line.jumped && news.phase === 'lights'
             ? 'jumped'

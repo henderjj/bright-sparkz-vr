@@ -29,6 +29,7 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     options: [
       ['free', 'Free running'],
       ['race', 'Race'],
+      ['trial', 'Time trial'],
     ],
     current: (s) => s.mode,
   },
@@ -53,6 +54,24 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     current: (s) => onOff(s.halves),
   },
   {
+    key: 'laneButton',
+    label: 'Lane button',
+    options: [
+      ['1', 'On'],
+      ['0', 'Off (classic)'],
+    ],
+    current: (s) => onOff(s.laneButton),
+  },
+  {
+    key: 'sameMagnet',
+    label: 'Magnets',
+    options: [
+      ['0', 'Own choice'],
+      ['1', "All the host's"],
+    ],
+    current: (s) => onOff(s.sameMagnet),
+  },
+  {
     key: 'rivals',
     label: 'Computer cars',
     options: [
@@ -71,6 +90,26 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
       ['hard', 'Hard'],
     ],
     current: (s) => s.skill,
+  },
+  {
+    key: 'car',
+    label: 'Car',
+    options: [
+      ['hypercar', 'Hypercar'],
+      ['eighties', 'Eighties'],
+      ['sixties', 'Sixties'],
+    ],
+    current: (s) => s.car,
+  },
+  {
+    key: 'sounds',
+    label: 'Sounds',
+    options: [
+      ['full', 'Full'],
+      ['quiet', 'Quiet'],
+      ['off', 'Off'],
+    ],
+    current: (s) => s.sounds,
   },
   {
     key: 'magnet',
