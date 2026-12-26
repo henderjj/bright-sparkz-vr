@@ -60,20 +60,16 @@ interface RaceNews {
 }
 
 /** The settings that are shared rather than each player's own. */
-const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill', 'laneButton', 'sameMagnet', 'style'] as const;
+const RULES = ['mode', 'laps', 'halves', 'laneButton', 'sameMagnet', 'style'] as const;
 
 function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[number]> | null {
   const laps = Math.round(Number(e.laps));
-  const rivals = Math.round(Number(e.rivals));
-  if (!(laps >= 1 && laps <= 50) || !(rivals >= 0 && rivals <= 2)) return null;
-  const skill = e.skill === 'easy' || e.skill === 'hard' ? e.skill : 'medium';
+  if (!(laps >= 1 && laps <= 50)) return null;
   const mode = e.mode === 'race' || e.mode === 'trial' ? e.mode : 'free';
   return {
     mode,
     laps,
     halves: e.halves === true,
-    rivals,
-    skill,
     laneButton: e.laneButton !== false,
     sameMagnet: e.sameMagnet === true,
     style: e.style === 'traditional' ? 'traditional' : 'modern',
@@ -241,8 +237,8 @@ export class RaceSystem extends createSystem({}) {
 
   private sendRules(): void {
     if (!netLink.connected) return;
-    const { mode, laps, halves, rivals, skill, laneButton, sameMagnet, style, magnet } = settings;
-    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, rivals, skill, laneButton, sameMagnet, style, magnet } as { t: string });
+    const { mode, laps, halves, laneButton, sameMagnet, style, magnet } = settings;
+    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, laneButton, sameMagnet, style, magnet } as { t: string });
   }
 
   /** The rules changed: whatever race was on is off. */
@@ -416,9 +412,8 @@ export class RaceSystem extends createSystem({}) {
   }
 
   private nameOf(id: number): string {
-    if (id > 1) return `Computer ${id - 1}`;
     if (id === (this.fleet?.me ?? 0)) return 'You';
-    return 'Opponent';
+    return netLink.connected ? 'Opponent' : 'Computer';
   }
 
   /** While a track is being built: what is wrong with it, or how it will drive. */

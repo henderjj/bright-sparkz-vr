@@ -828,7 +828,6 @@ function bothSee(host, guest) {
     phase: window.__race.phase,
     goIn: window.__race.goIn(),
     news: window.__race.news,
-    rivals: window.__settings.rivals,
   });
   return Promise.all([host.page.evaluate(look), guest.page.evaluate(look)]);
 }
@@ -837,8 +836,13 @@ function bothSee(host, guest) {
 async function raceChecks(host, guest) {
   const [h0, g0] = await bothSee(host, guest);
   check(
-    'Each player has a car of their own, side by side on the grid',
-    h0.me === 0 && g0.me === 1 && h0.cars.length === 2 && g0.cars.length === 2 && h0.cars.every((c, i) => c.lane === g0.cars[i].lane),
+    'Each player has a car of their own, side by side in different lanes',
+    h0.me === 0 &&
+      g0.me === 1 &&
+      h0.cars.length === 2 &&
+      g0.cars.length === 2 &&
+      h0.cars.every((c, i) => c.lane === g0.cars[i].lane) &&
+      h0.cars[0].lane !== h0.cars[1].lane,
     `host drives ${h0.me}, guest ${g0.me}, ${h0.cars.length} and ${g0.cars.length} cars`,
   );
 
@@ -912,28 +916,24 @@ async function raceChecks(host, guest) {
   );
 
   // The guest turns the table to the traditional style: every car changes to its opposite number, on plain track.
-  await guest.page.evaluate(() => {
-    window.__gameMenu.click('row-style-0');
-    window.__gameMenu.click('row-rivals-1');
-  });
+  // Computer cars, left on from playing alone, stay away: two cars race, never more.
+  await guest.page.evaluate(() => window.__gameMenu.click('row-style-0'));
+  await Promise.all([host, guest].map((n) => n.page.evaluate(() => void (window.__settings.rivals = 1))));
   const models = () => Promise.all([host, guest].map((n) => n.page.evaluate(() => window.__car.all().map((c) => c.model))));
   const small = await waitFor(
     'traditional cars',
     async () => {
       const m = await models();
-      return m.every((cars) => cars.length === 3 && cars.every((c) => c === 'grandprix')) && m;
+      return m.every((cars) => cars.length === 2 && cars.every((c) => c === 'grandprix')) && m;
     },
     5000,
   ).catch(models);
   check(
-    'Either player sets the style for the table, and the computer car is the same type as theirs',
-    small.every((cars) => cars.length === 3 && cars.every((c) => c === 'grandprix')),
+    'Either player sets the style for the table, and no computer car joins two players',
+    small.every((cars) => cars.length === 2 && cars.every((c) => c === 'grandprix')),
     small.map((cars) => cars.join(', ')).join(' / '),
   );
-  await guest.page.evaluate(() => {
-    window.__gameMenu.click('row-style-1');
-    window.__gameMenu.click('row-rivals-0');
-  });
+  await guest.page.evaluate(() => window.__gameMenu.click('row-style-1'));
 
   // The guest picks another car and number, and the host puts everyone on their magnet.
   await guest.page.evaluate(() => {
@@ -970,22 +970,16 @@ async function raceChecks(host, guest) {
   });
   await host.page.evaluate(() => window.__gameMenu.click('row-magnet-1'));
 
-  // A race of two laps with a computer car, set up by the guest.
+  // A race of two laps, set up by the guest.
   await guest.page.evaluate(() => {
     const m = window.__gameMenu;
     m.toggle(true);
-    m.click('row-rivals-1');
     m.click('row-mode-1');
     m.toggle(false);
   });
-  const joined = await waitFor(
-    'the computer car',
-    async () => {
-      const [h, g] = await bothSee(host, guest);
-      return h.cars.length === 3 && g.cars.length === 3 && h.rivals === 1;
-    },
-    5000,
-  ).catch(() => false);
+  const agreed = await waitFor('race mode on the host', () => host.page.evaluate(() => window.__settings.mode === 'race'), 5000).catch(
+    () => false,
+  );
   await host.page.evaluate(() => {
     window.__settings.laps = 2;
   });
@@ -994,8 +988,13 @@ async function raceChecks(host, guest) {
   await host.page.waitForTimeout(1200);
   const [hL, gL] = await bothSee(host, guest);
   check(
-    'The guest sets up a race with a computer car, and the lights go out together',
-    joined && hL.phase === 'lights' && gL.phase === 'lights' && Math.abs(hL.goIn - gL.goIn) < 60,
+    'The guest sets up a race, both start in different lanes, and the lights go out together',
+    agreed &&
+      hL.cars[0].lane !== hL.cars[1].lane &&
+      gL.cars[0].lane !== gL.cars[1].lane &&
+      hL.phase === 'lights' &&
+      gL.phase === 'lights' &&
+      Math.abs(hL.goIn - gL.goIn) < 60,
     `out in ${hL.goIn.toFixed(0)} and ${gL.goIn.toFixed(0)} ms`,
   );
   await waitFor('the start', async () => (await bothSee(host, guest))[0].phase === 'racing', 10000);
@@ -1006,15 +1005,16 @@ async function raceChecks(host, guest) {
   const result = (n) => n.lines.map((l) => `${l.id}:${l.place}:${l.finish.toFixed(2)}`).join(' ');
   check(
     'Both boards show the same result',
-    hF.phase === 'done' && gF.phase === 'done' && hF.news.lines.length === 3 && result(hF.news) === result(gF.news),
+    hF.phase === 'done' && gF.phase === 'done' && hF.news.lines.length === 2 && result(hF.news) === result(gF.news),
     `host ${result(hF.news)}, guest ${result(gF.news)}`,
   );
   await Promise.all([host.page.evaluate(() => window.__car.drive(null)), guest.page.evaluate(() => window.__car.drive(null))]);
   await host.page.evaluate(() => {
     const m = window.__gameMenu;
-    m.click('row-rivals-0');
     m.click('row-mode-0');
+    window.__settings.rivals = 0;
   });
+  await guest.page.evaluate(() => void (window.__settings.rivals = 0));
 }
 
 /** Building a track together (docs/course-editor.md). */

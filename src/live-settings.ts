@@ -74,17 +74,16 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
   },
   {
     key: 'rivals',
-    label: 'Computer cars',
+    label: 'Computer car',
     options: [
-      ['0', 'None'],
-      ['1', 'One'],
-      ['2', 'Two'],
+      ['0', 'Off'],
+      ['1', 'On'],
     ],
     current: (s) => String(s.rivals),
   },
   {
     key: 'skill',
-    label: 'They drive',
+    label: 'It drives',
     options: [
       ['easy', 'Easy'],
       ['medium', 'Medium'],

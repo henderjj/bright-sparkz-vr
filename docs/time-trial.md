@@ -10,7 +10,7 @@ You against the clock, with a see-through copy of your own best lap to chase.
 - A crash costs the time it takes to put the car back. The lap still counts.
 - **Forget the record** starts again.
 
-A record belongs to one track, one car and one magnet, and is kept in this browser. Computer cars stay away. In a lobby both players run their own time trial at once.
+A record belongs to one track, one car and one magnet, and is kept in this browser. The computer car stays away. In a lobby both players run their own time trial at once.
 
 ## How it works
 

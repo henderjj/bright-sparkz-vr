@@ -36,7 +36,7 @@ The numbers are in `CARS` in `src/sim/slot-car.ts`, with each car's size, guide 
 
 ## Choosing
 
-The game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer cars are the same type as yours (in a lobby, the host's), in colours nobody has, with numbers 27 and 51.
+The game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer car is the same type as yours, in the next colour, with number 27.
 
 The magnet is a block under the floor that you can see when you turn the car over: none, a short one or a long one.
 

@@ -4,7 +4,7 @@ Two-player slot car racing in VR, in the browser. Both players stand at the same
 
 It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It is built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK).
 
-**Where it stands:** two players and up to two computer cars can race on six ready-made tracks, crash, and put the cars back by hand. They can also build tracks of their own together. There are three cars that drive differently, and a time trial against a ghost of your best lap. It hasn't been tuned on a real headset yet; what is left to check and what comes next are in [docs/progress.md](docs/progress.md).
+**Where it stands:** two cars race on six ready-made tracks, yours against an opponent's or a computer's. Cars crash, and players put them back by hand. Two players can also build tracks of their own together. There are four cars, in a traditional and a modern style, that drive differently, and a time trial against a ghost of your best lap. It hasn't been tuned on a real headset yet; what is left to check and what comes next are in [docs/progress.md](docs/progress.md).
 
 ## What already works
 
@@ -81,7 +81,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `sameMagnet` | 0 | `1` gives every car the host's magnet |
 | `laps` | 10 | Laps in a race |
 | `halves` | 0 | `1` swaps lanes halfway |
-| `rivals` | 0 | Computer cars, 0 to 2 |
+| `rivals` | 0 | Computer car when you are alone: 0 none, 1 one |
 | `skill` | medium | `easy`, `medium` or `hard` computer drivers |
 | `seated` | 0 | `1` plays seated (eyes raised to a standing height) |
 | `height` | 0 | Character height in metres; 0 is your own |

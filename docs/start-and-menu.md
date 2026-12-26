@@ -32,7 +32,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | Lobby (only in a lobby) | My microphone | On, Muted |
 | Lobby | Opponent's voice | On, Muted (for you only) |
 | Race | Driving | Free running, Race, Time trial ([time-trial.md](time-trial.md)) |
-| Race | Laps, Lanes, Computer cars, They drive | see [racing.md](racing.md); shown when they apply |
+| Race | Laps, Lanes, Computer car, It drives | see [racing.md](racing.md); shown when they apply |
 | Race | Start the race (or Back to the grid), Stop the race | For everyone |
 | Race | Lane button, Magnets | On or classic; own choice or all the host's ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Race | Forget the record | In a time trial |
