@@ -911,6 +911,41 @@ async function raceChecks(host, guest) {
     `${hA.bumps - hB.bumps} knock(s), the guest's car moved ${((gA.cars[1].distance - 3.2) * 100).toFixed(0)} cm`,
   );
 
+  // The guest picks another car and number, and the host puts everyone on their magnet.
+  await guest.page.evaluate(() => {
+    const m = window.__gameMenu;
+    m.click('row-car-1');
+    m.click('number-ten');
+    m.click('row-magnet-0');
+  });
+  await host.page.evaluate(() => window.__gameMenu.click('row-magnet-2'));
+  await guest.page.evaluate(() => window.__gameMenu.click('row-sameMagnet-1'));
+  const looks = () =>
+    Promise.all(
+      [host, guest].map((n) =>
+        n.page.evaluate(() => {
+          const { model, number, magnet } = window.__car.all().find((c) => c.id === 1);
+          return { model, number, magnet };
+        }),
+      ),
+    );
+  await waitFor('the same car', async () => (await looks()).every((c) => c.model === 'eighties' && c.magnet === 'strong'), 5000).catch(
+    () => null,
+  );
+  const [hC, gC] = await looks();
+  check(
+    "The guest's car, number and the host's magnet show on both pages",
+    [hC, gC].every((c) => c.model === 'eighties' && c.number === 17 && c.magnet === 'strong'),
+    `host ${JSON.stringify(hC)}, guest ${JSON.stringify(gC)}`,
+  );
+  await guest.page.evaluate(() => {
+    const m = window.__gameMenu;
+    m.click('row-sameMagnet-0');
+    m.click('row-car-0');
+    m.click('row-magnet-1');
+  });
+  await host.page.evaluate(() => window.__gameMenu.click('row-magnet-1'));
+
   // A race of two laps with a computer car, set up by the guest.
   await guest.page.evaluate(() => {
     const m = window.__gameMenu;

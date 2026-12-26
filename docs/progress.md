@@ -7,12 +7,17 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Named Bright Sparkz, and renamed throughout from the template. Build step 1 is in: one car on an oval ([driving.md](driving.md)), pulling yourself round the table ([moving.md](moving.md)) and sparks ([sparks.md](sparks.md)).
 - Build steps 2 and 3 are in: racing with an opponent and computer cars ([racing.md](racing.md)), and every track section with six ready-made tracks ([track-sections.md](track-sections.md)).
 - Build step 4 is in: building a track together ([course-editor.md](course-editor.md)).
+- Build step 5 is in, which completes the first release: three cars with race numbers ([cars-and-magnets.md](cars-and-magnets.md)), time trial with a ghost ([time-trial.md](time-trial.md)), sounds ([sounds.md](sounds.md)), and lamps, pennants and cups in the room.
 - Started from the co-op VR game template ([coop-vr-template](https://github.com/henderjj/coop-vr-template)): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 
 ## Next
 
-The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe). Build it in this order, each step playable in the headset before the next starts:
+A headset playtest of the first release, working through the lists under "Waiting on a headset check", then tuning from the notes. Holding 90 frames a second on a Quest 3 with four cars can only be measured there. After that the design's second and later stages.
+
+### How the first release was built
+
+The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe). It was built in this order:
 
 1. **One car on an oval:** room, table, throttle, magnet, sparks, crash, put back by hand. Move on when driving is fun alone, and magnet and no magnet feel different.
 2. **Two players racing:** networked cars, contact, laps, start lights. Move on when a ten-lap race is fair and smooth at 150 ms round trip.
@@ -25,5 +30,6 @@ Planned departure from the house networking rule: each driver's own page simulat
 ## Waiting on a headset check
 
 - Driving, moving and sparks: the lists at the end of [driving.md](driving.md#headset-check), [moving.md](moving.md#headset-check) and [sparks.md](sparks.md#headset-check).
-- Racing and track sections: [racing.md](racing.md#headset-check) , [track-sections.md](track-sections.md#headset-check) and [course-editor.md](course-editor.md#headset-check).
+- Racing and track sections: [racing.md](racing.md#headset-check), [track-sections.md](track-sections.md#headset-check) and [course-editor.md](course-editor.md#headset-check).
+- Cars, time trial and sounds: [cars-and-magnets.md](cars-and-magnets.md#headset-check), [time-trial.md](time-trial.md#headset-check) and [sounds.md](sounds.md#headset-check).
 - The menu pointer and one-press buttons ([menu-pointer.md](menu-pointer.md#headset-check)): checked in Track & Barrel VR, not yet in the template's own scene.

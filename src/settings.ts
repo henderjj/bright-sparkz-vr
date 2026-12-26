@@ -1,6 +1,7 @@
 import { clampCharacterHeight } from './sim/body-height.js';
 import type { Skill } from './sim/driver.js';
-import type { MagnetKind } from './sim/slot-car.js';
+import { CAR_MODELS, type CarModel, type MagnetKind } from './sim/slot-car.js';
+import type { SoundLevel } from './systems/audio-bus.js';
 import type { SparkLevel } from './sim/sparks.js';
 
 /**
@@ -68,9 +69,18 @@ export interface Settings {
   rivals: number;
   skill: Skill;
   /** Free running, or races of `laps`, in two halves with a lane change between them if `halves`. */
-  mode: 'free' | 'race';
+  mode: 'free' | 'race' | 'trial';
   laps: number;
   halves: boolean;
+  /** The button at a modern lane changer works; off, for purely classic racing. */
+  laneButton: boolean;
+  /** Every car has the host's magnet. */
+  sameMagnet: boolean;
+  /** This player's car, and its race number, 1 to 99. */
+  car: CarModel;
+  number: number;
+  /** How loud the game's own sounds are (src/systems/audio-bus.ts). */
+  sounds: SoundLevel;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -104,6 +114,11 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: 'free',
   laps: 10,
   halves: false,
+  laneButton: true,
+  sameMagnet: false,
+  car: 'hypercar',
+  number: 7,
+  sounds: 'full',
 };
 
 function num(params: URLSearchParams, key: string, fallback: number, min: number, max: number): number {
@@ -160,9 +175,14 @@ export function parseSettings(search: string): Settings {
     track: (params.get('track') ?? d.track).slice(0, 2000),
     rivals: Math.round(num(params, 'rivals', d.rivals, 0, 2)),
     skill: oneOf(params, 'skill', ['easy', 'medium', 'hard'], d.skill),
-    mode: oneOf(params, 'mode', ['free', 'race'], d.mode),
+    mode: oneOf(params, 'mode', ['free', 'race', 'trial'], d.mode),
     laps: Math.round(num(params, 'laps', d.laps, 1, 50)),
     halves: bool(params, 'halves', d.halves),
+    laneButton: bool(params, 'laneButton', d.laneButton),
+    sameMagnet: bool(params, 'sameMagnet', d.sameMagnet),
+    car: oneOf(params, 'car', CAR_MODELS, d.car),
+    number: Math.round(num(params, 'number', d.number, 1, 99)),
+    sounds: oneOf(params, 'sounds', ['full', 'quiet', 'off'], d.sounds),
   };
 }
 

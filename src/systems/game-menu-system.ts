@@ -1,17 +1,20 @@
 import { createSystem, InputComponent, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
 import { heightShown, menuLobbyLine, stepHeight } from '../game-flow.js';
-import { changeSetting, LIVE_ITEMS, MAX_OPTIONS, onSettingChange } from '../live-settings.js';
+import { changeSetting, type LiveItem, LIVE_ITEMS, MAX_OPTIONS, onSettingChange } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { settings } from '../settings.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
 import { SAVE_SLOTS, savedTracks, saveTrack, trackLink } from '../saved-tracks.js';
+import type { CarModel } from '../sim/slot-car.js';
 import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
 import { buildStep, cancelBuilding, finishBuilding, startBuilding } from './editor-system.js';
 import { building } from './build-state.js';
+import { netLink } from './net-system.js';
+import { clearRecord } from './trial-system.js';
 import { startRace, stopRace } from './race-system.js';
 import { knockCarOff, putCarBack } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
@@ -89,6 +92,15 @@ const CHOICE_ROWS: readonly ChoiceRow[] = [
 function ownHeight(): number {
   return body.eye - body.offset + EYES_BELOW_TOP;
 }
+
+const CAR_ABOUT: Record<CarModel, string> = {
+  hypercar: 'Balanced. A good first car.',
+  eighties: 'The fastest on a straight, and slower to change direction.',
+  sixties: 'Slides early, and is easy to catch.',
+};
+/** The race number is stepped rather than picked from a row. */
+const NUMBER_ITEM: LiveItem = { key: 'number', label: 'Race number', options: [], current: (s) => String(s.number) };
+const joinedLobby = () => netLink.connected;
 
 /** The menu's pages. */
 const TABS = ['race', 'track', 'car', 'you', 'view'] as const;
@@ -188,6 +200,14 @@ export class GameMenuSystem extends createSystem({}) {
       this.setOpen(false);
       stopRace();
     });
+    ui.on('menu-clear', () => clearRecord());
+    const stepNumber = (by: number) => {
+      const item = NUMBER_ITEM;
+      changeSetting(item, String(((settings.number - 1 + by + 99) % 99) + 1));
+    };
+    ui.on('number-down', () => stepNumber(-1));
+    ui.on('number-up', () => stepNumber(1));
+    ui.on('number-ten', () => stepNumber(10));
     for (const tab of TABS) ui.on(`tab-${tab}`, () => this.showTab(tab));
     READY_TRACKS.forEach((_, i) => ui.on(`track-${i}`, () => chooseTrack(i)));
     for (let i = 0; i < SAVE_SLOTS; i++) {
@@ -370,9 +390,15 @@ export class GameMenuSystem extends createSystem({}) {
       this.select(`own-${i}`, code !== null && code === course.code);
     });
     const racing = settings.mode === 'race';
+    ui.setText('number-value', String(settings.number));
+    ui.setText('car-about', CAR_ABOUT[settings.car]);
+    ui.show('menu-clear', settings.mode === 'trial');
+    ui.show('row-rivals', settings.mode !== 'trial');
+    ui.show('row-laneButton', racing);
+    ui.show('row-sameMagnet', racing && joinedLobby());
     ui.show('row-laps', racing);
     ui.show('row-halves', racing);
-    ui.show('row-skill', settings.rivals > 0);
+    ui.show('row-skill', settings.rivals > 0 && settings.mode !== 'trial');
     ui.show('menu-stop', racing);
     ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));

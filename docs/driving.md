@@ -17,7 +17,7 @@ The physics is in `src/sim/slot-car.ts`, putting back in `src/sim/put-back.ts`, 
 
 | Thing | Value |
 | --- | --- |
-| Hypercar | 90 g, 156 × 62 mm, 5 m/s top speed, grip 0.9 |
+| Hypercar | 90 g, 156 × 62 mm, 5 m/s top speed, grip 0.9; the others are in [cars-and-magnets.md](cars-and-magnets.md) |
 | Magnet pull | none 0 g, standard 40 g, strong 50 g |
 | Physics rate | at least 240 steps a second, whatever the frame rate |
 | R2 bend's limit, outer lane | about 1.9 m/s with no magnet, 2.3 m/s with the standard one |

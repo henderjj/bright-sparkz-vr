@@ -977,6 +977,46 @@ async function main() {
   await sleep(500);
   iwsdk(['xr', 'set-device-state'], {});
 
+  // 5c. Another car, and a time trial: a lap driven by the computer driver sets a record, and its ghost runs the next.
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'tab-car'));
+  await rayClick(elementPosition('menu-panel', 'row-car-2'));
+  await rayClick(elementPosition('menu-panel', 'number-ten'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-choice.png'], {});
+  const chosen = evalInApp('({ car: window.__settings.car, number: window.__settings.number })');
+  const seen = evalInApp('window.__car.all().find((c) => c.id === 0)');
+  check(
+    'The Car page changes the car and its number',
+    chosen.car === 'sixties' && chosen.number === 17 && seen.model === 'sixties' && seen.number === 17,
+    `${JSON.stringify(chosen)}, on the track ${seen.model} ${seen.number}`,
+  );
+  await rayClick(elementPosition('menu-panel', 'tab-race'));
+  await rayClick(elementPosition('menu-panel', 'row-mode-2'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-time-trial-menu.png'], {});
+  evalInApp('(window.__trial.clear(), true)');
+  await rayClick(elementPosition('menu-panel', 'menu-restart'));
+  evalInApp('(window.__car.drive(0.35), true)');
+  const recorded = await waitFor(
+    'a timed lap',
+    () => {
+      const t = evalInApp('({ ...window.__trial.state(), ghost: window.__trial.ghost() })');
+      return t.record > 0 && t.ghost && t;
+    },
+    90000,
+  ).catch(() => evalInApp('({ ...window.__trial.state(), ghost: window.__trial.ghost() })'));
+  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 0.8, z: -1.2 } });
+  await sleep(300);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-time-trial.png'], {});
+  check(
+    'A time trial lap sets a record, and its ghost drives the next lap',
+    recorded.on && recorded.record > 1 && recorded.ghost !== null && onTable(recorded.ghost),
+    JSON.stringify(recorded),
+  );
+  const heard = evalInApp('window.__sounds.played');
+  check('Cars, crashes and laps make their sounds', heard.crash > 0 && heard.click > 0 && heard.best > 0, JSON.stringify(heard));
+  evalInApp("(window.__car.drive(-1), window.__settings.mode = 'free', window.__car.restart(), true)");
+  await sleep(500);
+
   // 6. Spike S9: tracked hands, gripping by pinching (the emulator's hands
   //    can pinch but not make a fist; fists are unit-tested).
   iwsdk(['xr', 'set-input-mode'], { mode: 'hand' });

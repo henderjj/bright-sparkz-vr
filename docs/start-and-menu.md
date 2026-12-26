@@ -31,20 +31,24 @@ How it should look and work (each rule fixed something a headset playtest found 
 | --- | --- | --- |
 | Lobby (only in a lobby) | My microphone | On, Muted |
 | Lobby | Opponent's voice | On, Muted (for you only) |
-| Race | Driving | Free running, Race |
+| Race | Driving | Free running, Race, Time trial ([time-trial.md](time-trial.md)) |
 | Race | Laps, Lanes, Computer cars, They drive | see [racing.md](racing.md); shown when they apply |
 | Race | Start the race (or Back to the grid), Stop the race | For everyone |
+| Race | Lane button, Magnets | On or classic; own choice or all the host's ([cars-and-magnets.md](cars-and-magnets.md)) |
+| Race | Forget the record | In a time trial |
 | Race, Practice | Your car | Knock it off, Put it back |
 | Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
 | Track | Your tracks, Keep this track as | Four places in this browser |
 | Track | Change this track, Copy a link to it | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
+| Car | Car, race number | Three cars, 1 to 99 ([cars-and-magnets.md](cars-and-magnets.md)) |
+| More | Sounds | Full, Quiet, Off ([sounds.md](sounds.md)) |
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
 | You | Your colour | Eight swatches |
 | You | Playing | Standing, Seated (seated lifts your view to 1.45 m eye height) |
 | You | Character height | − and + in 5 cm steps, Your own |
-| View | Perf HUD (X) | On, Off |
-| View | Frame rate (Hz) | 72, 80, 90, 120 |
-| View | Foveation | Off, Half, Full |
+| More | Perf HUD (X) | On, Off |
+| More | Frame rate (Hz) | 72, 80, 90, 120 |
+| More | Foveation | Off, Half, Full |
 
 Below them, **Back to start screen** leaves any lobby and shows the start screen, and **Exit VR** ends the session.
 

@@ -1,3 +1,4 @@
+import type { MagnetKind } from '../sim/slot-car.js';
 import { MAX_CARS, type RacePhase } from '../sim/race.js';
 
 /**
@@ -8,6 +9,10 @@ export const raceInfo = {
   phase: 'open' as RacePhase,
   /** When the lights go (or went) out. */
   goAt: 0,
+  /** When the first light's second began. */
+  lightsFrom: 0,
+  /** The magnet every car must have, or null for each player's own choice. */
+  magnet: null as MagnetKind | null,
   /** Each car has no power until this time (a jump start). */
   cutUntil: new Float64Array(MAX_CARS),
   /** Everything stands still: the opponent stepped away in a race. */

@@ -1,9 +1,9 @@
-import { BoxGeometry, Mesh, MeshLambertMaterial } from '@iwsdk/core';
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Mesh, MeshBasicMaterial, Shape, Vector2, MeshLambertMaterial } from '@iwsdk/core';
 import { mergeParts, type Part, shade } from './lowpoly.js';
 import { LIP, ROOM, TABLE } from '../sim/play-area.js';
 
 /**
- * The race room: walls and floor, the table with its raised lip, each
+ * The race room: walls, floor, lamps, pennants and shelves of cups, the table with its raised lip, each
  * one mesh (one draw call), with the
  * invisible colliders listed beside the geometry they match. Sizes come from
  * src/sim, so the models, the systems and the tests use the same numbers.
@@ -18,6 +18,20 @@ const WAINSCOT = 0x3d5266;
 const SKIRTING = 0xdedad0;
 const CEILING = 0xd8dadb;
 const BRASS = 0xc89b3c;
+const IRON = 0x2a2d31;
+const LAMP = 0x2f6b4f;
+const GLOW = 0xfff6dc;
+/** The lamps: how high their rims hang, and how far each is from the table's middle, m. */
+const LAMP_RIM = 2.2;
+const LAMP_SPREAD = 0.8;
+const PENNANTS = [0xc8453a, 0xe9e4d6, 0x3a6fb0, 0xe3b53c] as const;
+/** The cups on each shelf: where along it, how tall, m, and the metal. */
+const CUPS: readonly [number, number, number][] = [
+  [-0.5, 0.16, 0xb9bec4],
+  [-0.12, 0.26, BRASS],
+  [0.2, 0.19, 0xa9713f],
+  [0.52, 0.15, 0xb9bec4],
+];
 const BLOCK_COLORS = [0xd9483b, 0x3b7fd9, 0xe8c23a, 0x4bb36a, 0x9b59b6, 0xe67e22] as const;
 
 /** A test block's edge, m. */
@@ -89,6 +103,65 @@ function roomParts(): Part[] {
     parts.push(box([0.03, 0.12, l - 0.02], [ROOM.x + side * (w / 2 - 0.014), 0.06, ROOM.z], SKIRTING));
     parts.push(box([w - 0.02, 0.12, 0.03], [ROOM.x, 0.06, ROOM.z + side * (l / 2 - 0.014)], SKIRTING));
   }
+  parts.push(...lampParts(), ...buntingParts(), ...shelfParts(-1), ...shelfParts(1));
+  return parts;
+}
+
+/** Two workshop lamps over the table, high enough to stand up under. */
+function lampParts(): Part[] {
+  const parts: Part[] = [];
+  const rim = LAMP_RIM;
+  for (const side of [-1, 1]) {
+    const x = TABLE.x + side * LAMP_SPREAD;
+    parts.push({
+      geometry: new CylinderGeometry(0.006, 0.006, ROOM.height - rim - 0.2, 5),
+      color: IRON,
+      position: [x, (ROOM.height + rim + 0.2) / 2, TABLE.z],
+    });
+    parts.push({ geometry: new CylinderGeometry(0.05, 0.24, 0.2, 14), color: LAMP, position: [x, rim + 0.1, TABLE.z] });
+  }
+  return parts;
+}
+
+/** Pennants strung along both side walls, hanging lowest in the middle. */
+function buntingParts(): Part[] {
+  const parts: Part[] = [];
+  const count = 17;
+  const flag = new Shape([new Vector2(-0.09, 0), new Vector2(0, -0.2), new Vector2(0.09, 0)]);
+  for (const side of [-1, 1]) {
+    const x = ROOM.x + side * (ROOM.width / 2 - 0.03);
+    for (let i = 0; i < count; i++) {
+      const along = (i + 0.5) / count - 0.5;
+      const sag = 0.28 * (1 - 4 * along * along);
+      parts.push({
+        geometry: new ExtrudeGeometry(flag, { depth: 0.006, bevelEnabled: false }),
+        color: PENNANTS[i % PENNANTS.length],
+        position: [x, 2.55 - sag, ROOM.z + along * (ROOM.length - 0.3)],
+        rotation: [0, Math.PI / 2, 0],
+      });
+    }
+  }
+  return parts;
+}
+
+/** A shelf of cups on a side wall, over a chequered strip. */
+function shelfParts(side: number): Part[] {
+  const wall = ROOM.x + (side * ROOM.width) / 2;
+  const parts: Part[] = [box([0.2, 0.03, 1.5], [wall - side * 0.1, 1.5, ROOM.z], WOOD)];
+  const square = 0.075;
+  for (let i = 0; i < 20; i++) {
+    for (let j = 0; j < 2; j++) {
+      const color = (i + j) % 2 ? 0xf0f0ea : 0x22252a;
+      parts.push(box([0.012, square, square], [wall - side * 0.006, 1.34 + j * square, ROOM.z + (i - 9.5) * square], color));
+    }
+  }
+  CUPS.forEach(([at, tall, color]) => {
+    const x = wall - side * 0.1;
+    const z = ROOM.z + at;
+    parts.push(box([0.09, 0.05, 0.09], [x, 1.541, z], IRON));
+    parts.push({ geometry: new CylinderGeometry(0.012, 0.03, tall * 0.4, 8), color, position: [x, 1.567 + tall * 0.2, z] });
+    parts.push({ geometry: new CylinderGeometry(tall * 0.32, 0.018, tall * 0.6, 10), color, position: [x, 1.568 + tall * 0.7, z] });
+  });
   return parts;
 }
 
@@ -125,7 +198,15 @@ function mesh(parts: Part[], name: string): Mesh {
 
 /** Walls, floor and ceiling. */
 export function createRoom(): Mesh {
-  return mesh(roomParts(), 'Race Room');
+  const room = mesh(roomParts(), 'Race Room');
+  // The lamps' lit undersides, which the scene's light would leave dark.
+  const lit = [-1, 1].map((side): Part => ({
+    geometry: new CylinderGeometry(0.215, 0.215, 0.012, 14),
+    color: GLOW,
+    position: [TABLE.x + side * LAMP_SPREAD, LAMP_RIM - 0.012, TABLE.z],
+  }));
+  room.add(new Mesh(mergeParts(lit), new MeshBasicMaterial({ vertexColors: true })));
+  return room;
 }
 
 /** The table the track is laid on. */

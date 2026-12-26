@@ -19,8 +19,10 @@ import { PlatformSystem } from './systems/platform-system.js';
 import { RaceSystem } from './systems/race-system.js';
 import { RoomWalkSystem } from './systems/room-walk-system.js';
 import { SlotCarSystem } from './systems/slot-car-system.js';
+import { SoundSystem } from './systems/sound-system.js';
 import { SparkSystem } from './systems/spark-system.js';
 import { StartScreenSystem } from './systems/start-screen-system.js';
+import { TrialSystem } from './systems/trial-system.js';
 import { TrackSystem } from './systems/track-system.js';
 import { ThrowablesSystem } from './systems/throwables-system.js';
 
@@ -53,7 +55,9 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   world.registerSystem(EditorSystem);
   world.registerSystem(SlotCarSystem);
   world.registerSystem(RaceSystem);
+  world.registerSystem(TrialSystem);
   world.registerSystem(SparkSystem);
+  world.registerSystem(SoundSystem);
   world.registerSystem(ThrowablesSystem);
   // After the systems it drives; their scripted hands are functions of time, so a frame late costs nothing.
   world.registerSystem(OpponentBotSystem);

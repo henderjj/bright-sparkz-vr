@@ -69,7 +69,12 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `sparks` | full | `full`, `reduced` or `off` |
 | `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
 | `track` | 1 | The track on the table: `1` to `6`, or a share code |
-| `mode` | free | `race` for lights, laps and a finish |
+| `car` | hypercar | `hypercar`, `eighties` or `sixties` |
+| `number` | 7 | Race number, 1 to 99 |
+| `sounds` | full | `full`, `quiet` or `off` |
+| `mode` | free | `race` for lights, laps and a finish; `trial` for a time trial |
+| `laneButton` | 1 | `0` leaves lane changes to the track |
+| `sameMagnet` | 0 | `1` gives every car the host's magnet |
 | `laps` | 10 | Laps in a race |
 | `halves` | 0 | `1` swaps lanes halfway |
 | `rivals` | 0 | Computer cars, 0 to 2 |
@@ -91,7 +96,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 
 ## Testing alone: the practice opponent
 
-Choose **Solo with the practice opponent** on the start screen in the headset. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a lobby**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you. For now it only catches and throws test blocks (`?blocks=6`). Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
+Choose **Solo with the practice opponent** on the start screen in the headset. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a lobby**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
 
 Teach it its half of each new two-player job, so every feature can be tested by one person. The code is `src/systems/opponent-bot-system.ts`, with its sums in `src/sim/opponent-bot.ts`; `ONLY_BOT=1 npm run test:net` checks it against a scripted player.
 

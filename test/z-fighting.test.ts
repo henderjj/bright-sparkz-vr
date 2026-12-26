@@ -6,6 +6,7 @@ import * as car from '../src/scene-assets/slot-car.scene-asset.js';
 import { createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
+import { CAR_MODELS } from '../src/sim/slot-car.js';
 import { layReady, READY_TRACKS } from '../src/sim/tracks.js';
 import { coplanarOverlaps, describeOverlaps, trianglesOf } from './support/coplanar.js';
 
@@ -67,8 +68,10 @@ describe('no faces that flicker through each other (z-fighting)', () => {
     expectNone([createPartsRack(), room.createTable()], MINIATURE_GAP * RACK_SCALE, facingDown, 4e-6);
   });
 
-  it('on the slot car', () => {
-    expectNone([car.createHypercar(0x2f6db3)], MINIATURE_GAP, undefined, 4e-6);
+  it.each(CAR_MODELS)('on the %s', (model) => {
+    for (const number of [7, 28, 45, 96, 13]) {
+      expectNone([car.createCar({ model, paint: 0x2f6db3, number, magnet: 'strong' })], MINIATURE_GAP, undefined, 4e-6);
+    }
   });
 
   it('in each prop that moves about', () => {

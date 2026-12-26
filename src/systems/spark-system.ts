@@ -6,9 +6,7 @@ import {
   type Mesh,
   type MeshBasicMaterial as BasicMaterial,
   MeshBasicMaterial,
-  Quaternion,
   Vector3,
-  VisibilityState,
 } from '@iwsdk/core';
 import { createSparkGlow, sparkGeometry } from '../scene-assets/slot-car.scene-asset.js';
 import { settings } from '../settings.js';
@@ -74,10 +72,6 @@ export class SparkSystem extends createSystem({}) {
   private bumps = 0;
   private bumpFlash = 0;
   private at = new Vector3();
-  private ear = new Vector3();
-  private look = new Vector3();
-  private up = new Vector3();
-  private turn = new Quaternion();
   private made = 0;
   private most = 0;
 
@@ -96,18 +90,7 @@ export class SparkSystem extends createSystem({}) {
     this.glow = createSparkGlow();
     this.world.createTransformEntity(this.glow);
 
-    // Browsers start sound only from a press; entering VR and the start screen both follow one.
-    const wake = () => this.crackle.resume();
-    window.addEventListener('pointerdown', wake);
-    window.addEventListener('keydown', wake);
-    this.cleanupFuncs.push(
-      () => window.removeEventListener('pointerdown', wake),
-      () => window.removeEventListener('keydown', wake),
-      this.world.visibilityState.subscribe((v) => {
-        if (v !== VisibilityState.NonImmersive) wake();
-      }),
-      () => this.crackle.dispose(),
-    );
+    this.cleanupFuncs.push(() => this.crackle.dispose());
     const self = this;
     (window as unknown as { __sparks: unknown }).__sparks = {
       get alive() {
@@ -161,12 +144,7 @@ export class SparkSystem extends createSystem({}) {
       this.glow.position.y += 0.0014;
       (this.glow.material as BasicMaterial).opacity = glow;
     }
-    const head = this.world.session ? this.player.head : this.camera;
-    head.getWorldPosition(this.ear);
-    head.getWorldQuaternion(this.turn);
-    this.look.set(0, 0, -1).applyQuaternion(this.turn);
-    this.up.set(0, 1, 0);
-    this.crackle.update(brightest, this.at, this.ear, this.look, this.up);
+    this.crackle.update(brightest, this.at);
   }
 
   /** What one car throws off this frame; returns how hard it is sparking, 0 to 1. */

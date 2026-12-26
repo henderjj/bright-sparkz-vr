@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { Driver, estimateLap, SKILLS } from '../src/sim/driver.js';
 import { rng } from '../src/sim/random.js';
-import { HYPERCAR, type MagnetKind, SlotCar } from '../src/sim/slot-car.js';
+import { CAR_MODELS, type CarModel, CARS, HYPERCAR, type MagnetKind, SlotCar } from '../src/sim/slot-car.js';
 import { READY_TRACKS, readyTrack } from '../src/sim/tracks.js';
 
 /** Drive for `seconds`; laps done, or -1 if it came off. */
-function drive(index: number, lane: number, magnet: MagnetKind, share: number, seconds: number, change = false): number {
+function drive(
+  index: number,
+  lane: number,
+  magnet: MagnetKind,
+  share: number,
+  seconds: number,
+  change = false,
+  model: CarModel = 'hypercar',
+): number {
   const track = readyTrack(index);
   const car = new SlotCar(track.lanes[lane]);
+  car.spec = CARS[model];
   car.magnet = magnet;
   car.place(track.lanes[lane], 0);
-  const driver = new Driver(track, HYPERCAR, magnet, share);
+  const driver = new Driver(track, CARS[model], magnet, share);
   let distance = 0;
   for (let t = 0; t < seconds; t += 1 / 60) {
     if (change) car.change = true;
@@ -32,6 +41,14 @@ describe('the computer driver', () => {
 
   it('takes every lane changer without coming off', () => {
     for (const i of [1, 4]) expect(drive(i, 0, 'standard', SKILLS.hard.share, 25, true)).toBeGreaterThan(2);
+  });
+
+  it.each(CAR_MODELS)('laps every track in the %s', (model) => {
+    for (const i of READY_TRACKS.keys()) {
+      for (const magnet of ['none', 'standard', 'strong'] as const) {
+        expect(drive(i, 0, magnet, SKILLS.hard.share, 20, false, model)).toBeGreaterThan(1);
+      }
+    }
   });
 
   it('is quicker the harder it is set', () => {

@@ -187,7 +187,7 @@
     <Button id="tab-track" class="choice" size="sm" variant="secondary">Track</Button>
     <Button id="tab-car" class="choice" size="sm" variant="secondary">Car</Button>
     <Button id="tab-you" class="choice" size="sm" variant="secondary">You</Button>
-    <Button id="tab-view" class="choice" size="sm" variant="secondary">View</Button>
+    <Button id="tab-view" class="choice" size="sm" variant="secondary">More</Button>
   </div>
   <Divider></Divider>
 
@@ -219,6 +219,24 @@
         <Button id="row-halves-3" class="choice" size="sm" variant="secondary">Choice</Button>
       </div>
     </div>
+    <div id="row-laneButton" class="setting">
+      <div id="row-laneButton-label" class="label">Setting</div>
+      <div id="row-laneButton-choices" class="choices">
+        <Button id="row-laneButton-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laneButton-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laneButton-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-laneButton-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-sameMagnet" class="setting">
+      <div id="row-sameMagnet-label" class="label">Setting</div>
+      <div id="row-sameMagnet-choices" class="choices">
+        <Button id="row-sameMagnet-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sameMagnet-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sameMagnet-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sameMagnet-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
     <div id="row-rivals" class="setting">
       <div id="row-rivals-label" class="label">Setting</div>
       <div id="row-rivals-choices" class="choices">
@@ -239,6 +257,7 @@
     </div>
     <div class="footer">
       <Button id="menu-restart" class="wide" variant="primary">Restart</Button>
+      <Button id="menu-clear" class="wide" variant="secondary">Forget the record</Button>
       <Button id="menu-stop" class="wide" variant="secondary">Stop the race</Button>
     </div>
     <div class="section-title">PRACTICE</div>
@@ -302,6 +321,25 @@
   </div>
 
   <div id="page-car" class="section" style="display: none">
+    <div id="row-car" class="setting">
+      <div id="row-car-label" class="label">Setting</div>
+      <div id="row-car-choices" class="choices">
+        <Button id="row-car-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-car-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-car-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-car-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="car-about" class="hint">About</div>
+    <div class="setting">
+      <div class="label">Race number</div>
+      <div class="choices">
+        <Button id="number-down" class="stepper" size="sm" variant="secondary">-</Button>
+        <div id="number-value" class="amount">7</div>
+        <Button id="number-up" class="stepper" size="sm" variant="secondary">+</Button>
+        <Button id="number-ten" class="own" size="sm" variant="secondary">+10</Button>
+      </div>
+    </div>
     <div id="row-magnet" class="setting">
       <div id="row-magnet-label" class="label">Setting</div>
       <div id="row-magnet-choices" class="choices">
@@ -373,6 +411,15 @@
   </div>
 
   <div id="page-view" class="section" style="display: none">
+    <div id="row-sounds" class="setting">
+      <div id="row-sounds-label" class="label">Setting</div>
+      <div id="row-sounds-choices" class="choices">
+        <Button id="row-sounds-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sounds-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sounds-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-sounds-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
     <div id="row-hud" class="setting">
       <div id="row-hud-label" class="label">Setting</div>
       <div id="row-hud-choices" class="choices">
