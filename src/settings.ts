@@ -65,7 +65,7 @@ export interface Settings {
   autoReturn: boolean;
   /** The track on the table: 1 to 6 for a ready-made one, or a share code (src/sim/layout.ts). */
   track: string;
-  /** Computer cars, 0 to 2, and how well they drive (src/sim/driver.ts). */
+  /** Whether a computer car (0 or 1) races a player who is alone, and how well it drives (src/sim/driver.ts). */
   rivals: number;
   skill: Skill;
   /** Free running, or races of `laps`, in two halves with a lane change between them if `halves`. */
@@ -179,7 +179,7 @@ export function parseSettings(search: string): Settings {
     sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
     autoReturn: bool(params, 'autoReturn', d.autoReturn),
     track: (params.get('track') ?? d.track).slice(0, 2000),
-    rivals: Math.round(num(params, 'rivals', d.rivals, 0, 2)),
+    rivals: Math.round(num(params, 'rivals', d.rivals, 0, 1)),
     skill: oneOf(params, 'skill', ['easy', 'medium', 'hard'], d.skill),
     mode: oneOf(params, 'mode', ['free', 'race', 'trial'], d.mode),
     laps: Math.round(num(params, 'laps', d.laps, 1, 50)),

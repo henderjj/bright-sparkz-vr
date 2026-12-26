@@ -412,12 +412,12 @@ export class GameMenuSystem extends createSystem({}) {
     ui.setText('style-about', STYLE_ABOUT[settings.style]);
     ui.setText('car-about', CAR_ABOUT[myCar()]);
     ui.show('menu-clear', settings.mode === 'trial');
-    ui.show('row-rivals', settings.mode !== 'trial');
+    ui.show('row-rivals', settings.mode !== 'trial' && !joinedLobby());
     ui.show('row-laneButton', racing);
     ui.show('row-sameMagnet', racing && joinedLobby());
     ui.show('row-laps', racing);
     ui.show('row-halves', racing);
-    ui.show('row-skill', settings.rivals > 0 && settings.mode !== 'trial');
+    ui.show('row-skill', settings.rivals > 0 && settings.mode !== 'trial' && !joinedLobby());
     ui.show('menu-stop', racing);
     ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));

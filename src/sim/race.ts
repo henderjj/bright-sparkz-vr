@@ -4,7 +4,8 @@
  * the board and the lights show. Times are seconds.
  */
 
-export const MAX_CARS = 4;
+/** Two cars race: the player's, and an opponent's or a computer's. */
+export const MAX_CARS = 2;
 export type RaceMode = 'free' | 'race' | 'trial';
 /**
  * open: no race on, laps are timed all the same. lights: on the grid, the

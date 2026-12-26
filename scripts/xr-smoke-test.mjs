@@ -1021,6 +1021,30 @@ async function main() {
     `${JSON.stringify(chosen)}, on the track ${seen.model} ${seen.number}`,
   );
   await rayClick(elementPosition('menu-panel', 'tab-race'));
+  await rayClick(elementPosition('menu-panel', 'row-rivals-1'));
+  const pair = await waitFor(
+    'a computer car',
+    () => {
+      const all = evalInApp('window.__car.all()');
+      return all.length === 2 && all[1].model === all[0].model && all;
+    },
+    5000,
+  ).catch(() => evalInApp('window.__car.all()'));
+  evalInApp("(window.__settings.mode = 'race', window.__race.start(), true)");
+  await waitFor('the race', () => evalInApp('window.__race.phase') === 'racing', 15000).catch(() => null);
+  const setOff = await waitFor('the computer car to set off', () => evalInApp('window.__car.all()[1]?.speed') > 0.2, 8000).catch(
+    () => false,
+  );
+  check(
+    'Alone, one computer car of the same type starts in the other lane and races',
+    pair.length === 2 &&
+      pair[0].lane !== pair[1].lane &&
+      pair[1].model === 'sixties' &&
+      pair[1].paint !== pair[0].paint &&
+      setOff !== false,
+    pair.map((c) => `${c.model} ${c.number} in lane ${c.lane}`).join(', '),
+  );
+  await rayClick(elementPosition('menu-panel', 'row-rivals-0'));
   await rayClick(elementPosition('menu-panel', 'row-mode-2'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-time-trial-menu.png'], {});
   evalInApp('(window.__trial.clear(), true)');

@@ -86,13 +86,12 @@ const OVER_LIP = 0.3;
 const FLOOR_SECONDS = 2;
 /** How far in from the table's edge it is put, m. */
 const EDGE_INSET = LIP.thickness + 0.1;
-/** Computer cars, and anyone's with the setting on, go back by themselves after this long, s. */
+/** The computer car, and anyone's with the setting on, goes back by themselves after this long, s. */
 const AUTO_RETURN_SECONDS = 5;
 /** The track's surface at level 0, m. */
 const TRACK_TOP = TABLE.height + TRACK_THICKNESS;
-/** The nose of a car on the grid stops this far behind the start line, m, and the second row this far behind the first. */
+/** The nose of a car on the grid stops this far behind the start line, m. */
 const GRID_GAP = 0.03;
-const GRID_ROW = 0.21;
 /** The throttle hand feels the slide from here, radians (about 5 degrees), in pulses this often, s. */
 const FEEL_FROM = 0.09;
 const FEEL_EVERY = 0.05;
@@ -107,8 +106,8 @@ const MOST_AHEAD = 0.4;
 const CORRECT_TIME = 0.09;
 /** Two cars that have just knocked don't knock again for this long, s, unless pressed together. */
 const KNOCK_EVERY = 0.12;
-/** The two computer cars' race numbers. They drive the same type of car as the player who runs them. */
-const COMPUTER_NUMBERS = [27, 51] as const;
+/** The computer car's race number. It is the same type of car as the player's. */
+const COMPUTER_NUMBER = 27;
 /** The practice opponent's share of the limit. */
 const BOT_SHARE = 0.8;
 /** It puts the player's car back after this long, s. */
@@ -179,11 +178,11 @@ interface FleetCar extends CarView {
 export const bump = { count: 0, at: new Vector3(), strength: 0 };
 
 /**
- * The slot cars (docs/driving.md, docs/racing.md): this player's, the
- * opponent's and up to two computer cars.
+ * The slot cars (docs/driving.md, docs/racing.md): this player's, and
+ * the opponent's or, when playing alone, a computer car. Two at most.
  *
  * Each driver's own page runs their car, so the throttle answers at once and
- * a crash is always one they felt; the host runs the computer cars. The
+ * a crash is always one they felt. The
  * other page is sent each car's lane, distance, speed, slide and throttle 45
  * times a second and runs the same physics on from there, so the car is
  * drawn where it is now rather than where it was. The host alone works out
@@ -245,13 +244,13 @@ export class SlotCarSystem extends createSystem({}) {
     this.arrow = createChangeArrow();
     this.world.createTransformEntity(this.ghost);
     this.world.createTransformEntity(this.arrow);
-    // Each car first belongs to its driver: the guest's to the guest, the rest to the host.
+    // Each car first belongs to its driver: the guest's to the guest.
     this.ownership = new Ownership(
       MAX_CARS,
       (event) => {
         if (netLink.connected) netLink.sendEvent({ ...event, t: `car-${event.t}` });
       },
-      [HOST, GUEST, HOST, HOST],
+      [HOST, GUEST],
     );
 
     const events: Record<string, (e: Record<string, unknown>) => void> = {
@@ -288,14 +287,14 @@ export class SlotCarSystem extends createSystem({}) {
     this.checkSession();
     const mine = this.cars[this.me];
     mine.car.magnet = raceInfo.magnet ?? settings.magnet;
-    if (netLink.isHost) this.cars[2].car.magnet = this.cars[3].car.magnet = settings.magnet;
+    if (!netLink.connected) this.cars[1].car.magnet = settings.magnet;
     this.chooseLooks();
     this.readThrottle(mine);
     netLink.throttle = mine.throttle;
     this.grabOrLetGo();
     for (const c of this.cars) {
       if (!c.active) continue;
-      if (settings.bot && c.id < 2 && c.id !== this.me) this.helpOut(c, dt);
+      if (settings.bot && netLink.connected && c.id !== this.me) this.helpOut(c, dt);
       if (!this.ownership.owns(c.id)) this.drawRemote(c, now, dt);
       else if (c.place === 'slot') this.drive(c, now, dt);
       else if (c.place === 'held') this.carry(c, dt);
@@ -322,7 +321,7 @@ export class SlotCarSystem extends createSystem({}) {
     mesh.position.set(id, PARKED_Y, 0);
     mesh.visible = false;
     const entity = this.world.createTransformEntity(mesh);
-    const car = new SlotCar(course.track.lanes[id & 1]);
+    const car = new SlotCar(course.track.lanes[id]);
     entity.addComponent(Grabbed);
     const shadow = createCarShadow();
     const ring = createCrashRing();
@@ -500,7 +499,7 @@ export class SlotCarSystem extends createSystem({}) {
 
   // --- Who is here ----------------------------------------------------------
 
-  /** Joining or leaving a lobby, or a change in the computer cars. */
+  /** Joining or leaving a lobby, or turning the computer car on or off. */
   private checkSession(): void {
     const joined = netLink.connected;
     const key = !joined ? 'solo' : netLink.isHost ? 'host' : 'guest';
@@ -508,6 +507,8 @@ export class SlotCarSystem extends createSystem({}) {
       this.session = key;
       this.letGoOfAll();
       this.ownership.reset(key === 'guest' ? GUEST : HOST);
+      // Alone, the second car is a computer car, and this page runs it.
+      if (!joined) this.ownership.give(1, HOST);
       this.me = key === 'guest' ? 1 : 0;
       for (const c of this.cars) {
         c.driver = null;
@@ -521,20 +522,13 @@ export class SlotCarSystem extends createSystem({}) {
       for (let id = 0; id < MAX_CARS; id++) this.setActive(id, false);
       return;
     }
-    const rivals = settings.mode === 'trial' ? 0 : settings.rivals;
     this.setActive(0, true);
-    this.setActive(1, joined);
-    if (key !== 'guest') {
-      this.setActive(2, rivals > 0);
-      this.setActive(3, rivals > 1);
-    } else {
-      // The host's computer cars show while its packets about them come in.
-      const now = performance.now();
-      for (let id = 2; id < MAX_CARS; id++) {
-        const c = this.cars[id];
-        if (c.active && !(now - c.heardAt < 3000)) this.setActive(id, false);
-      }
-    }
+    this.setActive(1, joined || (settings.rivals > 0 && settings.mode !== 'trial'));
+  }
+
+  /** Whether car `id` is the computer car: the other car when there is no opponent. */
+  private isComputer(id: number): boolean {
+    return id === 1 && !netLink.connected;
   }
 
   private setActive(id: number, on: boolean): void {
@@ -555,25 +549,22 @@ export class SlotCarSystem extends createSystem({}) {
     }
   }
 
-  /** Dress every car: a player's in their colour, model and number, computer cars in the host's model and colours nobody has. */
+  /** Dress every car: a player's in their colour, model and number, the computer car in the player's model and the next colour. */
   private chooseLooks(): void {
     const mine = playerLook.color;
-    const theirs = netLink.connected ? playerLook.opponent : -1;
-    let spare = 0;
+    const theirs = playerLook.opponent;
     for (const c of this.cars) {
       const own = c.id === this.me;
       let index = own ? mine : theirs;
       let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar);
       let number = own ? settings.number : playerLook.opponentNumber;
-      if (c.id > 1) {
-        while (spare === mine || spare === theirs || (mine === theirs && spare === (mine + 1) % PLAYER_COLORS.length)) spare++;
-        index = spare++;
-        model = this.me === 0 ? myCar() : carIn(settings.style, playerLook.opponentCar);
-        number = COMPUTER_NUMBERS[c.id - 2];
-        if (number === settings.number || (theirs >= 0 && number === playerLook.opponentNumber)) number++;
+      if (this.isComputer(c.id)) {
+        index = mine + 1;
+        model = myCar();
+        number = COMPUTER_NUMBER + (settings.number === COMPUTER_NUMBER ? 1 : 0);
       } else if (index < 0) continue;
       // Both the same colour: the guest's car takes the next one, on both pages.
-      if (c.id === 1 && mine === theirs) index++;
+      else if (c.id === 1 && mine === theirs) index++;
       const paint = PLAYER_COLORS[index % PLAYER_COLORS.length];
       const { magnet } = c.car;
       const { look } = c;
@@ -630,10 +621,10 @@ export class SlotCarSystem extends createSystem({}) {
     this.gridded++;
   }
 
-  /** Two rows of two behind the line, each car in the lane its number gives it. */
+  /** Side by side behind the line, always in different lanes. They may share one later, by changing lanes. */
   private gridCar(c: FleetCar): void {
-    const lane = (c.id & 1) ^ (this.swapped ? 1 : 0);
-    const behind = GRID_GAP + (c.car.spec.size.length / 2 - c.car.spec.size.pin) + (c.id >> 1) * GRID_ROW;
+    const lane = c.id ^ (this.swapped ? 1 : 0);
+    const behind = GRID_GAP + (c.car.spec.size.length / 2 - c.car.spec.size.pin);
     this.intoSlot(c, lane, course.track.lanes[lane].distanceAt(LINE_AT - behind));
   }
 
@@ -680,15 +671,15 @@ export class SlotCarSystem extends createSystem({}) {
     return throttle;
   }
 
-  /** The race's say: no power on the grid for computer cars, after a jump start, or while the opponent is away. */
+  /** The race's say: no power on the grid for a computer car, after a jump start, or while the opponent is away. */
   private powered(c: FleetCar, now: number, computer: boolean): boolean {
     if (raceInfo.held || now < raceInfo.cutUntil[c.id]) return false;
-    // A computer driver takes a moment to react, each its own.
-    return !(computer && raceInfo.phase !== 'open' && now < raceInfo.goAt + 160 + 70 * c.id);
+    // A computer driver takes a moment to react.
+    return !(computer && raceInfo.phase !== 'open' && now < raceInfo.goAt + 230);
   }
 
   private drive(c: FleetCar, now: number, dt: number): void {
-    const computer = c.id > 1;
+    const computer = this.isComputer(c.id);
     if (computer) {
       const skill = SKILLS[settings.skill];
       c.throttle = this.drivenBy(c, skill.share, skill.mistakes);
@@ -962,10 +953,10 @@ export class SlotCarSystem extends createSystem({}) {
     else c.entity.removeComponent(Grabbed);
   }
 
-  /** A car over the lip comes back to the table; a computer car, or anyone's with the setting on, goes back by itself. */
+  /** A car over the lip comes back to the table; the computer car, or anyone's with the setting on, goes back by itself. */
   private watchLoose(c: FleetCar, dt: number): void {
     c.looseFor += dt;
-    const byItself = c.id > 1 || (c.id === this.me && (settings.autoReturn || settings.bot));
+    const byItself = this.isComputer(c.id) || (c.id === this.me && (settings.autoReturn || settings.bot));
     if (byItself && c.looseFor > (settings.bot ? AUTO_RETURN_SECONDS / 2 : AUTO_RETURN_SECONDS)) {
       this.returnCar(c);
       return;
