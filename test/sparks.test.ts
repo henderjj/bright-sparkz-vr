@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../src/sim/random.js';
 import { SlotCar, SPIN_OFF } from '../src/sim/slot-car.js';
 import { crackleRate, MAX_SPARKS, SHOWER, sparkIntensity, SparkPool, STREAM, streamRate } from '../src/sim/sparks.js';
-import { createOval } from '../src/sim/track.js';
+import { readyTrack } from '../src/sim/tracks.js';
 
 describe('when a car sparks', () => {
   it('crackles pulling away hard, not on a gentle throttle or at speed', () => {
@@ -19,7 +19,7 @@ describe('when a car sparks', () => {
   });
 
   it('is quiet standing still or cruising', () => {
-    const track = createOval(0, 0);
+    const track = readyTrack(0);
     const car = new SlotCar(track.lanes[0]);
     car.place(track.lanes[0], 0);
     expect(sparkIntensity(car)).toBe(0);

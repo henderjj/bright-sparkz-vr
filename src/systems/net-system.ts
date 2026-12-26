@@ -87,8 +87,8 @@ function loadCrewColor(): number {
   }
 }
 
-/** This player's coat colour, for their own hands (OwnHandsSystem). */
-export const crewLook = { color: 0 };
+/** This player's coat colour, for their own hands (OwnHandsSystem) and car, and the crewmate's as last told. */
+export const crewLook = { color: 0, crew: 1 };
 
 /**
  * How far behind the newest packet to draw the crewmate: long enough that the
@@ -113,6 +113,7 @@ export const FLAG_RIGHT_TRACKED = 2;
 export function holdKindOf(use: string | null): number {
   switch (use) {
     case 'block':
+    case 'car':
       return HoldKind.Block;
     default:
       return HoldKind.None;
@@ -563,6 +564,7 @@ export class NetSystem extends createSystem({}) {
   /** Dress the crewmate in coat colour `index`. */
   private recolorRemote(index: number): void {
     this.remoteColor = index;
+    crewLook.crew = index;
     const swap = (mesh: Mesh, geometry: BufferGeometry) => {
       mesh.geometry.dispose();
       mesh.geometry = geometry;

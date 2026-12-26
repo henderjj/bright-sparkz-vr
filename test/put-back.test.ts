@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from '../src/sim/play-area.js';
-import { acrossTo, slotUnder, type SlotSpot } from '../src/sim/put-back.js';
+import { slotUnder, type SlotSpot } from '../src/sim/put-back.js';
 import { CAR } from '../src/sim/slot-car.js';
-import { createOval, createTrackPoint, TRACK_THICKNESS } from '../src/sim/track.js';
+import { createTrackPoint, TRACK_THICKNESS } from '../src/sim/track.js';
+import { readyTrack } from '../src/sim/tracks.js';
 
-const track = createOval(TABLE.x, TABLE.z);
+const track = readyTrack(0);
 const OFF = 3;
 
 /** Hold a car over lane `lane` at `distance`, moved `side` m left, `up` m up and turned `turn` from the lane. */
@@ -17,7 +18,7 @@ function held(lane: number, distance: number, { side = 0, up = 0.02, turn = 0, r
   const z = p.z + Math.sin(p.yaw) * side - fz * CAR.pin;
   const out: SlotSpot = { lane: -1, distance: 0 };
   const y = TABLE.height + TRACK_THICKNESS + CAR.height / 2 + up;
-  return slotUnder(track, x, y, z, fx, fz, roof, 0, OFF, out) ? out : null;
+  return slotUnder(track, x, y, z, fx, fz, roof, track.lanes[0].progress(OFF), out) ? out : null;
 }
 
 describe('putting a car back', () => {
@@ -43,8 +44,23 @@ describe('putting a car back', () => {
   });
 
   it('can go in the other lane, level with the ring', () => {
-    const beside = acrossTo(track.lanes[0], OFF, track.lanes[1]);
+    const beside = track.lanes[1].distanceAt(track.lanes[0].progress(OFF));
     expect(held(1, beside - 0.1)).toMatchObject({ lane: 1 });
     expect(held(1, beside + 0.06)).toBeNull();
+  });
+
+  it('tells the bridge from the road under it by the height the car is held at', () => {
+    const flyover = readyTrack(5);
+    const lane = flyover.lanes[0];
+    const p = createTrackPoint();
+    const spot: SlotSpot = { lane: -1, distance: 0 };
+    let over = 0;
+    for (let d = 0; d < lane.length; d += 0.02) if (lane.at(d, p).y > 0.0899) over ||= d + 0.35;
+    lane.at(over, p);
+    const [fx, fz] = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
+    const y = TABLE.height + TRACK_THICKNESS + CAR.height / 2 + 0.02;
+    const at = lane.progress(over);
+    expect(slotUnder(flyover, p.x - fx * CAR.pin, y + 0.09, p.z - fz * CAR.pin, fx, fz, 1, at, spot)).toBe(true);
+    expect(slotUnder(flyover, p.x - fx * CAR.pin, y, p.z - fz * CAR.pin, fx, fz, 1, at, spot)).toBe(false);
   });
 });

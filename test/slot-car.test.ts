@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { cornerSpeed, HYPERCAR, type MagnetKind, SlotCar, throttleFromTrigger } from '../src/sim/slot-car.js';
-import { createOval, createTrackPoint, RADIUS, Track } from '../src/sim/track.js';
+import { chainsOf, layChain, type SectionKind } from '../src/sim/layout.js';
+import { createTrackPoint, RADIUS, type Run, Track } from '../src/sim/track.js';
+import { readyTrack } from '../src/sim/tracks.js';
+
+const createOval = () => readyTrack(0);
+const loop = (words: string[]) => new Track(chainsOf(layChain(words, 0))[0].runs, true);
 
 /** A ring of eight 45° bends whose centre line has `radius`. */
-const ring = (radius: number, turn = 1) =>
-  new Track(
-    Array.from({ length: 8 }, () => ({ kind: 'curve' as const, radius, angle: (turn * Math.PI) / 4 })),
-    0,
-    0,
-    0,
-  ).centre;
+const ring = (radius: number, turn = 1, bank = false) => {
+  const kind = (['r1', 'r2', 'r3', 'r4'] as SectionKind[])[Object.values(RADIUS).indexOf(radius as never)];
+  return loop(Array.from({ length: kind === 'r4' ? 16 : 8 }, () => `${kind}:${turn > 0 ? 'L' : 'R'}${bank ? 'b' : ''}`)).centre;
+};
 
 /** Already going round the ring at `speed`, settled. */
 function circling(radius: number, speed: number, magnet: MagnetKind, turn = 1): SlotCar {
   const car = new SlotCar(ring(radius, turn));
   car.magnet = magnet;
-  car.place(car.lane, 0);
+  car.place(car.path, 0);
   car.speed = speed;
   car.turning = (turn * speed) / radius;
   return car;
@@ -42,7 +44,7 @@ describe('corner speeds', () => {
     for (const magnet of ['none', 'standard', 'strong'] as const) {
       const car = new SlotCar(ring(RADIUS.R2));
       car.magnet = magnet;
-      car.place(car.lane, 0);
+      car.place(car.path, 0);
       let slidesAt = 0;
       for (let u = 0; u < 1 && !slidesAt; u += 0.0002) {
         car.update(1 / 90, u);
@@ -110,8 +112,8 @@ describe('sliding and coming off', () => {
     const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'standard') * 1.2;
     const car = circling(RADIUS.R2, speed, 'standard');
     expect(hold(car, speed, 3).stayed).toBe(false);
-    const l = car.launch({ x: 0, z: 0, yaw: 0, vx: 0, vz: 0, spin: 0 });
-    const p = car.lane.at(car.distance, createTrackPoint());
+    const l = car.launch({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0 });
+    const p = car.path.at(car.distance, createTrackPoint());
     const along = -Math.sin(p.yaw) * l.vx - Math.cos(p.yaw) * l.vz;
     expect(along).toBeGreaterThan(speed * 0.6);
     expect(l.spin).toBeGreaterThan(0);
@@ -119,11 +121,12 @@ describe('sliding and coming off', () => {
 });
 
 describe('the motor', () => {
-  const straight = () => new SlotCar(new Track([{ kind: 'straight', length: 100 }], 0, 0, 0).centre);
+  const run: Run = { ...chainsOf(layChain(['straight'], 0))[0].runs[0], length: 100 };
+  const straight = () => new SlotCar(new Track([run], false).centre);
 
   it('pulls hardest from rest and tops out near 5 m/s', () => {
     const car = straight();
-    car.place(car.lane, 0);
+    car.place(car.path, 0);
     car.update(0.1, 1);
     const first = car.speed;
     for (let i = 0; i < 90 * 5; i++) car.update(1 / 90, 1);
@@ -138,21 +141,21 @@ describe('the motor', () => {
   it('brakes harder the faster it is going, and stops', () => {
     const lost = (from: number) => {
       const car = straight();
-      car.place(car.lane, 0);
+      car.place(car.path, 0);
       car.speed = from;
       car.update(0.1, 0);
       return from - car.speed;
     };
     expect(lost(4)).toBeGreaterThan(1.5 * lost(2));
     const car = straight();
-    car.place(car.lane, 0);
+    car.place(car.path, 0);
     car.speed = 3;
     for (let i = 0; i < 90 * 4; i++) car.update(1 / 90, 0);
     expect(car.speed).toBe(0);
   });
 
   it('drives the same at 72, 90 and 10 frames a second', () => {
-    const track = createOval(0, 0);
+    const track = createOval();
     const lap = (fps: number) => {
       const car = new SlotCar(track.lanes[0]);
       car.place(track.lanes[0], 0);
@@ -164,7 +167,7 @@ describe('the motor', () => {
   });
 
   it('can be lapped at a steady part throttle, but not flat out', () => {
-    const track = createOval(0, 0);
+    const track = createOval();
     const laps = (throttle: number, magnet: MagnetKind) => {
       const car = new SlotCar(track.lanes[0]);
       car.magnet = magnet;
@@ -182,5 +185,83 @@ describe('the motor', () => {
     expect(throttleFromTrigger(0.03)).toBe(0);
     expect(throttleFromTrigger(0.5)).toBeCloseTo(0.5, 1);
     expect(throttleFromTrigger(0.98)).toBe(1);
+  });
+});
+
+describe('hills, banks and lane changes', () => {
+  const drive = (car: SlotCar, throttle: number, seconds: number): boolean => {
+    for (let i = 0; i < seconds * 90; i++) if (!car.update(1 / 90, throttle)) return false;
+    return true;
+  };
+
+  it("match the design's table on a 10 degree bank", () => {
+    const at = (r: number, m: MagnetKind) => cornerSpeed(r, HYPERCAR, m, Math.PI / 18);
+    const table = [
+      [at(RADIUS.R2, 'none'), 2.1],
+      [at(RADIUS.R2, 'standard'), 2.5],
+      [at(RADIUS.R3, 'none'), 2.6],
+      [at(RADIUS.R3, 'standard'), 3],
+    ];
+    for (const [speed, designed] of table) expect(Math.abs(speed - designed)).toBeLessThan(0.07);
+  });
+
+  it('a banked bend holds a speed that throws the car off a flat one', () => {
+    const words = (b: string) => ['start', ...Array<string>(4).fill(`r3:L${b}`), 'straight', ...Array<string>(4).fill(`r3:L${b}`)];
+    const survives = (b: string) => {
+      const track = loop(words(b));
+      const car = new SlotCar(track.lanes[0]);
+      car.place(track.lanes[0], 0);
+      car.speed = 2.9;
+      for (let i = 0; i < 40; i++) if (!car.update(1 / 90, 2.9 / HYPERCAR.topSpeed + 0.06)) return false;
+      return true;
+    };
+    expect(survives('')).toBe(false);
+    expect(survives('b')).toBe(true);
+  });
+
+  it('slows up a ramp, gains going down, and stays parked on one', () => {
+    const hill = new Track(chainsOf(layChain(['straight', 'ramp:U', 'ramp:U', 'ramp:U', 'straight'], 0))[0].runs, false);
+    const flat = new Track(chainsOf(layChain(Array<string>(5).fill('straight'), 0))[0].runs, false);
+    const speedAfter = (track: Track) => {
+      const car = new SlotCar(track.lanes[0]);
+      car.place(track.lanes[0], 0);
+      car.speed = 2;
+      drive(car, 0.4, 0.5);
+      return car.speed;
+    };
+    expect(speedAfter(hill)).toBeLessThan(speedAfter(flat) - 0.05);
+    const parked = new SlotCar(hill.lanes[0]);
+    parked.place(hill.lanes[0], 0.8);
+    drive(parked, 0, 1);
+    expect(parked.distance).toBeCloseTo(0.8, 9);
+  });
+
+  it('crosses at a lane changer only when asked, and at a lane swap every lap', () => {
+    const bowl = readyTrack(1);
+    const car = new SlotCar(bowl.lanes[0]);
+    car.place(bowl.lanes[0], 0);
+    drive(car, 0.3, 2);
+    expect(car.path.id).toBe(0);
+    car.place(bowl.lanes[0], 0);
+    car.change = true;
+    drive(car, 0.3, 2);
+    expect(car.path.id).toBe(1);
+    expect(car.change).toBe(false);
+    expect(car.gaps).toBe(2);
+
+    const peanut = readyTrack(2);
+    const other = new SlotCar(peanut.lanes[0]);
+    other.place(peanut.lanes[0], 0);
+    let laps = 0;
+    const lanes: number[] = [];
+    for (let i = 0; i < 90 * 30 && laps < 3; i++) {
+      const before = other.progress;
+      expect(other.update(1 / 90, 0.27)).toBe(true);
+      if (other.progress < before - 1) {
+        laps++;
+        lanes.push(other.path.id);
+      }
+    }
+    expect(lanes).toEqual([1, 0, 1]);
   });
 });

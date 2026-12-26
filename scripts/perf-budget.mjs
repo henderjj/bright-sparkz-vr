@@ -39,6 +39,12 @@ const UPDATE = process.argv.includes('--update');
 const SCENES = [
   { name: 'start', setup: null },
   { name: 'play', setup: "window.__startScreen.click('start-solo')" },
+  // The most there is to draw: the longest track, both computer cars, all three driving.
+  {
+    name: 'race',
+    setup:
+      "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__settings.rivals = 2; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
+  },
 ];
 
 /** What is counted, and what each means, for the report. */

@@ -24,6 +24,55 @@ const onOff = (s: boolean) => (s ? '1' : '0');
  */
 export const LIVE_ITEMS: readonly LiveItem[] = [
   {
+    key: 'mode',
+    label: 'Driving',
+    options: [
+      ['free', 'Free running'],
+      ['race', 'Race'],
+    ],
+    current: (s) => s.mode,
+  },
+  {
+    key: 'laps',
+    label: 'Laps',
+    options: [
+      ['5', '5'],
+      ['10', '10'],
+      ['25', '25'],
+      ['50', '50'],
+    ],
+    current: (s) => String(s.laps),
+  },
+  {
+    key: 'halves',
+    label: 'Lanes',
+    options: [
+      ['0', 'Keep yours'],
+      ['1', 'Swap halfway'],
+    ],
+    current: (s) => onOff(s.halves),
+  },
+  {
+    key: 'rivals',
+    label: 'Computer cars',
+    options: [
+      ['0', 'None'],
+      ['1', 'One'],
+      ['2', 'Two'],
+    ],
+    current: (s) => String(s.rivals),
+  },
+  {
+    key: 'skill',
+    label: 'They drive',
+    options: [
+      ['easy', 'Easy'],
+      ['medium', 'Medium'],
+      ['hard', 'Hard'],
+    ],
+    current: (s) => s.skill,
+  },
+  {
     key: 'magnet',
     label: 'Magnet',
     options: [
@@ -154,5 +203,13 @@ export function changeSetting(item: LiveItem, value: string): void {
   console.info(`[Settings] ${item.key} = ${value}`);
   for (const listener of listeners) {
     listener(item.key);
+  }
+}
+
+/** Take over settings the crewmate chose, for this visit only, and tell the systems and the menu. */
+export function adoptSettings(chosen: Partial<Settings>): void {
+  Object.assign(settings, chosen);
+  for (const key of Object.keys(chosen) as (keyof Settings)[]) {
+    for (const listener of listeners) listener(key);
   }
 }

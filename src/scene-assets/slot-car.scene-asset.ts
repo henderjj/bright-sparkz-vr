@@ -214,6 +214,25 @@ export function createCrashRing(): Mesh {
   return mesh;
 }
 
+/** The arrow over a car set to change lane at the next changer, pointing along -Z. */
+export function createChangeArrow(): Mesh {
+  const parts: Part[] = [
+    {
+      geometry: new CylinderGeometry(0, 0.014, 0.022, 4)
+        .rotateY(Math.PI / 4)
+        .scale(1, 1, 0.4)
+        .rotateX(-Math.PI / 2),
+      color: 0xffc23c,
+      position: [0, 0, -0.022],
+    },
+    { geometry: new BoxGeometry(0.009, 0.005, 0.024), color: 0xffc23c },
+  ];
+  const mesh = new Mesh(mergeParts(parts), new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  mesh.name = 'Change Arrow';
+  mesh.visible = false;
+  return mesh;
+}
+
 /** A soft dark patch under the car, in place of a real shadow. Black at the middle fading to nothing at the rim. */
 export function createCarShadow(): Mesh {
   return softPatch('Car Shadow', CAR.width * 0.85, CAR.length * 0.68, [0, 0, 0, 0.6], false);

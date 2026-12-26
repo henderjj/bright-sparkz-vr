@@ -15,10 +15,12 @@ import { OwnHandsSystem } from './systems/own-hands-system.js';
 import { patchPanelUiScan } from './systems/panel-ui-scan.js';
 import { PerfHudSystem } from './systems/perf-hud-system.js';
 import { PlatformSystem } from './systems/platform-system.js';
+import { RaceSystem } from './systems/race-system.js';
 import { RoomWalkSystem } from './systems/room-walk-system.js';
 import { SlotCarSystem } from './systems/slot-car-system.js';
 import { SparkSystem } from './systems/spark-system.js';
 import { StartScreenSystem } from './systems/start-screen-system.js';
+import { TrackSystem } from './systems/track-system.js';
 import { ThrowablesSystem } from './systems/throwables-system.js';
 
 // On a two-GPU PC, start on the graphics card Link uses (src/gpu-preference.ts).
@@ -45,7 +47,10 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   world.registerSystem(CrewStatusSystem);
   // Systems that hold a hand (handUse) go before the throwables, which skip hands already holding something.
   // After NetSystem, which knows this player's colour.
+  // The track first, for the cars on it; the race last, as it counts where they have got to.
+  world.registerSystem(TrackSystem);
   world.registerSystem(SlotCarSystem);
+  world.registerSystem(RaceSystem);
   world.registerSystem(SparkSystem);
   world.registerSystem(ThrowablesSystem);
   // After the systems it drives; their scripted hands are functions of time, so a frame late costs nothing.

@@ -25,20 +25,24 @@ How it should look and work (each rule fixed something a headset playtest found 
 - **Show things as what they are.** Coat colours are round swatches with a ring round the one you wear. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
 - **Numbers step.** Character height is **−** and **+** in 5 cm steps (1.40 to 2.00 m) with a **Your own** button.
 - **Changes apply at once and are kept** in the browser. Settings that need a reload stay on the page's Start-up settings.
-- **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level. One panel, no pages; past about a dozen rows, add tabs along the top.
+- **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level. One panel, with its rows on five pages picked by tabs along the top: Race, Track, Car, You and View.
 
 | Group | Row | Choices |
 | --- | --- | --- |
 | Crew (only in a crew) | My microphone | On, Muted |
 | Crew | Crewmate's voice | On, Muted (for you only) |
+| Race | Driving | Free running, Race |
+| Race | Laps, Lanes, Computer cars, They drive | see [racing.md](racing.md); shown when they apply |
+| Race | Start the race (or Back to the grid), Stop the race | For everyone |
+| Race, Practice | Your car | Knock it off, Put it back |
+| Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
+| Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
 | You | Coat colour | Eight swatches |
 | You | Playing | Standing, Seated (seated lifts your view to 1.45 m eye height) |
 | You | Character height | − and + in 5 cm steps, Your own |
-| Sound and view | Perf HUD (X) | On, Off |
-| Sound and view | Frame rate (Hz) | 72, 80, 90, 120 |
-| Sound and view | Foveation | Off, Half, Full |
-| Game | Restart | Score to nought, blocks back on the table, for both players |
-| Practice | Back on the table | The blocks back on the table, for both players |
+| View | Perf HUD (X) | On, Off |
+| View | Frame rate (Hz) | 72, 80, 90, 120 |
+| View | Foveation | Off, Half, Full |
 
 Below them, **Back to start screen** leaves any crew and shows the start screen, and **Exit VR** ends the session.
 

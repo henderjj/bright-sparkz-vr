@@ -7,8 +7,9 @@ One trigger is the whole car. Too slow loses the race, too fast puts you on the 
 - **Throttle:** the right trigger (or the left, a menu setting). Letting go brakes, as a real set does. The controller vibrates more strongly as the tail slides.
 - **Crash:** over the limit the tail swings out. Past 45°, or when the guide pin takes too much sideways force, the car leaves the slot with the speed and spin it had and becomes an ordinary physics object.
 - **Put it back:** a ring marks where it came off. Pick the car up with either grip, hold it over a slot near the ring until a green ghost car shows, and let go. The ghost turns the car to face the right way.
+- **Change lane:** press A (X when the left hand has the throttle) and the car crosses at the next lane changer ([track-sections.md](track-sections.md)). An arrow over the car shows it will.
 - **Over the lip:** a car on the floor comes back to the nearest table edge after two seconds.
-- **On a page without a headset:** hold the up arrow to drive and press Backspace to put the car back.
+- **On a page without a headset:** hold the up arrow to drive and press Backspace to put the car back. The left or right arrow asks for a lane change.
 
 ## Numbers
 

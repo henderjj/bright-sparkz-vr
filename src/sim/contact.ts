@@ -1,0 +1,158 @@
+import { CAR, GYRATION } from './slot-car.js';
+
+/**
+ * Two slot cars touching, engine-free (docs/racing.md). Cars in the slot
+ * aren't physics bodies, so the host works out what a knock does to each:
+ * a change of speed along its slot, a kick to its tail, and whether it is
+ * knocked clean out.
+ */
+
+/** A car as the contact check sees it: the middle of its body, the way it faces and how it moves. */
+export interface CarBody {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vz: number;
+  mass: number;
+}
+
+/** What a knock does to one car. */
+export interface Knock {
+  /** Change of speed along its slot, m/s. */
+  along: number;
+  /** Change of how fast its body turns, radians/s. */
+  kick: number;
+  /** Moved back along its slot to stop two cars overlapping, m. */
+  back: number;
+  /** Knocked out of the slot. */
+  off: boolean;
+}
+
+export interface Contact {
+  a: Knock;
+  b: Knock;
+  /** Where they touch, and how hard, m/s. */
+  x: number;
+  y: number;
+  z: number;
+  strength: number;
+}
+
+const HALF_WIDTH = CAR.width / 2;
+const HALF_LENGTH = CAR.length / 2;
+/** How bouncy a knock is. */
+const BOUNCE = 0.25;
+/** A sideways knock that lifts the pin out of the slot, m/s. */
+export const KNOCK_OFF = 1;
+/** Cars touching more gently than this just lean on each other, m/s. */
+export const GENTLE = 0.08;
+/** How much of a sideways knock swings the tail: the tyres take the rest. */
+const TAIL = 0.5;
+
+/** How hard a shove from behind in a bend swings the front car's tail, radians/s for each m/s. */
+const SHOVE = 5;
+
+function createKnock(): Knock {
+  return { along: 0, kick: 0, back: 0, off: false };
+}
+export function createContact(): Contact {
+  return { a: createKnock(), b: createKnock(), x: 0, y: 0, z: 0, strength: 0 };
+}
+
+/** How far a car's outline reaches along the direction (nx, nz). */
+function reach(yaw: number, nx: number, nz: number): number {
+  const forward = Math.abs(-Math.sin(yaw) * nx - Math.cos(yaw) * nz);
+  const side = Math.abs(-Math.cos(yaw) * nx + Math.sin(yaw) * nz);
+  return forward * HALF_LENGTH + side * HALF_WIDTH;
+}
+
+const spot = { x: 0, z: 0, n: 0 };
+/** Add the corners of `a` that lie within `b` to `spot`. */
+function corners(a: CarBody, b: CarBody): void {
+  const sa = Math.sin(a.yaw);
+  const ca = Math.cos(a.yaw);
+  const sb = Math.sin(b.yaw);
+  const cb = Math.cos(b.yaw);
+  for (let k = 0; k < 4; k++) {
+    const f = k & 1 ? HALF_LENGTH : -HALF_LENGTH;
+    const l = k & 2 ? HALF_WIDTH : -HALF_WIDTH;
+    const x = a.x - sa * f - ca * l;
+    const z = a.z - ca * f + sa * l;
+    const dx = x - b.x;
+    const dz = z - b.z;
+    if (Math.abs(-sb * dx - cb * dz) > HALF_LENGTH || Math.abs(-cb * dx + sb * dz) > HALF_WIDTH) continue;
+    spot.x += x;
+    spot.z += z;
+    spot.n++;
+  }
+}
+
+/** Whether cars `a` and `b` touch; if so, what it does to each, into `out`. */
+export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  if (Math.abs(b.y - a.y) > CAR.height || dx * dx + dz * dz > 0.03) return false;
+  // The direction they overlap least in, from a to b.
+  let depth = Number.POSITIVE_INFINITY;
+  let nx = 0;
+  let nz = 0;
+  for (let k = 0; k < 4; k++) {
+    const yaw = (k < 2 ? a.yaw : b.yaw) + (k & 1 ? Math.PI / 2 : 0);
+    let ax = -Math.sin(yaw);
+    let az = -Math.cos(yaw);
+    const apart = dx * ax + dz * az;
+    if (apart < 0) {
+      ax = -ax;
+      az = -az;
+    }
+    const d = reach(a.yaw, ax, az) + reach(b.yaw, ax, az) - Math.abs(apart);
+    if (d <= 0) return false;
+    if (d < depth) {
+      depth = d;
+      nx = ax;
+      nz = az;
+    }
+  }
+  const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+  const impulse = closing > 0 ? ((1 + (closing > GENTLE ? BOUNCE : 0)) * closing) / (1 / a.mass + 1 / b.mass) : 0;
+  out.strength = Math.max(0, closing);
+  // Where they touch: the corners of each that lie inside the other, or between the two.
+  spot.x = spot.z = spot.n = 0;
+  corners(a, b);
+  corners(b, a);
+  const from = reach(a.yaw, nx, nz) - depth / 2;
+  out.x = spot.n > 0 ? spot.x / spot.n : a.x + nx * from;
+  out.y = (a.y + b.y) / 2;
+  out.z = spot.n > 0 ? spot.z / spot.n : a.z + nz * from;
+  const alongA = -Math.sin(a.yaw) * nx - Math.cos(a.yaw) * nz;
+  const alongB = -Math.sin(b.yaw) * nx - Math.cos(b.yaw) * nz;
+  knock(a, -impulse, nx, nz, out, out.a);
+  knock(b, impulse, nx, nz, out, out.b);
+  // Nose to tail, the one behind stops short.
+  if (Math.abs(alongA) > 0.8 && Math.abs(alongB) > 0.8) {
+    const behind = alongA > 0 ? out.a : out.b;
+    const front = alongA > 0 ? out.b : out.a;
+    behind.back = depth;
+    // In a bend the shove isn't straight along the front car, and swings its tail.
+    const skew = Math.sin(alongA > 0 ? a.yaw - b.yaw : b.yaw - a.yaw);
+    front.kick -= SHOVE * out.strength * skew;
+  }
+  return true;
+}
+
+function knock(car: CarBody, impulse: number, nx: number, nz: number, at: Contact, out: Knock): void {
+  const push = impulse / car.mass;
+  const fx = -Math.sin(car.yaw);
+  const fz = -Math.cos(car.yaw);
+  const forward = (nx * fx + nz * fz) * push;
+  const left = (nx * -Math.cos(car.yaw) + nz * Math.sin(car.yaw)) * push;
+  // Swung about its pin by a push at the point of contact.
+  const rx = at.x - (car.x + fx * CAR.pin);
+  const rz = at.z - (car.z + fz * CAR.pin);
+  out.along = forward;
+  out.kick = (TAIL * push * (rz * nx - rx * nz)) / (CAR.gravity * CAR.gravity + GYRATION * GYRATION);
+  out.back = 0;
+  out.off = Math.abs(left) > KNOCK_OFF;
+}

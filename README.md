@@ -4,7 +4,7 @@ Two-player slot car racing in VR, in the browser. Both players stand at the same
 
 It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Link, from the same URL. It is built with [IWSDK](https://iwsdk.dev) (Immersive Web SDK).
 
-**Where it stands:** you can drive one car on an oval, crash it and put it back by hand. Racing each other, laps, the other track sections and the course editor come next. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
+**Where it stands:** two players and up to two computer cars can race on six ready-made tracks, crash, and put the cars back by hand. The course editor, more cars and the time trial come next. The design is in the [game design document](https://claude.ai/artifact/JP59ozkDTq96XbNiteVuEe), and the build order and progress are in [docs/progress.md](docs/progress.md).
 
 ## What already works
 
@@ -13,7 +13,7 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 - **Getting into VR and into a crew.** An in-VR start screen (play solo, solo with the practice crewmate, start a crew with a four-letter code, join one), a lobby on a Cloudflare Worker that pairs the two browsers, peer-to-peer WebRTC for game data and voice with a TURN relay fallback, the page's own Enter VR and microphone buttons, and handling for a crewmate stepping away, reconnecting or leaving. See [docs/start-and-menu.md](docs/start-and-menu.md) and [lobby/README.md](lobby/README.md).
 - **Bodies and hands.** Low-poly gloves posed from the controllers' trigger, grip and touch sensors (point, fist, flat, thumbs-up) or from tracked hands, hands that lock onto whatever they grip, simple head-and-body avatars in a coat colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
-- **The game menu** in VR: microphone and crewmate mute, coat colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
+- **The game menu** in VR, on five pages: the race, the track, the car, microphone and crewmate mute, coat colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
 - **The practice crewmate**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
 - **Performance tools**: a wrist perf HUD, a per-second perf CSV, a 90 Hz request that falls back to the nearest supported rate, and fixed foveation.
 - **Tests and deployment**: unit tests, a geometry test that catches flicker (z-fighting), a one-player emulated-headset test, a two-player network test with simulated lag, and CI that deploys the game to GitHub Pages and the lobby to Cloudflare on every merge to `main`. See [docs/testing.md](docs/testing.md).
@@ -43,7 +43,8 @@ To play two-player locally, run `npm run lobby` next to `npm run dev`, then open
 
 ## Controls
 
-- **Driving:** the right trigger is the throttle (the menu can swap hands). On a PC page, the up arrow drives and Backspace puts the car back.
+- **Driving:** the right trigger is the throttle (the menu can swap hands). On a PC page, the up arrow drives, left or right changes lane and Backspace puts the car back.
+- **Changing lane:** press A before a blue section (X if the throttle is on the left).
 - **The car:** squeeze a grip near it to pick it up; over a slot near its ring, let go to drop it in.
 - **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The left thumbstick walks and the right snap turns 45°.
 - **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens it in front of you; Y or B closes it. On a PC page, M or the Game menu button. Nothing pauses while it is open.
@@ -66,6 +67,12 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `throttleHand` | right | `left` puts the throttle on the left trigger |
 | `sparks` | full | `full`, `reduced` or `off` |
 | `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
+| `track` | 1 | The track on the table: `1` to `6`, or a share code |
+| `mode` | free | `race` for lights, laps and a finish |
+| `laps` | 10 | Laps in a race |
+| `halves` | 0 | `1` swaps lanes halfway |
+| `rivals` | 0 | Computer cars, 0 to 2 |
+| `skill` | medium | `easy`, `medium` or `hard` computer drivers |
 | `seated` | 0 | `1` plays seated (eyes raised to a standing height) |
 | `height` | 0 | Character height in metres; 0 is your own |
 | `room` | | Crew code to join on load, e.g. `room=KXQT` |

@@ -1,8 +1,11 @@
+import type { SectionKind } from './layout.js';
+
 /**
- * Slot car track, engine-free. A track is a list of pieces with the sizes of
- * real 1:32 plastic track, laid end to end from a start pose; each lane is a
- * chain of straight and curved segments worked out from them, and a car's
- * place is its distance along its lane.
+ * Slot car track, engine-free (docs/track-sections.md). A track is a run of
+ * sections with the sizes of real 1:32 plastic track (src/sim/layout.ts).
+ * Each slot is a path: a chain of straight and curved segments, and a car's
+ * place is its distance along its path. A path has a height, a slope and a
+ * bank as well as a place on the ground.
  *
  * Headings are three.js yaws: 0 faces -Z, positive turns left.
  */
@@ -15,30 +18,69 @@ export const TRACK_THICKNESS = 0.01;
 /** Standard straight length, and curve radii at the track's centre line, m. */
 export const STRAIGHT = 0.35;
 export const RADIUS = { R1: 0.214, R2: 0.37, R3: 0.526, R4: 0.682 } as const;
+/** How far apart the slots come in a squeeze, m: narrower than a car. */
+export const SQUEEZE_SPACING = 0.04;
+/** A banked curve's lean, and how much of the bend it eases in and out over, radians. */
+export const BANK = (10 * Math.PI) / 180;
+const BANK_EASE = Math.PI / 8;
+/** The start line is this far into the start section, m. */
+export const LINE_AT = 0.3;
 
-export type Piece =
-  | { kind: 'straight'; length: number }
-  | { kind: 'curve'; radius: number; /** Radians, positive turns left. */ angle: number };
-
-/** A lane's place on the ground: position, heading and curvature (1/m, positive turning left). */
-export interface TrackPoint {
+/** One section as it is driven through: where it is entered, and its shape from there. */
+export interface Run {
+  /** The layout's id for it. */
+  section: number;
+  kind: SectionKind;
   x: number;
   z: number;
   yaw: number;
-  curvature: number;
+  /** 1 turns left, -1 right. */
+  turn: number;
+  /** Bends: centre-line radius, m, and how far it turns, radians (0: straight on). */
+  radius: number;
+  angle: number;
+  /** Straights: m. */
+  length: number;
+  /** Height of its two ends above level 0, m. */
+  from: number;
+  to: number;
+  bank: boolean;
+  /** The second road through a crossroads. */
+  second: boolean;
 }
 
-interface Segment {
+/** A place on a path. */
+export interface TrackPoint {
+  x: number;
+  /** Height of the track's surface above level 0, m. */
+  y: number;
+  z: number;
+  yaw: number;
+  /** 1/m, positive turning left. */
+  curvature: number;
+  /** Climbing, radians. */
+  pitch: number;
+  /** Leaning into the bend, radians: positive leans left. */
+  bank: number;
+}
+
+export interface Segment {
   start: number;
   length: number;
   x: number;
   z: number;
   yaw: number;
   curvature: number;
+  /** m left of the centre line. */
+  offset: number;
+  /** Which run it is in, and what part of the run (0 to 1) it covers. */
+  run: number;
+  u0: number;
+  u1: number;
 }
 
 export function createTrackPoint(): TrackPoint {
-  return { x: 0, z: 0, yaw: 0, curvature: 0 };
+  return { x: 0, y: 0, z: 0, yaw: 0, curvature: 0, pitch: 0, bank: 0 };
 }
 
 /** The signed difference a - b between two angles, in -π to π. */
@@ -47,159 +89,429 @@ export function angleDifference(a: number, b: number): number {
   return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
 }
 
-/** One path along the track, `offset` m to the left of its centre line. */
-export class Lane {
+/** What a run adds to the plan: heights, slopes at its ends, bank, and where it starts along the centre line. */
+interface Profile {
+  length: number;
+  start: number;
+  y0: number;
+  y1: number;
+  /** Slopes at its two ends, m a run length. */
+  m0: number;
+  m1: number;
+  /** Banked: how far into the banked bend it starts, how far the whole bend turns, radians. */
+  bankFrom: number;
+  bankTotal: number;
+  turn: number;
+  angle: number;
+}
+
+function smooth(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+function bankAt(p: Profile, u: number): number {
+  if (p.bankTotal === 0) return 0;
+  const into = p.bankFrom + u * p.angle;
+  return p.turn * BANK * smooth(into / BANK_EASE) * smooth((p.bankTotal - into) / BANK_EASE);
+}
+
+function heightAt(p: Profile, u: number, offset: number): number {
+  let y = p.y0;
+  if (p.y1 !== p.y0 || p.m0 !== 0 || p.m1 !== 0) {
+    const u2 = u * u;
+    const u3 = u2 * u;
+    y = (2 * u3 - 3 * u2 + 1) * p.y0 + (u3 - 2 * u2 + u) * p.m0 + (3 * u2 - 2 * u3) * p.y1 + (u3 - u2) * p.m1;
+  }
+  // The inside edge of a banked bend stays down; the rest rises from it.
+  const bank = bankAt(p, u);
+  return bank === 0 ? y : y + (TRACK_WIDTH / 2 - p.turn * offset) * Math.sin(Math.abs(bank));
+}
+
+/** Where a car goes at the end of a path. */
+export interface Next {
+  path: Path;
+  at: number;
+}
+
+/** One way along the track: a lane, the centre line, or the crossing in a lane changer. */
+export class Path {
   readonly segments: Segment[] = [];
-  readonly length: number;
+  length = 0;
+  next: Next | null = null;
 
   constructor(
-    pieces: readonly Piece[],
-    startX: number,
-    startZ: number,
-    startYaw: number,
-    readonly offset: number,
-  ) {
-    let yaw = startYaw;
-    let x = startX - Math.cos(yaw) * offset;
-    let z = startZ + Math.sin(yaw) * offset;
-    let start = 0;
-    for (const piece of pieces) {
-      let length: number;
-      let curvature = 0;
-      if (piece.kind === 'straight') {
-        length = piece.length;
-      } else {
-        const turn = Math.sign(piece.angle);
-        // The lane on the inside of the bend is tighter.
-        const radius = piece.radius - turn * offset;
-        length = radius * Math.abs(piece.angle);
-        curvature = turn / radius;
-      }
-      const segment = { start, length, x, z, yaw, curvature };
-      this.segments.push(segment);
-      const end = createTrackPoint();
-      along(segment, length, end);
-      x = end.x;
-      z = end.z;
-      yaw = end.yaw;
-      start += length;
-    }
-    this.length = start;
-  }
+    readonly track: Track,
+    /** Its number, the same on every page: lanes 0 and 1, then the crossings. */
+    readonly id: number,
+  ) {}
 
-  /** `distance` brought into 0 to the lane's length. */
+  /** `distance` brought into 0 to the path's length. */
   wrap(distance: number): number {
     const d = distance % this.length;
     return d < 0 ? d + this.length : d;
   }
 
-  /** The lane at `distance` m along it (any number of laps), into `out`. */
-  at(distance: number, out: TrackPoint): TrackPoint {
-    const d = this.wrap(distance);
+  private segmentAt(d: number): number {
     const segments = this.segments;
-    let i = 0;
-    while (i < segments.length - 1 && d >= segments[i + 1].start) i++;
-    along(segments[i], d - segments[i].start, out);
+    let low = 0;
+    let high = segments.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (segments[mid].start <= d) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  }
+
+  /** The path at `distance` m along it (wrapped), into `out`. */
+  at(distance: number, out: TrackPoint): TrackPoint {
+    const d = distance >= 0 && distance <= this.length ? distance : this.wrap(distance);
+    const s = this.segments[this.segmentAt(d)];
+    return this.track.along(s, d - s.start, out);
+  }
+
+  /** How far along the lap `distance` is, m along the centre line from the start section. */
+  progress(distance: number): number {
+    const d = distance >= 0 && distance <= this.length ? distance : this.wrap(distance);
+    const s = this.segments[this.segmentAt(d)];
+    const u = s.u0 + ((d - s.start) / s.length) * (s.u1 - s.u0);
+    return this.track.progressAt(s.run, u);
+  }
+
+  /** The distance along this path of the place `progress` m along the centre line (for lanes, which cover the whole lap). */
+  distanceAt(progress: number): number {
+    const p = this.track.wrapLap(progress);
+    for (const s of this.segments) {
+      const from = this.track.progressAt(s.run, s.u0);
+      const to = this.track.progressAt(s.run, s.u1);
+      if (p <= to + 1e-9) return s.start + s.length * Math.max(0, Math.min(1, (p - from) / (to - from)));
+    }
+    return this.length;
+  }
+
+  /** How far through its section `distance` is, 0 to 1. */
+  through(distance: number): number {
+    const s = this.segments[this.segmentAt(distance)];
+    return s.u0 + ((distance - s.start) / s.length) * (s.u1 - s.u0);
+  }
+
+  /** The kind of section at `distance`. */
+  kindAt(distance: number): SectionKind {
+    const d = this.wrap(distance);
+    return this.track.runs[this.segments[this.segmentAt(d)].run].kind;
+  }
+}
+
+/** A place where a car whose driver asked for it changes lane. */
+export interface Crossing {
+  from: number;
+  /** Where it leaves that lane. */
+  at: number;
+  path: Path;
+}
+
+const scratch = createTrackPoint();
+
+export class Track {
+  /** The centre line, for building the model. */
+  readonly centre: Path;
+  /** The two slots: 0 on the right of the direction of travel at the start, 1 on the left. */
+  readonly lanes: readonly [Path, Path];
+  /** Lanes, then crossings, by id. */
+  readonly paths: Path[];
+  readonly crossings: Crossing[] = [];
+  /** Lap length along the centre line, m. */
+  readonly lap: number;
+  /** How far the last end misses the first, m. The gap is spread along the loop. */
+  readonly gap: number;
+  /** Some of it climbs or leans. */
+  readonly hilly: boolean;
+  private readonly profiles: Profile[] = [];
+  private driftX = 0;
+  private driftZ = 0;
+
+  constructor(
+    readonly runs: readonly Run[],
+    readonly closed: boolean,
+  ) {
+    this.hilly = runs.some((r) => r.from !== r.to || r.bank);
+    this.profile();
+    const last = this.profiles[this.profiles.length - 1];
+    this.lap = last ? last.start + last.length : 0;
+    this.centre = new Path(this, -1);
+    const right = new Path(this, 0);
+    const left = new Path(this, 1);
+    this.lanes = [right, left];
+    this.paths = [right, left];
+    // Laid end to end from the first section, so a small gap at the closing joint shows only at the very end.
+    let x = runs[0]?.x ?? 0;
+    let z = runs[0]?.z ?? 0;
+    let yaw = runs[0]?.yaw ?? 0;
+    let swapped = false;
+    runs.forEach((run, i) => {
+      const lay = new Layer(run, i, x, z, yaw);
+      lay.plain(this.centre, 0);
+      const half = SLOT_SPACING / 2;
+      const [onRight, onLeft] = swapped ? [left, right] : [right, left];
+      if (run.kind === 'swap') {
+        lay.weave(onRight, -half, half);
+        lay.weave(onLeft, half, -half);
+        swapped = !swapped;
+      } else if (run.kind === 'squeeze') {
+        const near = SQUEEZE_SPACING / 2;
+        lay.weave(onRight, -half, -near, 0, 0.5);
+        lay.weave(onRight, -near, -half, 0.5, 1);
+        lay.weave(onLeft, half, near, 0, 0.5);
+        lay.weave(onLeft, near, half, 0.5, 1);
+      } else {
+        const starts = [onRight.length, onLeft.length];
+        lay.plain(onRight, -half);
+        lay.plain(onLeft, half);
+        const across = (from: Path, at: number, to: Path, offset: number) => {
+          const path = new Path(this, this.paths.length);
+          lay.weave(path, offset, -offset);
+          path.next = { path: to, at: to.length };
+          this.paths.push(path);
+          this.crossings.push({ from: from.id, at, path });
+        };
+        // The curved one goes from the outer lane to the inner only.
+        if (run.kind === 'change' || (run.kind === 'changeCurve' && run.turn > 0)) across(onRight, starts[0], onLeft, -half);
+        if (run.kind === 'change' || (run.kind === 'changeCurve' && run.turn < 0)) across(onLeft, starts[1], onRight, half);
+      }
+      const end = lay.end();
+      x = end.x;
+      z = end.z;
+      yaw = end.yaw;
+    });
+    if (closed) {
+      this.centre.next = { path: this.centre, at: 0 };
+      right.next = { path: swapped ? left : right, at: 0 };
+      left.next = { path: swapped ? right : left, at: 0 };
+      this.driftX = runs[0].x - x;
+      this.driftZ = runs[0].z - z;
+      for (const c of this.crossings) {
+        const n = c.path.next!;
+        if (n.at >= n.path.length - 1e-6) c.path.next = n.path.next;
+      }
+    }
+    this.gap = Math.sqrt(this.driftX ** 2 + this.driftZ ** 2);
+  }
+
+  /** Heights, slopes and banks, which depend on each section's neighbours. */
+  private profile(): void {
+    const { runs, closed } = this;
+    const n = runs.length;
+    let start = 0;
+    const lengthOf = (r: Run) => (r.angle ? r.radius * r.angle : r.length);
+    /** The slope where run i meets the next: none at the foot or top of a hill, halfway along one. */
+    const slope = (i: number, j: number): number => {
+      if (!closed && (i < 0 || j >= n)) return 0;
+      const a = runs[(i + n) % n];
+      const b = runs[j % n];
+      const ga = (a.to - a.from) / lengthOf(a);
+      const gb = (b.to - b.from) / lengthOf(b);
+      return ga * gb > 0 ? (ga + gb) / 2 : 0;
+    };
+    runs.forEach((run, i) => {
+      const length = lengthOf(run);
+      this.profiles.push({
+        length,
+        start,
+        y0: run.from,
+        y1: run.to,
+        m0: slope(i - 1, i) * length,
+        m1: slope(i, i + 1) * length,
+        bankFrom: 0,
+        bankTotal: 0,
+        turn: run.turn,
+        angle: run.angle,
+      });
+      start += length;
+    });
+    const banked = (i: number) => runs[i].bank && runs[i].angle > 0;
+    const follows = (i: number, j: number) => banked(i) && banked(j) && runs[i].turn === runs[j].turn;
+    for (let i = 0; i < n; i++) {
+      const before = i > 0 ? i - 1 : closed ? n - 1 : -1;
+      if (!banked(i) || (before >= 0 && before !== i && follows(before, i))) continue;
+      // The first of a banked bend: measure it, then tell each section its place in it.
+      let total = 0;
+      let count = 0;
+      while (count < n && (count === 0 || follows((i + count - 1) % n, (i + count) % n)) && (closed || i + count < n)) {
+        total += runs[(i + count) % n].angle;
+        count++;
+      }
+      let from = 0;
+      for (let k = 0; k < count; k++) {
+        const p = this.profiles[(i + k) % n];
+        p.bankFrom = from;
+        p.bankTotal = total;
+        from += p.angle;
+      }
+    }
+  }
+
+  progressAt(run: number, u: number): number {
+    const p = this.profiles[run];
+    return p.start + p.length * u;
+  }
+
+  wrapLap(progress: number): number {
+    const p = progress % this.lap;
+    return p < 0 ? p + this.lap : p;
+  }
+
+  /** How far `to` lies ahead of `from`, m along the centre line, by the shorter way round (negative: behind). */
+  ahead(from: number, to: number): number {
+    const d = this.wrapLap(to - from);
+    return d > this.lap / 2 ? d - this.lap : d;
+  }
+
+  /** The place `t` m into segment `s`. */
+  along(s: Segment, t: number, out: TrackPoint): TrackPoint {
+    if (s.curvature === 0) {
+      out.x = s.x - Math.sin(s.yaw) * t;
+      out.z = s.z - Math.cos(s.yaw) * t;
+      out.yaw = s.yaw;
+    } else {
+      const yaw = s.yaw + s.curvature * t;
+      out.x = s.x + (Math.cos(yaw) - Math.cos(s.yaw)) / s.curvature;
+      out.z = s.z - (Math.sin(yaw) - Math.sin(s.yaw)) / s.curvature;
+      out.yaw = yaw;
+    }
+    out.curvature = s.curvature;
+    const p = this.profiles[s.run];
+    const u = s.u0 + (t / s.length) * (s.u1 - s.u0);
+    const share = (p.start + p.length * u) / this.lap;
+    out.x += this.driftX * share;
+    out.z += this.driftZ * share;
+    if (p.bankTotal === 0 && p.y0 === p.y1) {
+      out.y = p.y0;
+      out.pitch = 0;
+      out.bank = 0;
+      return out;
+    }
+    out.y = heightAt(p, u, s.offset);
+    out.bank = bankAt(p, u);
+    const step = 0.01;
+    const u0 = Math.max(0, u - step);
+    const u1 = Math.min(1, u + step);
+    const rise = heightAt(p, u1, s.offset) - heightAt(p, u0, s.offset);
+    out.pitch = Math.atan2(rise, ((u1 - u0) / (s.u1 - s.u0)) * s.length);
     return out;
   }
 
-  /** The distance along the lane of its nearest point to (x, z). */
-  nearest(x: number, z: number): number {
+  /** The distance into segment `s` of its nearest point to (x, z). */
+  nearestIn(s: Segment, x: number, z: number): number {
+    const p = this.profiles[s.run];
+    const share = (p.start + (p.length * (s.u0 + s.u1)) / 2) / this.lap;
+    const dx = x - this.driftX * share - s.x;
+    const dz = z - this.driftZ * share - s.z;
+    const forward = -Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz;
+    const left = -Math.cos(s.yaw) * dx + Math.sin(s.yaw) * dz;
+    let t: number;
+    if (s.curvature === 0) {
+      t = forward;
+    } else {
+      // The angle swept about the bend's middle, which lies 1/curvature to the left.
+      const turn = Math.sign(s.curvature);
+      const radius = 1 / Math.abs(s.curvature);
+      t = Math.atan2(forward, radius - turn * left) * radius;
+    }
+    return Math.max(0, Math.min(s.length, t));
+  }
+
+  /** The distance along `path` of its nearest point to (x, z), whatever its height. */
+  nearest(path: Path, x: number, z: number): number {
     let best = Number.POSITIVE_INFINITY;
     let bestAt = 0;
-    for (let i = 0; i < this.segments.length; i++) {
-      const s = this.segments[i];
-      const dx = x - s.x;
-      const dz = z - s.z;
-      const forward = -Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz;
-      const left = -Math.cos(s.yaw) * dx + Math.sin(s.yaw) * dz;
-      let t: number;
-      if (s.curvature === 0) {
-        t = forward;
-      } else {
-        // The angle swept about the bend's middle, which lies 1/curvature to the left.
-        const turn = Math.sign(s.curvature);
-        const radius = 1 / Math.abs(s.curvature);
-        t = Math.atan2(forward, radius - turn * left) * radius;
-      }
-      t = Math.max(0, Math.min(s.length, t));
-      along(s, t, scratch);
-      const ex = x - scratch.x;
-      const ez = z - scratch.z;
-      const d2 = ex * ex + ez * ez;
+    for (let i = 0; i < path.segments.length; i++) {
+      const s = path.segments[i];
+      const t = this.nearestIn(s, x, z);
+      this.along(s, t, scratch);
+      const d2 = (x - scratch.x) ** 2 + (z - scratch.z) ** 2;
       if (d2 < best) {
         best = d2;
         bestAt = s.start + t;
       }
     }
-    return this.wrap(bestAt);
-  }
-
-  /** How far `to` lies ahead of `from` along the lane, by the shorter way round (negative: behind). */
-  ahead(from: number, to: number): number {
-    const d = this.wrap(to - from);
-    return d > this.length / 2 ? d - this.length : d;
+    return bestAt;
   }
 }
 
-const scratch = createTrackPoint();
-
-function along(s: Segment, t: number, out: TrackPoint): void {
-  if (s.curvature === 0) {
-    out.x = s.x - Math.sin(s.yaw) * t;
-    out.z = s.z - Math.cos(s.yaw) * t;
-    out.yaw = s.yaw;
-  } else {
-    const yaw = s.yaw + s.curvature * t;
-    out.x = s.x + (Math.cos(yaw) - Math.cos(s.yaw)) / s.curvature;
-    out.z = s.z - (Math.sin(yaw) - Math.sin(s.yaw)) / s.curvature;
-    out.yaw = yaw;
-  }
-  out.curvature = s.curvature;
-}
-
-export class Track {
-  /** The centre line, for building the model. */
-  readonly centre: Lane;
-  /** The two slots: 0 on the right of the direction of travel, 1 on the left. */
-  readonly lanes: readonly [Lane, Lane];
-
+/** Lays segments through one run, entered at (x, z) heading `yaw`. */
+class Layer {
   constructor(
-    readonly pieces: readonly Piece[],
-    startX: number,
-    startZ: number,
-    startYaw: number,
-  ) {
-    this.centre = new Lane(pieces, startX, startZ, startYaw, 0);
-    this.lanes = [
-      new Lane(pieces, startX, startZ, startYaw, -SLOT_SPACING / 2),
-      new Lane(pieces, startX, startZ, startYaw, SLOT_SPACING / 2),
-    ];
+    private run: Run,
+    private index: number,
+    private x: number,
+    private z: number,
+    private yaw: number,
+  ) {}
+
+  /** The place `u` (0 to 1) through the run, `offset` m left of its centre line. */
+  private pose(u: number, offset: number): { x: number; z: number; yaw: number } {
+    const r = this.run;
+    let { x, z, yaw } = this;
+    if (r.angle) {
+      const end = yaw + r.turn * r.angle * u;
+      x += r.turn * r.radius * (Math.cos(end) - Math.cos(yaw));
+      z -= r.turn * r.radius * (Math.sin(end) - Math.sin(yaw));
+      yaw = end;
+    } else {
+      x -= Math.sin(yaw) * r.length * u;
+      z -= Math.cos(yaw) * r.length * u;
+    }
+    return { x: x - Math.cos(yaw) * offset, z: z + Math.sin(yaw) * offset, yaw };
   }
 
-  /** How far the end misses the start, m: 0 for a closed loop. */
-  get gap(): number {
-    const end = createTrackPoint();
-    const last = this.centre.segments[this.centre.segments.length - 1];
-    along(last, last.length, end);
-    const first = this.centre.segments[0];
-    return Math.sqrt((end.x - first.x) ** 2 + (end.z - first.z) ** 2);
+  end(): { x: number; z: number; yaw: number } {
+    return this.pose(1, 0);
+  }
+
+  private add(path: Path, s: Omit<Segment, 'start' | 'run'>): void {
+    path.segments.push({ ...s, start: path.length, run: this.index });
+    path.length += s.length;
+  }
+
+  /** Straight on, or round the bend, at a steady `offset`. */
+  plain(path: Path, offset: number): void {
+    const r = this.run;
+    const p = this.pose(0, offset);
+    const radius = r.radius - r.turn * offset;
+    const length = r.angle ? radius * r.angle : r.length;
+    this.add(path, { ...p, length, curvature: r.angle ? r.turn / radius : 0, offset, u0: 0, u1: 1 });
+  }
+
+  /** From one offset to another in two smooth arcs that leave and join along the track. */
+  weave(path: Path, from: number, to: number, u0 = 0, u1 = 1): void {
+    const a = this.pose(u0, from);
+    const b = this.pose(u1, to);
+    const [ax, az] = [-Math.sin(a.yaw), -Math.cos(a.yaw)];
+    const [bx, bz] = [-Math.sin(b.yaw), -Math.cos(b.yaw)];
+    const vx = b.x - a.x;
+    const vz = b.z - a.z;
+    // The classic biarc: equal tangent lengths d at both ends.
+    const k = 2 * (1 - (ax * bx + az * bz));
+    const vt = vx * (ax + bx) + vz * (az + bz);
+    const v2 = vx * vx + vz * vz;
+    const d = k < 1e-9 ? v2 / (4 * (vx * bx + vz * bz)) : (-vt + Math.sqrt(vt * vt + k * v2)) / k;
+    const mx = (a.x + b.x + d * (ax - bx)) / 2;
+    const mz = (a.z + b.z + d * (az - bz)) / 2;
+    const um = (u0 + u1) / 2;
+    const turned = this.arc(path, a.x, a.z, a.yaw, mx, mz, from, u0, um);
+    this.arc(path, mx, mz, turned, b.x, b.z, to, um, u1);
+  }
+
+  private arc(path: Path, x: number, z: number, yaw: number, toX: number, toZ: number, offset: number, u0: number, u1: number): number {
+    const cx = toX - x;
+    const cz = toZ - z;
+    const chord = Math.sqrt(cx * cx + cz * cz);
+    // Half the turn is the angle from the heading to the chord.
+    const half = angleDifference(Math.atan2(-cx, -cz), yaw);
+    const curvature = Math.abs(half) < 1e-6 ? 0 : (2 * Math.sin(half)) / chord;
+    const length = curvature === 0 ? chord : (2 * half) / curvature;
+    this.add(path, { x, z, yaw, length, curvature, offset, u0, u1 });
+    return yaw + 2 * half;
   }
 }
-
-const OVAL_STRAIGHTS = 5;
-
-/**
- * The first track: a plain oval of five straights a side and R2 bends,
- * centred on (x, z) with its straights along X. It starts at the left end of
- * the straight nearest the player and runs to the right, so every bend turns
- * left and lane 0 is the outer one.
- */
-export function createOval(x: number, z: number): Track {
-  const straights: Piece[] = Array.from({ length: OVAL_STRAIGHTS }, () => ({ kind: 'straight', length: STRAIGHT }));
-  const bend: Piece[] = Array.from({ length: 4 }, () => ({ kind: 'curve', radius: RADIUS.R2, angle: Math.PI / 4 }));
-  return new Track([...straights, ...bend, ...straights, ...bend], x - (OVAL_STRAIGHTS * STRAIGHT) / 2, z + RADIUS.R2, -Math.PI / 2);
-}
-
-/** Where the start gantry stands on the oval, m along the centre line; the grid is just behind it. */
-export const GANTRY_AT = 3 * STRAIGHT;
