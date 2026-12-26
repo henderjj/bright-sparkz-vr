@@ -1,6 +1,6 @@
 # Spike S8: PC VR through Meta Horizon Link
 
-Status: passed. On 2026-10-10 John (Quest Browser) played a lobby game with a second player on an Oculus Rift (PC VR): voice worked with no echo and voice and movement latency were good, which is the plan's cross-play pass test. On 2026-10-11 John played in Chrome over Air Link on his PC and the game held 90 fps at 90 Hz, after Chrome's graphics acceleration was turned on (see "Solved" below). Wired Link, Edge and hand tracking over Link haven't been tried; they run the same code, so they are only worth checking if someone plays that way.
+Status: passed. On 2026-10-10 the developer (Quest Browser) played a lobby game with a second player on an Oculus Rift (PC VR): voice worked with no echo and voice and movement latency were good, which is the plan's cross-play pass test. On 2026-10-11 the developer played in Chrome over Air Link on a PC and the game held 90 fps at 90 Hz, after Chrome's graphics acceleration was turned on (see "Solved" below). Wired Link, Edge and hand tracking over Link haven't been tried; they run the same code, so they are only worth checking if someone plays that way.
 
 ## What was built
 
@@ -51,7 +51,7 @@ Pass (from the plan): a cross-play session between one Quest standalone player a
 
 ## If the game doesn't go into VR on PC (2026-10-08)
 
-John's first Air Link try (Meta Horizon Link set as the OpenXR runtime) didn't enter VR. The game asks the browser for a plain VR session with no required features, so a desktop browser over Link should accept it. Two things made a failure, or a slow start, look like nothing happening:
+The developer's first Air Link try (Meta Horizon Link set as the OpenXR runtime) didn't enter VR. The game asks the browser for a plain VR session with no required features, so a desktop browser over Link should accept it. Two things made a failure, or a slow start, look like nothing happening:
 
 - **Meta Horizon Link 207 makes Chrome wait about 55 seconds** before the session starts. Chrome runs its VR service in a sandbox, and Link 207's runtime retries a connection the sandbox blocks for about 11 seconds at a time before it gets through ([Meta's bug report](https://developers.meta.com/horizon/feedback/vr/investigations/1070515512504086/), opened September 2026, still under investigation). The session does start in the end. Edge has the same sandbox, so it probably waits too. Running Chrome with `--no-sandbox` avoids the wait but turns off a browser safety feature, so it isn't recommended.
 - **The game said nothing.** IWSDK only logs a refused request to the console, and while a request is pending further presses do nothing. The page also hid its Enter VR button when the browser reported no headset at load, for example when the page was opened before Link was running, and never looked again.
@@ -60,7 +60,7 @@ The lobby panel now says what is happening under Enter VR (`src/vr-start.ts`, `s
 
 ### Second try: still waiting after 90 s (2026-10-10)
 
-With the status line live, John's next try (Edge first; on 2026-10-08 he had tried Edge and Firefox) counted past 90 seconds and still didn't start, also after closing every browser window. A request that never settles, rather than one refused at once, fits two causes:
+With the status line live, the developer's next try (Edge first; on 2026-10-08 it was Edge and Firefox) counted past 90 seconds and still didn't start, also after closing every browser window. A request that never settles, rather than one refused at once, fits two causes:
 
 - **The browser's VR permission prompt.** Chrome and Edge have a per-site **Virtual reality** permission (Chrome help: [site settings](https://support.google.com/chrome/answer/114662)). On a PC the request shows as a bubble on the browser window on the monitor, which someone already wearing the headset can't see, and the session request waits until it is answered. A site that was set to "Never allow" would be refused at once instead, which the line would show as a reason.
 - **Meta's runtime holding the session.** Unknown Sources being off in the Link app, or the Link 207 sandbox bug above failing for good rather than after 55 s.
@@ -69,7 +69,7 @@ The line under Enter VR now tells a PC player from the first second to look at t
 
 ### Third try: the graphics context was lost (2026-10-10)
 
-In Chrome (before the permission hint was live) the browser asked for the VR permission, John allowed it, and the console showed what happened next:
+In Chrome (before the permission hint was live) the browser asked for the VR permission, it was allowed, and the console showed what happened next:
 
 ```
 [VR] Session granted after 83.2 s
@@ -91,7 +91,7 @@ The fix has three parts:
 
 ### Fourth try: still the old build, and a software renderer (2026-10-10 17:51)
 
-John's next log failed the same way (granted after 55.5 s, then the context was lost), but it came from the cached old bundle, before the fix deployed at 17:44; a hard reload (Ctrl+Shift+R) picks up the new one, which logs `[VR] Graphics ready for VR` soon after load. The same log's platform line names the GPU as `ANGLE (Microsoft, Microsoft Basic Render Driver ...)`: Chrome was drawing with Windows' software renderer, which is why the flat page ran at 40 to 50 fps and why starting VR had to move the context to the real graphics card (after the move the page ran at 134 fps). Worth fixing at the source: `chrome://gpu` shows whether Chrome is in software-only mode, Chrome's Settings → System → "Use graphics acceleration when available" must be on, and Windows Settings → System → Display → Graphics can set Chrome to High performance.
+The next log failed the same way (granted after 55.5 s, then the context was lost), but it came from the cached old bundle, before the fix deployed at 17:44; a hard reload (Ctrl+Shift+R) picks up the new one, which logs `[VR] Graphics ready for VR` soon after load. The same log's platform line names the GPU as `ANGLE (Microsoft, Microsoft Basic Render Driver ...)`: Chrome was drawing with Windows' software renderer, which is why the flat page ran at 40 to 50 fps and why starting VR had to move the context to the real graphics card (after the move the page ran at 134 fps). Worth fixing at the source: `chrome://gpu` shows whether Chrome is in software-only mode, Chrome's Settings → System → "Use graphics acceleration when available" must be on, and Windows Settings → System → Display → Graphics can set Chrome to High performance.
 
 ### Fifth try: the move still killed the session (2026-10-10 17:58)
 
@@ -101,19 +101,19 @@ The game now holds a granted session back from IWSDK until the graphics are read
 
 ### Solved: graphics acceleration was off (2026-10-10 18:03)
 
-John turned on Chrome's Settings → System → "Use graphics acceleration when available", and the game entered VR over Air Link. With acceleration off, Chrome drew with Windows' software renderer, so every VR start had to move the context to the real card, and the session died in that move. The steps below still apply to anyone else; the lobby panel now names the setting when it sees a software renderer.
+With Chrome's Settings → System → "Use graphics acceleration when available" turned on, the game entered VR over Air Link. With acceleration off, Chrome drew with Windows' software renderer, so every VR start had to move the context to the real card, and the session died in that move. The steps below still apply to anyone else; the lobby panel now names the setting when it sees a software renderer.
 
 ### Result: 90 fps over Air Link (2026-10-11)
 
-With acceleration on and PRs #44 and #47 live, John played in Chrome over Air Link and fps held at 90 at 90 Hz. Starting VR still takes about a minute through Link 207, after the browser's VR permission prompt on the PC screen; the lobby panel says both.
+With acceleration on and PRs #44 and #47 live, the developer played in Chrome over Air Link and fps held at 90 at 90 Hz. Starting VR still takes about a minute through Link 207, after the browser's VR permission prompt on the PC screen; the lobby panel says both.
 
 ### Result: cross-play with an Oculus Rift (2026-10-10)
 
-John, in the Quest Browser, played a lobby game with a second player on an Oculus Rift through a PC browser. Voice had no echo, and voice and movement latency were good. They turned the crank together. This needed no platform-specific code beyond feature detection, so S8 passes. The design notes from that game (arms, player height, seated play, keeping in step on the crank and the rope) are design input for later features, not part of this spike.
+The developer, in the Quest Browser, played a lobby game with a second player on an Oculus Rift through a PC browser. Voice had no echo, and voice and movement latency were good. They turned the crank together. This needed no platform-specific code beyond feature detection, so S8 passes. The design notes from that game (arms, player height, seated play, keeping in step on the crank and the rope) are design input for later features, not part of this spike.
 
 ### A Rift on Chrome 156: the session ended before its first frame (2026-10-30)
 
-A Rift player on Chrome 156 (Windows, RTX 5070 Ti, graphics acceleration on) pressed Enter VR. The session was granted after 11.2 s and then ended before the first frame, with no lost context and no error from IWSDK in the console. The same player had entered VR a week or two earlier, and the Quest Browser is unaffected. An earlier check (2026-10-25) found no change in the game's start-up path since 2026-10-18, so the likeliest change is in Chrome: Chromium turned WebXR Layers on by default for every platform, Windows OpenXR included (commit "WebXR Layers: Enable layers feature on by default", February 2026). IWSDK always asks for `layers` as an optional feature, so once the browser grants it three.js draws through a projection layer instead of the XRWebGLLayer the PC path was tested with. That is the likeliest new thing between the grant and the first frame.
+A Rift player on Chrome 156 (Windows, a recent NVIDIA card, graphics acceleration on) pressed Enter VR. The session was granted after 11.2 s and then ended before the first frame, with no lost context and no error from IWSDK in the console. The same player had entered VR a week or two earlier, and the Quest Browser is unaffected. An earlier check (2026-10-25) found no change in the game's start-up path since 2026-10-18, so the likeliest change is in Chrome: Chromium turned WebXR Layers on by default for every platform, Windows OpenXR included (commit "WebXR Layers: Enable layers feature on by default", February 2026). IWSDK always asks for `layers` as an optional feature, so once the browser grants it three.js draws through a projection layer instead of the XRWebGLLayer the PC path was tested with. That is the likeliest new thing between the grant and the first frame.
 
 The game now leaves `layers` out of the session request on a PC (`sessionInitFor` in `src/vr-messages.ts`); the Quest Browser still gets it. Layers buy nothing over Link (no fixed foveation there). This is a likely cause, not a proven one: it could not be reproduced without a Rift. If the session still ends early, the console now has a second `[VR] Ended ... after it was granted` line saying how far the start got (graphics being made ready, IWSDK setting it up, or taken by IWSDK), what it was drawing through, the granted features and the session's visibility changes, and the lobby panel asks for a picture of `chrome://webxr-internals`, which shows the runtime's own reason.
 
