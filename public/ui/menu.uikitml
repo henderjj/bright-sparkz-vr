@@ -321,6 +321,16 @@
   </div>
 
   <div id="page-car" class="section" style="display: none">
+    <div id="row-style" class="setting">
+      <div id="row-style-label" class="label">Setting</div>
+      <div id="row-style-choices" class="choices">
+        <Button id="row-style-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-style-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-style-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-style-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="style-about" class="hint">About</div>
     <div id="row-car" class="setting">
       <div id="row-car-label" class="label">Setting</div>
       <div id="row-car-choices" class="choices">
@@ -390,6 +400,16 @@
         <div id="coat-5" class="swatch"><div id="coat-5-dot" class="dot"></div></div>
         <div id="coat-6" class="swatch"><div id="coat-6-dot" class="dot"></div></div>
         <div id="coat-7" class="swatch"><div id="coat-7-dot" class="dot"></div></div>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="label">Your hands</div>
+      <div class="swatches">
+        <div id="skin-0" class="swatch"><div id="skin-0-dot" class="dot"></div></div>
+        <div id="skin-1" class="swatch"><div id="skin-1-dot" class="dot"></div></div>
+        <div id="skin-2" class="swatch"><div id="skin-2-dot" class="dot"></div></div>
+        <div id="skin-3" class="swatch"><div id="skin-3-dot" class="dot"></div></div>
+        <div id="skin-4" class="swatch"><div id="skin-4-dot" class="dot"></div></div>
       </div>
     </div>
     <div id="row-seated" class="setting">

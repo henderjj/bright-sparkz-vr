@@ -25,11 +25,13 @@ import {
   createEndMarkers,
   createPartsRack,
   createTrackGhost,
+  partsRackGeometry,
   RACK,
   RACK_SCALE,
   RACK_SLOTS,
 } from '../scene-assets/parts-rack.scene-asset.js';
 import { trackGeometry } from '../scene-assets/track.scene-asset.js';
+import { onSettingChange } from '../live-settings.js';
 import { settings } from '../settings.js';
 import {
   bankRun,
@@ -187,7 +189,7 @@ export class EditorSystem extends createSystem({}) {
       this.world.createTransformEntity(object);
       return object;
     };
-    this.rack = make(createPartsRack());
+    this.rack = make(createPartsRack(settings.style));
     this.markers = make(createEndMarkers(MAX_ENDS));
     this.wrong = make(createTrackGhost('Track Problems', CLASHES, 0.4));
     this.aimed = make(createTrackGhost('Pointed Bend', 0xffc23c, 0.35));
@@ -224,6 +226,13 @@ export class EditorSystem extends createSystem({}) {
     netLink.handlers.set(PacketType.Section, (view) => this.onPacket(view));
     const onKey = (event: KeyboardEvent) => this.onKey(event);
     window.addEventListener('keydown', onKey);
+    this.cleanupFuncs.push(
+      onSettingChange((key) => {
+        if (key !== 'style') return;
+        this.rack.geometry.dispose();
+        this.rack.geometry = partsRackGeometry(settings.style);
+      }),
+    );
     this.cleanupFuncs.push(() => {
       for (const name of Object.keys(events)) netLink.events.delete(name);
       netLink.handlers.delete(PacketType.Section);
@@ -457,7 +466,7 @@ export class EditorSystem extends createSystem({}) {
   /** Give `mesh` the shape of `sections`, about (px, pz) on the table top. */
   private reshape(mesh: Mesh, sections: readonly Section[], px: number, pz: number): void {
     mesh.geometry.dispose();
-    mesh.geometry = trackGeometry(sections).translate(-px, -TABLE.height, -pz);
+    mesh.geometry = trackGeometry(sections, settings.style).translate(-px, -TABLE.height, -pz);
   }
 
   // --- By hand --------------------------------------------------------------

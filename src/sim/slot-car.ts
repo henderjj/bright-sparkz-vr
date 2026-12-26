@@ -14,21 +14,22 @@ import { createTrackPoint, type Path, type Track, type TrackPoint } from './trac
 
 const GRAVITY = 9.81;
 
-/** The body, m: overall size, and what lies behind the guide pin. */
-export const CAR = {
-  length: 0.156,
-  width: 0.062,
-  height: 0.034,
+/** A car's body, m: overall size, and what lies behind the guide pin. */
+export interface CarSize {
+  length: number;
+  width: number;
+  height: number;
   /** The guide pin ahead of the body's middle. */
-  pin: 0.062,
+  pin: number;
   /** The rear axle behind the pin. */
-  axle: 0.1,
+  axle: number;
   /** The centre of gravity behind the pin. */
-  gravity: 0.07,
-} as const;
+  gravity: number;
+}
 
 export interface CarSpec {
   name: string;
+  size: CarSize;
   /** kg */
   mass: number;
   /** Tyre grip. */
@@ -43,18 +44,77 @@ export interface CarSpec {
   gyration: number;
 }
 
-export const HYPERCAR: CarSpec = { name: 'Hypercar', mass: 0.09, grip: 0.9, pull: 0.95, topSpeed: 5, bite: 0.35, gyration: 0.07 };
+/** Modern sports prototypes are about 5.0 by 2.0 m: this at 1:32. */
+const PROTOTYPE_SIZE: CarSize = { length: 0.156, width: 0.062, height: 0.034, pin: 0.062, axle: 0.1, gravity: 0.07 };
 
-/** The cars to choose from. They share a chassis and differ in these numbers and their bodies. */
+export const HYPERCAR: CarSpec = {
+  name: 'Hypercar',
+  size: PROTOTYPE_SIZE,
+  mass: 0.09,
+  grip: 0.9,
+  pull: 0.95,
+  topSpeed: 5,
+  bite: 0.35,
+  gyration: 0.07,
+};
+
+/** The cars to choose from, each a true 1:32 (docs/cars-and-magnets.md has the real sizes). */
 export const CARS = {
   hypercar: HYPERCAR,
   /** Fast on the straights, slow to change direction. */
-  eighties: { name: 'Eighties prototype', mass: 0.085, grip: 0.87, pull: 0.98, topSpeed: 5.7, bite: 0.32, gyration: 0.08 },
+  eighties: {
+    name: 'Eighties prototype',
+    size: PROTOTYPE_SIZE,
+    mass: 0.085,
+    grip: 0.87,
+    pull: 0.98,
+    topSpeed: 5.7,
+    bite: 0.32,
+    gyration: 0.08,
+  },
   /** Slides early and is easy to catch. */
-  sixties: { name: 'Sixties coupe', mass: 0.08, grip: 0.76, pull: 0.88, topSpeed: 4.8, bite: 0.75, gyration: 0.062 },
+  sixties: {
+    name: 'Sixties coupe',
+    size: { length: 0.127, width: 0.0556, height: 0.0322, pin: 0.05, axle: 0.086, gravity: 0.059 },
+    mass: 0.075,
+    grip: 0.76,
+    pull: 0.84,
+    topSpeed: 4.8,
+    bite: 0.75,
+    gyration: 0.053,
+  },
+  /** Small, light and nervous: quick out of a bend, and quick to let go in one. */
+  grandprix: {
+    name: 'Sixties grand prix car',
+    size: { length: 0.111, width: 0.0484, height: 0.0265, pin: 0.045, axle: 0.081, gravity: 0.056 },
+    mass: 0.062,
+    grip: 0.79,
+    pull: 0.76,
+    topSpeed: 4.7,
+    bite: 0.6,
+    gyration: 0.048,
+  },
 } as const satisfies Record<string, CarSpec>;
 export type CarModel = keyof typeof CARS;
 export const CAR_MODELS = Object.keys(CARS) as CarModel[];
+
+/** The two styles of racing. Everyone at the table races the same one, so the cars are a match for size. */
+export const STYLES = {
+  /** Small sixties cars on plain dark track, as slot racing was in its first years. */
+  traditional: ['grandprix', 'sixties'],
+  /** Today's bigger sports prototypes on track with kerbs. */
+  modern: ['hypercar', 'eighties'],
+} as const satisfies Record<string, readonly CarModel[]>;
+export type RaceStyle = keyof typeof STYLES;
+export const RACE_STYLES = Object.keys(STYLES) as RaceStyle[];
+
+/** The car a player who chose `model` drives in `style`: that one, or its opposite number if it belongs to the other. */
+export function carIn(style: RaceStyle, model: CarModel): CarModel {
+  const cars: readonly CarModel[] = STYLES[style];
+  if (cars.includes(model)) return model;
+  const others: readonly CarModel[] = STYLES[style === 'modern' ? 'traditional' : 'modern'];
+  return cars[Math.max(0, others.indexOf(model))];
+}
 
 /** The magnet clipped under the car. Downforce in kg of extra weight, as slot racers measure it. */
 export const MAGNETS = {
@@ -152,7 +212,7 @@ export class SlotCar {
     this.change = false;
     this.speed = 0;
     // At rest the rear follows the pin round a bend.
-    this.angle = -Math.asin(CAR.axle * path.at(this.distance, this.point).curvature);
+    this.angle = -Math.asin(this.spec.size.axle * path.at(this.distance, this.point).curvature);
     this.turning = 0;
     this.slide = 0;
     this.load = 0;
@@ -170,7 +230,8 @@ export class SlotCar {
   }
 
   private step(dt: number, throttle: number): boolean {
-    const spec = this.spec;
+    const { spec } = this;
+    const { size } = spec;
     const magnet = MAGNETS[this.magnet];
     const p = this.path.at(this.distance, this.point);
     const curvature = p.curvature;
@@ -184,7 +245,7 @@ export class SlotCar {
     const cos = Math.cos(this.angle);
 
     // How far sideways the rear tyres are going, against forwards.
-    const slide = Math.atan2(v * sin + CAR.axle * this.turning, Math.max(v * cos, SLIP_SPEED));
+    const slide = Math.atan2(v * sin + size.axle * this.turning, Math.max(v * cos, SLIP_SPEED));
     const slip = Math.abs(slide);
 
     // The magnet holds until the tail swings away from the rails, then lets go.
@@ -214,7 +275,7 @@ export class SlotCar {
     // (A parked car doesn't lean on its pin: the inward pull comes in with speed.)
     const cornering = v * v * curvature * level - GRAVITY * lean * Math.min(1, v * 2);
     const swing = cornering * cos - real * sin;
-    this.turning += ((swing - hold) * CAR.gravity * dt) / (CAR.gravity * CAR.gravity + spec.gyration * spec.gyration);
+    this.turning += ((swing - hold) * size.gravity * dt) / (size.gravity * size.gravity + spec.gyration * spec.gyration);
     this.angle += (this.turning - v * curvature) * dt;
     this.speed = next;
     this.advance(next * dt);
@@ -222,7 +283,7 @@ export class SlotCar {
     this.load = Math.abs(cornering) / grip;
 
     // What the rear tyres don't hold, the pin must.
-    const pin = Math.abs(cornering - (hold * CAR.gravity) / CAR.axle);
+    const pin = Math.abs(cornering - (hold * size.gravity) / size.axle);
     return slip < SPIN_OFF && pin < PIN_LIMIT;
   }
 
@@ -273,21 +334,23 @@ export class SlotCar {
 
   /** The middle of the body on the ground and the way it faces, into `out` (its curvature is the lane's). */
   body(out: TrackPoint): TrackPoint {
+    const { pin } = this.spec.size;
     this.path.at(this.distance, out);
     out.yaw += this.angle;
-    out.x += Math.sin(out.yaw) * CAR.pin;
-    out.y -= Math.sin(out.pitch) * CAR.pin;
-    out.z += Math.cos(out.yaw) * CAR.pin;
+    out.x += Math.sin(out.yaw) * pin;
+    out.y -= Math.sin(out.pitch) * pin;
+    out.z += Math.cos(out.yaw) * pin;
     return out;
   }
 
   /** How the car is moving as it leaves the slot. */
   launch(out: Launch): Launch {
+    const { pin } = this.spec.size;
     const p = this.path.at(this.distance, this.point);
     out.yaw = p.yaw + this.angle;
     // The middle swings about the pin: behind it is (sin yaw, cos yaw).
-    const bx = Math.sin(out.yaw) * CAR.pin;
-    const bz = Math.cos(out.yaw) * CAR.pin;
+    const bx = Math.sin(out.yaw) * pin;
+    const bz = Math.cos(out.yaw) * pin;
     out.x = p.x + bx;
     out.y = p.y;
     out.z = p.z + bz;

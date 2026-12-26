@@ -60,7 +60,7 @@ interface RaceNews {
 }
 
 /** The settings that are shared rather than each player's own. */
-const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill', 'laneButton', 'sameMagnet'] as const;
+const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill', 'laneButton', 'sameMagnet', 'style'] as const;
 
 function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[number]> | null {
   const laps = Math.round(Number(e.laps));
@@ -68,7 +68,16 @@ function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[nu
   if (!(laps >= 1 && laps <= 50) || !(rivals >= 0 && rivals <= 2)) return null;
   const skill = e.skill === 'easy' || e.skill === 'hard' ? e.skill : 'medium';
   const mode = e.mode === 'race' || e.mode === 'trial' ? e.mode : 'free';
-  return { mode, laps, halves: e.halves === true, rivals, skill, laneButton: e.laneButton !== false, sameMagnet: e.sameMagnet === true };
+  return {
+    mode,
+    laps,
+    halves: e.halves === true,
+    rivals,
+    skill,
+    laneButton: e.laneButton !== false,
+    sameMagnet: e.sameMagnet === true,
+    style: e.style === 'traditional' ? 'traditional' : 'modern',
+  };
 }
 
 const MAGNET_KINDS = Object.keys(MAGNETS) as MagnetKind[];
@@ -165,7 +174,7 @@ export class RaceSystem extends createSystem({}) {
       onSettingChange((key) => {
         if (key === 'magnet' && netLink.isHost && settings.sameMagnet) this.sendRules();
         if (this.adopting || !(RULES as readonly string[]).includes(key)) return;
-        if (netLink.isHost && (key === 'mode' || key === 'laps' || key === 'halves')) this.newRules();
+        if (netLink.isHost && (key === 'mode' || key === 'laps' || key === 'halves' || key === 'style')) this.newRules();
         this.sendRules();
       }),
       () => {
@@ -232,8 +241,8 @@ export class RaceSystem extends createSystem({}) {
 
   private sendRules(): void {
     if (!netLink.connected) return;
-    const { mode, laps, halves, rivals, skill, laneButton, sameMagnet, magnet } = settings;
-    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, rivals, skill, laneButton, sameMagnet, magnet } as { t: string });
+    const { mode, laps, halves, rivals, skill, laneButton, sameMagnet, style, magnet } = settings;
+    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, rivals, skill, laneButton, sameMagnet, style, magnet } as { t: string });
   }
 
   /** The rules changed: whatever race was on is off. */

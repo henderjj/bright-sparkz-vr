@@ -11,7 +11,7 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 - **Driving**: a trigger throttle, slides you can feel, magnet or no magnet, crashes, and putting the car back by hand ([docs/driving.md](docs/driving.md)), with sparks that show how hard the car is working ([docs/sparks.md](docs/sparks.md)).
 - **Moving round the table** by pulling yourself along with a grip ([docs/moving.md](docs/moving.md)).
 - **Getting into VR and into a lobby.** An in-VR start screen (play solo, solo with the practice opponent, start a lobby with a four-letter code, join one), a lobby on a Cloudflare Worker that pairs the two browsers, peer-to-peer WebRTC for game data and voice with a TURN relay fallback, the page's own Enter VR and microphone buttons, and handling for an opponent stepping away, reconnecting or leaving. See [docs/start-and-menu.md](docs/start-and-menu.md) and [lobby/README.md](lobby/README.md).
-- **Bodies and hands.** Low-poly gloves posed from the controllers' trigger, grip and touch sensors (point, fist, flat, thumbs-up) or from tracked hands, hands that lock onto whatever they grip, simple head-and-body avatars in a colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
+- **Drivers and hands.** Realistic hands posed from the controllers' trigger, grip and touch sensors or from tracked hands, a sixties-style trigger controller in the throttle hand, opponents as a floating racing helmet and hands in the colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
 - **The game menu** in VR, on five pages: the race, the track, the car, microphone and opponent mute, your colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
 - **The practice opponent**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
@@ -71,7 +71,9 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `sparks` | full | `full`, `reduced` or `off` |
 | `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
 | `track` | 1 | The track on the table: `1` to `6`, or a share code |
-| `car` | hypercar | `hypercar`, `eighties` or `sixties` |
+| `style` | modern | `traditional` (small sixties cars) or `modern` |
+| `car` | hypercar | `hypercar`, `eighties`, `sixties` or `grandprix`; one from the other style means its opposite number |
+| `skin` | 1 | Skin tone of your hands, 0 (light) to 4 (dark) |
 | `number` | 7 | Race number, 1 to 99 |
 | `sounds` | full | `full`, `quiet` or `off` |
 | `mode` | free | `race` for lights, laps and a finish; `trial` for a time trial |
@@ -118,7 +120,7 @@ src/index.ts               world creation and system registration, in order
 src/settings.ts            URL and saved settings
 src/live-settings.ts       settings the game menu changes while playing
 src/game-flow.ts           the start screen's and game menu's words (solo or lobby)
-src/scene-assets/          procedural low-poly models (race room, track, car, avatar, posed hands, merge helpers)
+src/scene-assets/          models built in code (race room, track, cars, helmet, hands, hand controller, merge helpers)
 src/sim/                   engine-free logic, unit-tested: track, slot car physics, putting back, sparks, room sizes, moving, body height, release velocity, hand grip, finger poses, bot sums
 src/net/                   lobby protocol, WebRTC session and reconnection, packets, clock sync, jitter buffers, object ownership, lobby presence
 src/perf/                  frame statistics and CSV, measured refresh rate, platform report

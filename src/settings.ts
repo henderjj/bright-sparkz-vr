@@ -1,6 +1,6 @@
 import { clampCharacterHeight } from './sim/body-height.js';
 import type { Skill } from './sim/driver.js';
-import { CAR_MODELS, type CarModel, type MagnetKind } from './sim/slot-car.js';
+import { CAR_MODELS, carIn, type CarModel, type MagnetKind, RACE_STYLES, type RaceStyle } from './sim/slot-car.js';
 import type { SoundLevel } from './systems/audio-bus.js';
 import type { SparkLevel } from './sim/sparks.js';
 
@@ -76,9 +76,13 @@ export interface Settings {
   laneButton: boolean;
   /** Every car has the host's magnet. */
   sameMagnet: boolean;
+  /** Small sixties cars on plain track, or today's bigger ones: everyone at the table races the same style. */
+  style: RaceStyle;
   /** This player's car, and its race number, 1 to 99. */
   car: CarModel;
   number: number;
+  /** This player's skin tone, by its number in SKIN_TONES (src/scene-assets/hand.scene-asset.ts). */
+  skin: number;
   /** How loud the game's own sounds are (src/systems/audio-bus.ts). */
   sounds: SoundLevel;
 }
@@ -116,8 +120,10 @@ export const DEFAULT_SETTINGS: Settings = {
   halves: false,
   laneButton: true,
   sameMagnet: false,
+  style: 'modern',
   car: 'hypercar',
   number: 7,
+  skin: 1,
   sounds: 'full',
 };
 
@@ -180,8 +186,10 @@ export function parseSettings(search: string): Settings {
     halves: bool(params, 'halves', d.halves),
     laneButton: bool(params, 'laneButton', d.laneButton),
     sameMagnet: bool(params, 'sameMagnet', d.sameMagnet),
+    style: oneOf(params, 'style', RACE_STYLES, d.style),
     car: oneOf(params, 'car', CAR_MODELS, d.car),
     number: Math.round(num(params, 'number', d.number, 1, 99)),
+    skin: Math.round(num(params, 'skin', d.skin, 0, 4)),
     sounds: oneOf(params, 'sounds', ['full', 'quiet', 'off'], d.sounds),
   };
 }
@@ -226,3 +234,8 @@ function savedSettings(): string {
 
 export const settings: Settings =
   typeof location === 'undefined' ? DEFAULT_SETTINGS : parseSettings(mergeSettings(savedSettings(), location.search));
+
+/** The car this player drives: the one they chose, or its opposite number in the style being raced. */
+export function myCar(): CarModel {
+  return carIn(settings.style, settings.car);
+}

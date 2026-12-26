@@ -911,6 +911,30 @@ async function raceChecks(host, guest) {
     `${hA.bumps - hB.bumps} knock(s), the guest's car moved ${((gA.cars[1].distance - 3.2) * 100).toFixed(0)} cm`,
   );
 
+  // The guest turns the table to the traditional style: every car changes to its opposite number, on plain track.
+  await guest.page.evaluate(() => {
+    window.__gameMenu.click('row-style-0');
+    window.__gameMenu.click('row-rivals-1');
+  });
+  const models = () => Promise.all([host, guest].map((n) => n.page.evaluate(() => window.__car.all().map((c) => c.model))));
+  const small = await waitFor(
+    'traditional cars',
+    async () => {
+      const m = await models();
+      return m.every((cars) => cars.length === 3 && cars.every((c) => c === 'grandprix')) && m;
+    },
+    5000,
+  ).catch(models);
+  check(
+    'Either player sets the style for the table, and the computer car is the same type as theirs',
+    small.every((cars) => cars.length === 3 && cars.every((c) => c === 'grandprix')),
+    small.map((cars) => cars.join(', ')).join(' / '),
+  );
+  await guest.page.evaluate(() => {
+    window.__gameMenu.click('row-style-1');
+    window.__gameMenu.click('row-rivals-0');
+  });
+
   // The guest picks another car and number, and the host puts everyone on their magnet.
   await guest.page.evaluate(() => {
     const m = window.__gameMenu;
@@ -1261,13 +1285,14 @@ async function main() {
     );
     const fingers = await b.page.evaluate(() => {
       const pose = window.__net.remotePose();
-      const hand = window.__debug.world.scene.getObjectByName('Player 2 Right Hand');
-      // Bone 1 is the index finger's first bone; bone 4 the middle finger's.
+      const hand = window.__debug.world.scene.getObjectByName("Opponent's Right Hand");
+      // Bone 3 is the index finger's last bone; bone 6 the middle finger's; bone 0 the wrist.
+      const at = (i) => hand.skeleton.bones[i].getWorldPosition(hand.position.clone());
       return {
         left: pose?.leftFingers,
         right: pose?.rightFingers,
-        index: hand?.skeleton.bones[1].rotation.x,
-        middle: hand?.skeleton.bones[4].rotation.x,
+        index: hand && at(3).distanceTo(at(0)),
+        middle: hand && at(6).distanceTo(at(0)),
       };
     });
     const near = (a, b) => a !== undefined && Math.abs(a - b) < 0.01;
@@ -1277,16 +1302,40 @@ async function main() {
         near(fingers.left?.thumb, 0) &&
         near(fingers.right?.grip, 1) &&
         near(fingers.right?.index, 0.12) &&
-        fingers.index > -0.3 &&
-        fingers.middle < -1.3,
-      `left ${JSON.stringify(fingers.left)}, right ${JSON.stringify(fingers.right)}, drawn index bend ${fingers.index?.toFixed(2)}, middle ${fingers.middle?.toFixed(2)} rad`,
+        fingers.index > 0.145 &&
+        fingers.middle < 0.105,
+      `left ${JSON.stringify(fingers.left)}, right ${JSON.stringify(fingers.right)}, the drawn index reaches ${fingers.index?.toFixed(3)} m, the middle ${fingers.middle?.toFixed(3)} m`,
     );
-    const visible = await b.page.evaluate(() =>
-      ['Player 2 Head', 'Player 2 Torso', 'Player 2 Legs', 'Player 2 Left Hand', 'Player 2 Right Hand'].every(
-        (name) => window.__debug.world.scene.getObjectByName(name)?.visible,
-      ),
+    // The right hand takes the controller (kind 2), with its trigger half in; the opponent has a skin tone of their own.
+    await a.page.evaluate((pose) => window.__net.setTestPose(pose), {
+      ...sent,
+      rightFingers: { index: 0.7, grip: 0.2, thumb: 1 },
+      holds: 2 << 4,
+    });
+    await a.page.evaluate(() => window.__gameMenu.click('skin-3'));
+    const drawn = () =>
+      b.page.evaluate(() => {
+        const part = (name) => window.__debug.world.scene.getObjectByName(name);
+        return {
+          missing: ["Opponent's Helmet", "Opponent's Left Hand", "Opponent's Right Hand"].filter((name) => !part(name)?.visible),
+          throttle: window.__net.opponentThrottle(),
+          skin: part("Opponent's Right Hand")?.material.color.getHexString(),
+        };
+      });
+    const before = await drawn();
+    const driver = await waitFor(
+      'the controller in their hand',
+      async () => {
+        const d = await drawn();
+        return d.throttle === 'right' && d.skin !== before.skin && d;
+      },
+      5000,
+    ).catch(drawn);
+    check(
+      'The opponent is a helmet and two hands, with the controller in their throttle hand and their own skin tone',
+      driver.missing.length === 0 && driver.throttle === 'right',
+      `missing ${driver.missing.join(', ') || 'nothing'}, controller in ${driver.throttle}, skin ${driver.skin}`,
     );
-    check('Opponent avatar is drawn', visible);
     await raceChecks(a, b);
     await buildChecks(a, b);
     if (process.env.SHOT_DIR) {
@@ -1297,6 +1346,9 @@ async function main() {
         left: { px: -0.22, py: 1.05, pz: -1.0, ...facing },
         right: { px: 0.22, py: 1.05, pz: -1.0, ...facing },
         flags: 3,
+        leftFingers: { index: 0.2, grip: 0.3, thumb: 0.3 },
+        rightFingers: { index: 0.6, grip: 0.3, thumb: 1 },
+        holds: 2 << 4,
       });
       const size = b.page.viewportSize();
       await b.page.setViewportSize({ width: 960, height: 600 });

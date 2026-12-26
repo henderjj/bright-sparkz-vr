@@ -1,4 +1,4 @@
-import { CAR } from './slot-car.js';
+import type { CarSize } from './slot-car.js';
 import { angleDifference, createTrackPoint, TRACK_THICKNESS, type Track } from './track.js';
 import { TABLE } from './play-area.js';
 
@@ -29,7 +29,7 @@ const point = createTrackPoint();
 /**
  * The slot under a held car, into `out`; returns whether there is one. The
  * car's middle is at (x, y, z), its nose points along (fx, fz) on the ground,
- * and `up` is how far its roof points up (1 upright). It came off `offAt` m
+ * `up` is how far its roof points up (1 upright) and `size` its body's. It came off `offAt` m
  * round the lap.
  */
 export function slotUnder(
@@ -40,15 +40,16 @@ export function slotUnder(
   fx: number,
   fz: number,
   up: number,
+  size: CarSize,
   offAt: number,
   out: SlotSpot,
 ): boolean {
   out.lane = -1;
-  const base = y - CAR.height / 2 - TABLE.height - TRACK_THICKNESS;
+  const base = y - size.height / 2 - TABLE.height - TRACK_THICKNESS;
   const flat = Math.sqrt(fx * fx + fz * fz);
   if (up < SLOT_UPRIGHT || flat < 0.1) return false;
-  const pinX = x + (fx / flat) * CAR.pin;
-  const pinZ = z + (fz / flat) * CAR.pin;
+  const pinX = x + (fx / flat) * size.pin;
+  const pinZ = z + (fz / flat) * size.pin;
   const yaw = Math.atan2(-fx, -fz);
   let best = SLOT_REACH;
   for (let i = 0; i < track.lanes.length; i++) {

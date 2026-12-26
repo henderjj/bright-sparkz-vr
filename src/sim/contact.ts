@@ -1,4 +1,4 @@
-import { CAR, HYPERCAR } from './slot-car.js';
+import type { CarSpec } from './slot-car.js';
 
 /**
  * Two slot cars touching, engine-free (docs/racing.md). Cars in the slot
@@ -15,7 +15,7 @@ export interface CarBody {
   yaw: number;
   vx: number;
   vz: number;
-  mass: number;
+  spec: CarSpec;
 }
 
 /** What a knock does to one car. */
@@ -40,8 +40,6 @@ export interface Contact {
   strength: number;
 }
 
-const HALF_WIDTH = CAR.width / 2;
-const HALF_LENGTH = CAR.length / 2;
 /** How bouncy a knock is. */
 const BOUNCE = 0.25;
 /** A sideways knock that lifts the pin out of the slot, m/s. */
@@ -62,27 +60,32 @@ export function createContact(): Contact {
 }
 
 /** How far a car's outline reaches along the direction (nx, nz). */
-function reach(yaw: number, nx: number, nz: number): number {
+function reach(car: CarBody, nx: number, nz: number): number {
+  const { yaw } = car;
+  const { length, width } = car.spec.size;
   const forward = Math.abs(-Math.sin(yaw) * nx - Math.cos(yaw) * nz);
   const side = Math.abs(-Math.cos(yaw) * nx + Math.sin(yaw) * nz);
-  return forward * HALF_LENGTH + side * HALF_WIDTH;
+  return (forward * length + side * width) / 2;
 }
 
 const spot = { x: 0, z: 0, n: 0 };
 /** Add the corners of `a` that lie within `b` to `spot`. */
 function corners(a: CarBody, b: CarBody): void {
+  const { size } = a.spec;
+  const halfLength = b.spec.size.length / 2;
+  const halfWidth = b.spec.size.width / 2;
   const sa = Math.sin(a.yaw);
   const ca = Math.cos(a.yaw);
   const sb = Math.sin(b.yaw);
   const cb = Math.cos(b.yaw);
   for (let k = 0; k < 4; k++) {
-    const f = k & 1 ? HALF_LENGTH : -HALF_LENGTH;
-    const l = k & 2 ? HALF_WIDTH : -HALF_WIDTH;
+    const f = (k & 1 ? size.length : -size.length) / 2;
+    const l = (k & 2 ? size.width : -size.width) / 2;
     const x = a.x - sa * f - ca * l;
     const z = a.z - ca * f + sa * l;
     const dx = x - b.x;
     const dz = z - b.z;
-    if (Math.abs(-sb * dx - cb * dz) > HALF_LENGTH || Math.abs(-cb * dx + sb * dz) > HALF_WIDTH) continue;
+    if (Math.abs(-sb * dx - cb * dz) > halfLength || Math.abs(-cb * dx + sb * dz) > halfWidth) continue;
     spot.x += x;
     spot.z += z;
     spot.n++;
@@ -93,7 +96,7 @@ function corners(a: CarBody, b: CarBody): void {
 export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
-  if (Math.abs(b.y - a.y) > CAR.height || dx * dx + dz * dz > 0.03) return false;
+  if (Math.abs(b.y - a.y) > Math.max(a.spec.size.height, b.spec.size.height) || dx * dx + dz * dz > 0.03) return false;
   // The direction they overlap least in, from a to b.
   let depth = Number.POSITIVE_INFINITY;
   let nx = 0;
@@ -107,7 +110,7 @@ export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
       ax = -ax;
       az = -az;
     }
-    const d = reach(a.yaw, ax, az) + reach(b.yaw, ax, az) - Math.abs(apart);
+    const d = reach(a, ax, az) + reach(b, ax, az) - Math.abs(apart);
     if (d <= 0) return false;
     if (d < depth) {
       depth = d;
@@ -116,13 +119,13 @@ export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
     }
   }
   const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-  const impulse = closing > 0 ? ((1 + (closing > GENTLE ? BOUNCE : 0)) * closing) / (1 / a.mass + 1 / b.mass) : 0;
+  const impulse = closing > 0 ? ((1 + (closing > GENTLE ? BOUNCE : 0)) * closing) / (1 / a.spec.mass + 1 / b.spec.mass) : 0;
   out.strength = Math.max(0, closing);
   // Where they touch: the corners of each that lie inside the other, or between the two.
   spot.x = spot.z = spot.n = 0;
   corners(a, b);
   corners(b, a);
-  const from = reach(a.yaw, nx, nz) - depth / 2;
+  const from = reach(a, nx, nz) - depth / 2;
   out.x = spot.n > 0 ? spot.x / spot.n : a.x + nx * from;
   out.y = (a.y + b.y) / 2;
   out.z = spot.n > 0 ? spot.z / spot.n : a.z + nz * from;
@@ -143,16 +146,17 @@ export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
 }
 
 function knock(car: CarBody, impulse: number, nx: number, nz: number, at: Contact, out: Knock): void {
-  const push = impulse / car.mass;
+  const { mass, size, gyration } = car.spec;
+  const push = impulse / mass;
   const fx = -Math.sin(car.yaw);
   const fz = -Math.cos(car.yaw);
   const forward = (nx * fx + nz * fz) * push;
   const left = (nx * -Math.cos(car.yaw) + nz * Math.sin(car.yaw)) * push;
   // Swung about its pin by a push at the point of contact.
-  const rx = at.x - (car.x + fx * CAR.pin);
-  const rz = at.z - (car.z + fz * CAR.pin);
+  const rx = at.x - (car.x + fx * size.pin);
+  const rz = at.z - (car.z + fz * size.pin);
   out.along = forward;
-  out.kick = (TAIL * push * (rz * nx - rx * nz)) / (CAR.gravity * CAR.gravity + HYPERCAR.gyration * HYPERCAR.gyration);
+  out.kick = (TAIL * push * (rz * nx - rx * nz)) / (size.gravity * size.gravity + gyration * gyration);
   out.back = 0;
   out.off = Math.abs(left) > KNOCK_OFF;
 }

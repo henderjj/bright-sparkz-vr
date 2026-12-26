@@ -1,4 +1,4 @@
-import { type BufferGeometry, createSystem, Euler, Mesh, Object3D, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
+import { createSystem, Euler, type Mesh, Object3D, Quaternion, type Texture, Vector3, VisibilityState } from '@iwsdk/core';
 import { onSettingChange } from '../live-settings.js';
 import { CAR_MODELS, type CarModel } from '../sim/slot-car.js';
 import { lobbyControls } from '../net/lobby-controls.js';
@@ -17,22 +17,13 @@ import {
 } from '../net/pose-codec.js';
 import { copyAvatar, copyPose, PoseBuffer } from '../net/pose-buffer.js';
 import { Voice } from '../net/voice.js';
-import {
-  createAvatarHand,
-  createAvatarHead,
-  createAvatarLegs,
-  avatarTorsoGeometry,
-  playerCoat,
-  createAvatarTorso,
-  PLAYER_COLORS,
-  HIP_BELOW_EYES,
-  LEG_LENGTH,
-} from '../scene-assets/avatar.scene-asset.js';
-import type { PosedHand } from '../scene-assets/hand.scene-asset.js';
-import { copyCurls, createFingerCurls, type FingerCurls, setCurls } from '../sim/hand-pose.js';
+import { createAvatarHand, createHelmet, helmetGeometry, PLAYER_COLORS, playerColor } from '../scene-assets/avatar.scene-asset.js';
+import { type PosedHand, SKIN_TONES } from '../scene-assets/hand.scene-asset.js';
+import { copyCurls, createFingerCurls, type FingerCurls, INDEX_RESTING, setCurls } from '../sim/hand-pose.js';
 import { settings } from '../settings.js';
 import { opponentPresence } from '../net/opponent-presence.js';
 import { handCurls, handUse } from './grip-system.js';
+import { HeldThrottle, holdsThrottle } from './held-throttle.js';
 import { HoldKind, LockedHand } from './hand-lock.js';
 import { perf } from './perf-hud-system.js';
 import { describeBrowser, readGpu } from '../perf/platform-report.js';
@@ -61,7 +52,7 @@ import { frameDelta } from '../sim/frame-clock.js';
 const SEND_HZ = 45;
 /**
  * How far a scripted hand's grip is pitched back from level, rad: with the
- * controller's handle tilted forward like this, the glove's cuff lies
+ * controller's handle tilted forward like this, the wrist lies
  * level (see the grip space in hand.scene-asset.ts).
  */
 const SCRIPTED_GRIP_PITCH = 0.9;
@@ -69,12 +60,12 @@ const STATS_LOG_MS = 5000;
 /** Finger curls sent for a scripted hand: closed while it holds something, else relaxed. */
 const SCRIPTED_HOLDING = createFingerCurls(1, 1, 1);
 const SCRIPTED_RELAXED = createFingerCurls(0.35, 0.35, 0.3);
-/** Where this player's coat colour is kept in the browser. */
+/** Where this player's colour is kept in the browser. */
 const COLOR_KEY = 'bright-sparkz.colour';
 /** The window event that opens the game menu (from the flat page's panel). */
 export const OPEN_MENU_EVENT = 'bright-sparkz:open-menu';
 
-/** The coat colour picked before, or a random one (kept for next time). */
+/** The colour picked before, or a random one (kept for next time). */
 function loadPlayerColor(): number {
   try {
     const saved = Number(localStorage.getItem(COLOR_KEY) ?? Number.NaN);
@@ -89,8 +80,8 @@ function loadPlayerColor(): number {
   }
 }
 
-/** This player's coat colour, for their own hands (OwnHandsSystem) and car, and the opponent's as last told. */
-export const playerLook = { color: 0, opponent: 1, opponentCar: 'hypercar' as CarModel, opponentNumber: 8 };
+/** This player's colour, for their own hands (OwnHandsSystem) and car, and the opponent's as last told. */
+export const playerLook = { color: 0, opponent: 1, opponentCar: 'hypercar' as CarModel, opponentNumber: 8, opponentSkin: 1 };
 
 /**
  * How far behind the newest packet to draw the opponent: long enough that the
@@ -150,6 +141,8 @@ export const netLink = {
   },
   /** A scripted hand is squeezing (holding a block), so it is sent as a fist. */
   scriptedSqueeze: { left: false, right: false },
+  /** How far this player's trigger is pulled, 0 to 1 (SlotCarSystem), for the practice opponent's finger. */
+  throttle: 0,
   /** A head pose to send instead of the camera's (the practice opponent), or null. */
   headOverride: null as ((nowMs: number) => PoseSample) | null,
   /** Where this player's feet are, m above the floor (0 unless your game lifts the player: a ladder, a lift). */
@@ -204,7 +197,9 @@ interface NetDebug {
   remotePose(): AvatarPose | null;
   /** The middle of the opponent's drawn fists (on what they hold, with grip locking), scene space. */
   opponentHands(): { left: number[]; right: number[] };
-  /** This player's coat colour, and the opponent's as last told. */
+  /** The hand the opponent's controller is drawn in, or null. */
+  opponentThrottle(): 'left' | 'right' | null;
+  /** This player's colour, and the opponent's as last told. */
   color: number;
   remoteColor: number;
   join(room: string): void;
@@ -242,10 +237,9 @@ export class NetSystem extends createSystem({}) {
   private sentAway: boolean | null = null;
   private lastTransit = Number.NaN;
   private head!: Mesh;
-  private torso!: Mesh;
-  private legs!: Mesh;
   private leftHand!: PosedHand;
   private rightHand!: PosedHand;
+  private throttle!: HeldThrottle;
   /** Grip locking for the opponent's hands, and their curls as drawn. */
   private opponentLocks = { left: new LockedHand('left'), right: new LockedHand('right') };
   private opponentCurls = { left: createFingerCurls(), right: createFingerCurls() };
@@ -265,7 +259,7 @@ export class NetSystem extends createSystem({}) {
   private mouth = new Vector3();
   private statsTimer = 0;
   private color = loadPlayerColor();
-  /** The opponent's coat colour, as last told. */
+  /** The opponent's colour, as last told. */
   private remoteColor = 1;
 
   init(): void {
@@ -361,6 +355,7 @@ export class NetSystem extends createSystem({}) {
         this.testPose = pose;
       },
       remotePose: () => (this.haveRemote ? this.remote : null),
+      opponentThrottle: () => (this.throttle.visible ? this.throttle.side : null),
       opponentHands: () => ({
         left: this.leftHand.fistCentre(new Vector3()).toArray(),
         right: this.rightHand.fistCentre(new Vector3()).toArray(),
@@ -485,7 +480,7 @@ export class NetSystem extends createSystem({}) {
       () => netLink.events.delete('presence'),
       () => netLink.events.delete('look'),
     );
-    // The opponent's coat colour.
+    // The opponent's colour.
     netLink.events.set('look', (event) => {
       const index = Number(event.color);
       if (Number.isInteger(index) && index >= 0 && index < PLAYER_COLORS.length && index !== this.remoteColor) {
@@ -495,10 +490,16 @@ export class NetSystem extends createSystem({}) {
       if (model) playerLook.opponentCar = model;
       const number = Number(event.number);
       if (Number.isInteger(number) && number >= 1 && number <= 99) playerLook.opponentNumber = number;
+      const skin = Number(event.skin);
+      if (Number.isInteger(skin) && skin >= 0 && skin < SKIN_TONES.length) {
+        playerLook.opponentSkin = skin;
+        this.leftHand.setTone(skin);
+        this.rightHand.setTone(skin);
+      }
     });
     this.cleanupFuncs.push(
       onSettingChange((key) => {
-        if (key === 'car' || key === 'number') this.sendLook();
+        if (key === 'car' || key === 'number' || key === 'skin') this.sendLook();
       }),
     );
     // Spike S10: tell the opponent when this player stops seeing the game
@@ -557,7 +558,7 @@ export class NetSystem extends createSystem({}) {
     lobbyControls.changed();
   }
 
-  /** This player's coat colour, kept in the browser and shown to the opponent. */
+  /** This player's colour, kept in the browser and shown to the opponent. */
   private setColor(index: number): void {
     this.color = index;
     playerLook.color = index;
@@ -574,20 +575,24 @@ export class NetSystem extends createSystem({}) {
   /** Tell the opponent this player's colour, car and race number. */
   private sendLook(): void {
     if (this.session.state !== 'connected') return;
-    this.session.sendEvent({ t: 'look', color: this.color, car: settings.car, number: settings.number } as { t: string });
+    this.session.sendEvent({ t: 'look', color: this.color, car: settings.car, number: settings.number, skin: settings.skin } as {
+      t: string;
+    });
   }
 
-  /** Dress the opponent in coat colour `index`. */
+  /** Dress the opponent in colour `index`. */
   private recolorRemote(index: number): void {
     this.remoteColor = index;
     playerLook.opponent = index;
-    const swap = (mesh: Mesh, geometry: BufferGeometry) => {
-      mesh.geometry.dispose();
-      mesh.geometry = geometry;
-    };
-    swap(this.torso, avatarTorsoGeometry(index));
-    this.leftHand.setCoat(playerCoat(index));
-    this.rightHand.setCoat(playerCoat(index));
+    this.head.geometry.dispose();
+    this.head.geometry = helmetGeometry(index);
+    this.throttle.setColor(playerColor(index));
+  }
+
+  /** The painted skin for the opponent's hands, once OwnHandsSystem has it. */
+  setHandSkin(skin: Texture, bumps: Texture): void {
+    this.leftHand.setSkin(skin, bumps);
+    this.rightHand.setSkin(skin, bumps);
   }
 
   private async logStats(): Promise<void> {
@@ -609,14 +614,14 @@ export class NetSystem extends createSystem({}) {
   }
 
   private createRemoteAvatar(): void {
-    // Until the opponent says which coat colour they picked.
+    // Until the opponent says which colour they picked.
     const index = this.remoteColor;
-    this.head = createAvatarHead(index);
-    this.torso = createAvatarTorso(index);
-    this.legs = createAvatarLegs(index);
-    this.leftHand = createAvatarHand(index, 'left');
-    this.rightHand = createAvatarHand(index, 'right');
-    for (const mesh of [this.head, this.torso, this.legs, this.leftHand.mesh, this.rightHand.mesh]) {
+    this.head = createHelmet(index);
+    this.head.name = "Opponent's Helmet";
+    this.leftHand = createAvatarHand("Opponent's", 'left', playerLook.opponentSkin);
+    this.rightHand = createAvatarHand("Opponent's", 'right', playerLook.opponentSkin);
+    this.throttle = new HeldThrottle(playerColor(index), 'right');
+    for (const mesh of [this.head, this.leftHand.mesh, this.rightHand.mesh, ...this.throttle.meshes]) {
       mesh.visible = false;
       this.world.createTransformEntity(mesh);
     }
@@ -712,17 +717,15 @@ export class NetSystem extends createSystem({}) {
       if (netLink.handOverride.left) {
         copyPose(netLink.handOverride.left(now), pose.left);
         this.holdScripted(pose.left);
-        const holding = netLink.scriptedSqueeze.left;
-        copyCurls(holding ? SCRIPTED_HOLDING : SCRIPTED_RELAXED, pose.leftFingers);
+        this.scriptedFingers('left', pose.leftFingers);
       }
       if (netLink.handOverride.right) {
         copyPose(netLink.handOverride.right(now), pose.right);
         this.holdScripted(pose.right);
-        const holding = netLink.scriptedSqueeze.right;
-        copyCurls(holding ? SCRIPTED_HOLDING : SCRIPTED_RELAXED, pose.rightFingers);
+        this.scriptedFingers('right', pose.rightFingers);
       }
-      // A test pose's hands hold nothing.
-      pose.holds = test === null ? holdKindOf(handUse.left) | (holdKindOf(handUse.right) << 4) : 0;
+      // A test pose says what its hands hold, or nothing.
+      if (test === null) pose.holds = this.heldIn('left') | (this.heldIn('right') << 4);
       if (test === null || netLink.feetOverride) {
         pose.feet = netLink.feetOverride ? netLink.feetOverride(now) : netLink.feet;
       }
@@ -761,6 +764,17 @@ export class NetSystem extends createSystem({}) {
     this.voice.setSource(this.mouth);
   }
 
+  /** What this player has in `side` hand, as a HoldKind: a scripted hand has the controller too, unless it is catching something. */
+  private heldIn(side: 'left' | 'right'): number {
+    return holdsThrottle(side) && !netLink.scriptedSqueeze[side] ? HoldKind.Throttle : holdKindOf(handUse[side]);
+  }
+
+  /** The practice opponent's finger on its trigger. */
+  private scriptedFingers(side: 'left' | 'right', out: FingerCurls): void {
+    copyCurls(netLink.scriptedSqueeze[side] ? SCRIPTED_HOLDING : SCRIPTED_RELAXED, out);
+    if (this.heldIn(side) === HoldKind.Throttle) out.index = INDEX_RESTING + (1 - INDEX_RESTING) * netLink.throttle;
+  }
+
   private holdScripted(hand: PoseSample): void {
     hand.qx = this.scriptedGrip.x;
     hand.qy = this.scriptedGrip.y;
@@ -791,18 +805,6 @@ export class NetSystem extends createSystem({}) {
   private applyRemote(): void {
     const r = this.remote;
     setFromPose(this.head, r.head);
-    // Torso: its mesh hangs below the head origin and turns only with the head's yaw.
-    this.torso.position.set(r.head.px, r.head.py, r.head.pz);
-    this.tmpQuat.set(r.head.qx, r.head.qy, r.head.qz, r.head.qw);
-    this.tmpEuler.setFromQuaternion(this.tmpQuat, 'YXZ');
-    this.torso.rotation.set(0, this.tmpEuler.y, 0);
-    // Legs stand on the floor (or wherever their feet are) under the torso
-    // and stretch or squash to reach it, so a crouching or seated opponent
-    // never sinks into the floor.
-    const feet = Math.max(0, r.feet);
-    this.legs.position.set(r.head.px, feet, r.head.pz);
-    this.legs.rotation.set(0, this.tmpEuler.y, 0);
-    this.legs.scale.y = Math.min(1.3, Math.max(0.3, (r.head.py - feet - HIP_BELOW_EYES) / LEG_LENGTH));
     setFromPose(this.leftHand.mesh, r.left);
     setFromPose(this.rightHand.mesh, r.right);
     // Their fingers are posed, and hands locked to what they hold, in lockOpponentHands.
@@ -818,6 +820,7 @@ export class NetSystem extends createSystem({}) {
       return;
     }
     const r = this.remote;
+    let holding = false;
     for (const side of ['left', 'right'] as const) {
       const hand = side === 'left' ? this.leftHand : this.rightHand;
       if (!hand.mesh.visible) {
@@ -829,14 +832,18 @@ export class NetSystem extends createSystem({}) {
       this.tmpQuat.set(p.qx, p.qy, p.qz, p.qw);
       const curls = copyCurls(side === 'left' ? r.leftFingers : r.rightFingers, this.opponentCurls[side]);
       this.opponentLocks[side].update(dt, kind, this.tmpPos, this.tmpQuat, hand.mesh.position, hand.mesh.quaternion, curls);
+      if (kind === HoldKind.Throttle) {
+        holding = true;
+        this.throttle.update(side, hand.mesh.position, hand.mesh.quaternion, curls);
+      }
       hand.pose(curls);
     }
+    if (!holding) this.throttle.hide();
   }
 
   private setRemoteVisible(visible: boolean, flags: number): void {
     this.head.visible = visible;
-    this.torso.visible = visible;
-    this.legs.visible = visible;
+    if (!visible) this.throttle.hide();
     this.leftHand.mesh.visible = visible && (flags & FLAG_LEFT_TRACKED) !== 0;
     this.rightHand.mesh.visible = visible && (flags & FLAG_RIGHT_TRACKED) !== 0;
   }

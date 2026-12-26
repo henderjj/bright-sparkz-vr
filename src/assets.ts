@@ -6,6 +6,14 @@ const publicAssetUrl = (filePath: string): string => `${import.meta.env.BASE_URL
 export default defineAssets({
   'race-room': createRoom(),
   'track-table': createTable(),
+  // The players' hands (docs/hands.md): the game is playable before they arrive.
+  'hand-skin': { url: publicAssetUrl('textures/hand-skin.jpg'), type: AssetType.Texture, priority: 'background', name: 'Hand Skin' },
+  'hand-bumps': {
+    url: publicAssetUrl('textures/hand-normal.png'),
+    type: AssetType.Texture,
+    priority: 'background',
+    name: 'Hand Skin Bumps',
+  },
   'start-panel': {
     url: publicAssetUrl('ui/start.uikitml'),
     type: AssetType.UIKitML,

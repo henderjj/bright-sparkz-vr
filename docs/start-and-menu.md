@@ -40,10 +40,10 @@ How it should look and work (each rule fixed something a headset playtest found 
 | Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
 | Track | Your tracks, Keep this track as | Four places in this browser |
 | Track | Change this track, Copy a link to it | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
-| Car | Car, race number | Three cars, 1 to 99 ([cars-and-magnets.md](cars-and-magnets.md)) |
+| Car | Style, car, race number | Traditional or modern (shared), two cars in each, 1 to 99 ([cars-and-magnets.md](cars-and-magnets.md)) |
 | More | Sounds | Full, Quiet, Off ([sounds.md](sounds.md)) |
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
-| You | Your colour | Eight swatches |
+| You | Your colour, your hands | Eight colours for your car, helmet and controller; five skin tones |
 | You | Playing | Standing, Seated (seated lifts your view to 1.45 m eye height) |
 | You | Character height | − and + in 5 cm steps, Your own |
 | More | Perf HUD (X) | On, Off |
@@ -58,11 +58,11 @@ In code, the lobby, Playing and live-setting rows are `CHOICE_ROWS` in the menu 
 
 ## Checks
 
-Unit tests cover the words on the lobby page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a coat, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the coat colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
+Unit tests cover the words on the lobby page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a colour, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
 
 ## Headset check
 
 1. Open the game in Quest Browser and press **Enter VR** on the page. The start screen should stand in front of you.
 2. Point at **Play solo** and pull the trigger: nothing should be left in front of you.
-3. Press **Y**. Pick a colour (your cuffs and car change), **Seated** and **Standing**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
+3. Press **Y**. Pick a colour (your hand controller and car change), **Seated** and **Standing**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
 4. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.

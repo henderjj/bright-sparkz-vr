@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, SAVED_SETTINGS_KEY, type Settings, settings } from './settings.js';
+import { carIn } from './sim/slot-car.js';
 
 /**
  * One choice in the in-game Settings menu (src/systems/game-menu-system.ts):
@@ -92,14 +93,25 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     current: (s) => s.skill,
   },
   {
+    key: 'style',
+    label: 'Style',
+    options: [
+      ['traditional', 'Traditional'],
+      ['modern', 'Modern'],
+    ],
+    current: (s) => s.style,
+  },
+  {
+    // The menu shows the two that belong to the style.
     key: 'car',
     label: 'Car',
     options: [
       ['hypercar', 'Hypercar'],
       ['eighties', 'Eighties'],
-      ['sixties', 'Sixties'],
+      ['grandprix', 'Grand prix'],
+      ['sixties', 'Coupe'],
     ],
-    current: (s) => s.car,
+    current: (s) => carIn(s.style, s.car),
   },
   {
     key: 'sounds',
