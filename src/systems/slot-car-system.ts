@@ -27,7 +27,7 @@ import {
   encodeCar,
   PacketType,
 } from '../net/pose-codec.js';
-import { CREW_COLORS } from '../scene-assets/avatar.scene-asset.js';
+import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import {
   createCarShadow,
   createChangeArrow,
@@ -46,9 +46,10 @@ import { MAX_CARS } from '../sim/race.js';
 import { ReleaseVelocityTracker } from '../sim/release-velocity.js';
 import { CAR, type Launch, type MagnetKind, SlotCar, SPIN_OFF, throttleFromTrigger } from '../sim/slot-car.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
+import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
-import { crewLook, netLink } from './net-system.js';
+import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
 import { raceInfo } from './race-info.js';
 import { course } from './track-system.js';
@@ -95,7 +96,7 @@ const MOST_AHEAD = 0.4;
 const CORRECT_TIME = 0.09;
 /** Two cars that have just knocked don't knock again for this long, s, unless pressed together. */
 const KNOCK_EVERY = 0.12;
-/** The practice crewmate's share of the limit. */
+/** The practice opponent's share of the limit. */
 const BOT_SHARE = 0.8;
 /** It puts the player's car back after this long, s. */
 const BOT_HELPS_AFTER = 9;
@@ -151,7 +152,7 @@ interface FleetCar extends CarView {
   looseFor: number;
   floorFor: number;
   driver: Driver | null;
-  /** The crewmate's: poses while it is held or loose, and the last packet's time. */
+  /** The opponent's: poses while it is held or loose, and the last packet's time. */
   buffer: ObjectBuffer;
   /** How far the drawn car is from where it should be, shrinking. */
   blend: Vector3;
@@ -165,7 +166,7 @@ export const bump = { count: 0, at: new Vector3(), strength: 0 };
 
 /**
  * The slot cars (docs/driving.md, docs/racing.md): this player's, the
- * crewmate's and up to two computer cars.
+ * opponent's and up to two computer cars.
  *
  * Each driver's own page runs their car, so the throttle answers at once and
  * a crash is always one they felt; the host runs the computer cars. The
@@ -178,7 +179,7 @@ export const bump = { count: 0, at: new Vector3(), strength: 0 };
  * picks it up (src/net/ownership.ts), and goes back to its driver when it is
  * dropped in a slot.
  *
- * While a car is in the slot, in a hand, or drawn from the crewmate's
+ * While a car is in the slot, in a hand, or drawn from the opponent's
  * packets it carries IWSDK's Grabbed tag, so its physics body follows the
  * drawn car instead of driving it; coming off takes the tag away.
  */
@@ -299,7 +300,7 @@ export class SlotCarSystem extends createSystem({}) {
   // --- Setting up -----------------------------------------------------------
 
   private build(id: number): FleetCar {
-    const mesh = createHypercar(CREW_COLORS[id]);
+    const mesh = createHypercar(PLAYER_COLORS[id]);
     mesh.name = `Slot Car ${id + 1}`;
     // The body's origin is its middle; the model's is on the track's surface.
     mesh.geometry.translate(0, -CAR.height / 2, 0);
@@ -332,7 +333,7 @@ export class SlotCarSystem extends createSystem({}) {
       heading: new Vector3(0, 0, -1),
       launch: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0 },
       throttle: 0,
-      paint: CREW_COLORS[id],
+      paint: PLAYER_COLORS[id],
       mesh,
       entity,
       shadow,
@@ -360,6 +361,7 @@ export class SlotCarSystem extends createSystem({}) {
     const onKey = (event: KeyboardEvent) => {
       const down = event.type === 'keydown';
       if (down && typing(event)) return;
+      if (building.on) return;
       if (event.code === 'ArrowUp') {
         this.key = down;
         event.preventDefault();
@@ -458,10 +460,10 @@ export class SlotCarSystem extends createSystem({}) {
 
   // --- Who is here ----------------------------------------------------------
 
-  /** Joining or leaving a crew, or a change in the computer cars. */
+  /** Joining or leaving a lobby, or a change in the computer cars. */
   private checkSession(): void {
-    const crew = netLink.connected;
-    const key = !crew ? 'solo' : netLink.isHost ? 'host' : 'guest';
+    const joined = netLink.connected;
+    const key = !joined ? 'solo' : netLink.isHost ? 'host' : 'guest';
     if (key !== this.session) {
       this.session = key;
       this.letGoOfAll();
@@ -475,8 +477,12 @@ export class SlotCarSystem extends createSystem({}) {
       }
       this.toGrid(false);
     }
+    if (building.on) {
+      for (let id = 0; id < MAX_CARS; id++) this.setActive(id, false);
+      return;
+    }
     this.setActive(0, true);
-    this.setActive(1, crew);
+    this.setActive(1, joined);
     if (key !== 'guest') {
       this.setActive(2, settings.rivals > 0);
       this.setActive(3, settings.rivals > 1);
@@ -510,18 +516,18 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** Each player's car is their coat's colour; computer cars take two nobody wears. */
   private choosePaint(): void {
-    const mine = crewLook.color;
-    const theirs = netLink.connected ? crewLook.crew : -1;
+    const mine = playerLook.color;
+    const theirs = netLink.connected ? playerLook.opponent : -1;
     let spare = 0;
     for (const c of this.cars) {
       let index = c.id === this.me ? mine : theirs;
       if (c.id > 1) {
-        while (spare === mine || spare === theirs || (mine === theirs && spare === (mine + 1) % CREW_COLORS.length)) spare++;
+        while (spare === mine || spare === theirs || (mine === theirs && spare === (mine + 1) % PLAYER_COLORS.length)) spare++;
         index = spare++;
       } else if (index < 0) continue;
       // Both in the same coat: the guest's car takes the next colour, on both pages.
       if (c.id === 1 && mine === theirs) index++;
-      const paint = CREW_COLORS[index % CREW_COLORS.length];
+      const paint = PLAYER_COLORS[index % PLAYER_COLORS.length];
       if (paint !== c.paint || c.mesh.userData.painted !== paint) this.repaint(c, paint);
     }
   }
@@ -602,7 +608,7 @@ export class SlotCarSystem extends createSystem({}) {
   /** Ask to cross over at the next lane changer, or think better of it. */
   private toggleChange(): void {
     const mine = this.cars[this.me];
-    if (mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id)) return;
+    if (building.on || mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id)) return;
     mine.car.change = !mine.car.change;
     this.pulse(settings.throttleHand, 0.3, 25);
   }
@@ -625,7 +631,7 @@ export class SlotCarSystem extends createSystem({}) {
     return throttle;
   }
 
-  /** The race's say: no power on the grid for computer cars, after a jump start, or while the crewmate is away. */
+  /** The race's say: no power on the grid for computer cars, after a jump start, or while the opponent is away. */
   private powered(c: FleetCar, now: number, computer: boolean): boolean {
     if (raceInfo.held || now < raceInfo.cutUntil[c.id]) return false;
     // A computer driver takes a moment to react, each its own.
@@ -831,7 +837,7 @@ export class SlotCarSystem extends createSystem({}) {
     netLink.sendEvent({ t: 'car-slot', id: c.id, lane, distance } as { t: string });
   }
 
-  /** The crewmate dropped one of this page's cars in a slot. */
+  /** The opponent dropped one of this page's cars in a slot. */
   private onSlotted(id: number, lane: number, distance: number): void {
     const c = this.cars[id];
     if (!c || (lane !== 0 && lane !== 1) || !Number.isFinite(distance)) return;
@@ -854,7 +860,7 @@ export class SlotCarSystem extends createSystem({}) {
     if (c?.active && c.place === 'loose' && this.ownership.grab(id)) this.returnCar(c);
   }
 
-  /** The practice crewmate puts the player's car back once it has lain there for a while. */
+  /** The practice opponent puts the player's car back once it has lain there for a while. */
   private helpOut(c: FleetCar, dt: number): void {
     c.looseFor = c.place === 'loose' ? c.looseFor + dt : 0;
     if (c.looseFor > BOT_HELPS_AFTER) this.help(c.id);
@@ -1073,7 +1079,7 @@ export class SlotCarSystem extends createSystem({}) {
 
   private onPacket(view: DataView): void {
     const s = this.incoming;
-    if (!decodeCar(view, s) || !netLink.clockSynced || s.course !== course.stamp) return;
+    if (!decodeCar(view, s) || building.on || !netLink.clockSynced || s.course !== course.stamp) return;
     const c = this.cars[s.id];
     if (!c || this.ownership.acceptState(s.id, s.epoch, s.place === CarPlaceCode.Held) === Accept.Drop) return;
     const now = performance.now();
@@ -1120,7 +1126,7 @@ export class SlotCarSystem extends createSystem({}) {
     c.crashesHeard = s.crashes;
   }
 
-  /** Where the crewmate's buffered pose is now, for the first blend. */
+  /** Where the opponent's buffered pose is now, for the first blend. */
   private tmpPose(c: FleetCar, now: number): Vector3 {
     c.buffer.sample(this.remoteTime(now), this.sample);
     return this.roof.set(this.sample.px, this.sample.py, this.sample.pz);
@@ -1130,7 +1136,7 @@ export class SlotCarSystem extends createSystem({}) {
     return netLink.haveRemote ? netLink.remoteAtMs : now - 100;
   }
 
-  /** Run the crewmate's car on by `dt` with the throttle last heard. If the sums say it crashes, wait to be told. */
+  /** Run the opponent's car on by `dt` with the throttle last heard. If the sums say it crashes, wait to be told. */
   private runOn(c: FleetCar, dt: number): void {
     const { car } = c;
     if (dt <= 0 || (raceInfo.held && car.speed === 0)) return;
@@ -1159,6 +1165,7 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** The throttle hand feels the tail slide, more strongly nearer the limit. */
   private feel(c: FleetCar, dt: number): void {
+    if (!c.active) return;
     this.feelIn -= dt;
     const slide = Math.abs(c.car.slide);
     if (c.place !== 'slot' || slide < FEEL_FROM || c.car.speed < 0.4 || this.feelIn > 0) return;
@@ -1230,7 +1237,7 @@ export class SlotCarSystem extends createSystem({}) {
   /** An arrow over the car, pointing to the lane it will change to. */
   private drawArrow(c: FleetCar, time: number): void {
     const { car } = c;
-    this.arrow.visible = c.place === 'slot' && car.change && car.path.id < 2;
+    this.arrow.visible = c.active && c.place === 'slot' && car.change && car.path.id < 2;
     if (!this.arrow.visible) return;
     this.arrow.position.copy(c.mesh.position);
     this.arrow.position.y += 0.05 + 0.004 * Math.sin(time * 8);

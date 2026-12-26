@@ -1,7 +1,7 @@
 /**
  * The deployed lobby: a Cloudflare Worker with one PartyServer Durable Object
  * per room code. It runs the same LobbyRoom rules as the local dev lobby and,
- * when TURN is configured, gives each crew of two short-lived Cloudflare TURN
+ * when TURN is configured, gives each lobby of two short-lived Cloudflare TURN
  * credentials so connections behind strict NATs can still be relayed.
  *
  * TURN is the one part of the lobby that is billed per gigabyte, so

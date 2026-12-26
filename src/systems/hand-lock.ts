@@ -12,15 +12,15 @@ import type { FingerCurls } from '../sim/hand-pose.js';
  *
  * The systems that own the controls say where each one is held by
  * registering a resolver for its kind; OwnHandsSystem locks this player's
- * hands and NetSystem the crewmate's, from which control each hand holds.
+ * hands and NetSystem the opponent's, from which control each hand holds.
  */
 
 /**
- * What a hand holds, as sent to the crewmate (four bits per hand, so up to
+ * What a hand holds, as sent to the opponent (four bits per hand, so up to
  * fifteen kinds). Add one per handle your game has, register a resolver for
  * it in the system that owns the handle, and map the system's `handUse` name
  * to it in `holdKindOf` (net-system.ts). Something drawn in the hand (a
- * block, a tool) needs a kind only if the crewmate must see that it is held.
+ * block, a tool) needs a kind only if the opponent must see that it is held.
  */
 export const HoldKind = {
   None: 0,

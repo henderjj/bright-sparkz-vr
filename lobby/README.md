@@ -1,6 +1,6 @@
-# Crew lobby
+# Lobby
 
-The lobby is how two players find each other. A player creates a crew and gets a four-letter code; the crewmate joins with the code. The lobby then relays the WebRTC offer, answer and network candidates between them, and from that point the two browsers talk directly. Game traffic never passes through the lobby.
+The lobby is how two players find each other. A player creates a lobby and gets a four-letter code; the opponent joins with the code. The lobby then relays the WebRTC offer, answer and network candidates between them, and from that point the two browsers talk directly. Game traffic never passes through the lobby.
 
 The same room rules (`LobbyRoom` in `src/net/lobby-protocol.ts`) run in two places:
 
@@ -47,7 +47,7 @@ In this folder run `npm install`, `npx wrangler login` and `npm run deploy`.
 
 ## TURN (for players behind strict networks)
 
-Most home connections can talk directly once STUN tells each browser its public address. Some networks (mobile hotspots, some corporate or university Wi-Fi) need a relay, and Cloudflare's TURN service provides one. With the `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` secrets set, the lobby hands each crew of two short-lived TURN credentials (six hours; a relayed connection is cut when they expire) once the second player joins. Without them it hands out Cloudflare's public STUN server only. To set them by hand instead of through CI: `npx wrangler secret put TURN_KEY_ID` and `npx wrangler secret put TURN_KEY_API_TOKEN`.
+Most home connections can talk directly once STUN tells each browser its public address. Some networks (mobile hotspots, some corporate or university Wi-Fi) need a relay, and Cloudflare's TURN service provides one. With the `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` secrets set, the lobby hands each lobby of two short-lived TURN credentials (six hours; a relayed connection is cut when they expire) once the second player joins. Without them it hands out Cloudflare's public STUN server only. To set them by hand instead of through CI: `npx wrangler secret put TURN_KEY_ID` and `npx wrangler secret put TURN_KEY_API_TOKEN`.
 
 ## Keeping the bill at zero
 

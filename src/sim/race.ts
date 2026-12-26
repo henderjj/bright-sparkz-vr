@@ -129,7 +129,7 @@ export class Race {
     this.version++;
   }
 
-  /** The start is held back `by` seconds (the crewmate stepped away). */
+  /** The start is held back `by` seconds (the opponent stepped away). */
   hold(by: number): void {
     this.lightsFrom += by;
     this.goAt += by;

@@ -3,8 +3,9 @@ import projectOptions from 'virtual:iwsdk-project';
 import { preferHighPerformanceGpu } from './gpu-preference.js';
 import { patchSyncedAccessors } from './perf/synced-accessors.js';
 import { BodyHeightSystem } from './systems/body-height-system.js';
-import { CrewBotSystem } from './systems/crew-bot-system.js';
-import { CrewStatusSystem } from './systems/crew-status-system.js';
+import { OpponentBotSystem } from './systems/opponent-bot-system.js';
+import { OpponentStatusSystem } from './systems/opponent-status-system.js';
+import { EditorSystem } from './systems/editor-system.js';
 import { FrameRateSystem } from './systems/frame-rate-system.js';
 import { GameMenuSystem } from './systems/game-menu-system.js';
 import { GameSystem } from './systems/game-system.js';
@@ -43,21 +44,22 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   // Before the systems that hold things, so what a hand holds moves with the player this frame. A pull starts the frame
   // after the squeeze, once they have had the chance to take the hand.
   world.registerSystem(RoomWalkSystem);
-  // After NetSystem, which updates the crew presence it shows.
-  world.registerSystem(CrewStatusSystem);
+  // After NetSystem, which updates the lobby presence it shows.
+  world.registerSystem(OpponentStatusSystem);
   // Systems that hold a hand (handUse) go before the throwables, which skip hands already holding something.
   // After NetSystem, which knows this player's colour.
   // The track first, for the cars on it; the race last, as it counts where they have got to.
   world.registerSystem(TrackSystem);
+  world.registerSystem(EditorSystem);
   world.registerSystem(SlotCarSystem);
   world.registerSystem(RaceSystem);
   world.registerSystem(SparkSystem);
   world.registerSystem(ThrowablesSystem);
   // After the systems it drives; their scripted hands are functions of time, so a frame late costs nothing.
-  world.registerSystem(CrewBotSystem);
+  world.registerSystem(OpponentBotSystem);
   // After the controls have moved, so hands drawn on them (grip locking) sit on them this frame.
   world.registerSystem(OwnHandsSystem);
-  // After NetSystem, which may have joined a crew from the page's link.
+  // After NetSystem, which may have joined a lobby from the page's link.
   world.registerSystem(StartScreenSystem);
   world.registerSystem(GameMenuSystem);
   // The controller pointer's beam and reticle on the panels (docs/menu-pointer.md): after the panels have opened, closed or moved this frame.

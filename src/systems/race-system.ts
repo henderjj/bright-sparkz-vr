@@ -11,15 +11,17 @@ import {
   SRGBColorSpace,
 } from '@iwsdk/core';
 import { adoptSettings, onSettingChange } from '../live-settings.js';
-import { crewPresence } from '../net/crew-presence.js';
-import { CREW_COLORS } from '../scene-assets/avatar.scene-asset.js';
+import { opponentPresence } from '../net/opponent-presence.js';
+import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { GANTRY_LAMPS } from '../scene-assets/track.scene-asset.js';
 import { type Settings, settings } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
+import { MAX_SECTIONS } from '../sim/layout.js';
 import { ROOM, TABLE } from '../sim/play-area.js';
 import { lapTime, LIGHTS, MAX_CARS, Race, type RacePhase } from '../sim/race.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS } from '../sim/track.js';
-import { crewLook, netLink } from './net-system.js';
+import { building } from './build-state.js';
+import { playerLook, netLink } from './net-system.js';
 import { raceInfo } from './race-info.js';
 import { SlotCarSystem } from './slot-car-system.js';
 import { course } from './track-system.js';
@@ -55,7 +57,7 @@ interface RaceNews {
   lines: Line[];
 }
 
-/** The settings that are the crew's rather than each player's own. */
+/** The settings that are shared rather than each player's own. */
 const RULES = ['mode', 'laps', 'halves', 'rivals', 'skill'] as const;
 
 function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[number]> | null {
@@ -102,8 +104,8 @@ export class RaceSystem extends createSystem({}) {
   private stale = true;
   private point = createTrackPoint();
   private host = true;
-  private crew = false;
-  /** The crew's rules are being taken over, not picked here. */
+  private joined = false;
+  /** The shared rules are being taken over, not picked here. */
   private adopting = false;
   /** Lights began, on this page's clock, ms (for the guest). */
   private lightsFrom = 0;
@@ -128,6 +130,11 @@ export class RaceSystem extends createSystem({}) {
     };
     course.changed.add(onCourse);
     onCourse();
+    const onBuild = () => {
+      if (building.on && netLink.isHost) this.race.open();
+      this.stale = true;
+    };
+    building.changed.add(onBuild);
     netLink.events.set('race', (e) => this.onNews(e));
     netLink.events.set('race-ask', (e) => {
       if (netLink.isHost) this.ask(e.what === 'stop' ? 'stop' : 'start');
@@ -146,6 +153,7 @@ export class RaceSystem extends createSystem({}) {
     });
     this.cleanupFuncs.push(
       () => course.changed.delete(onCourse),
+      () => building.changed.delete(onBuild),
       () => netLink.events.delete('race'),
       () => netLink.events.delete('race-ask'),
       () => netLink.events.delete('race-rules'),
@@ -187,14 +195,14 @@ export class RaceSystem extends createSystem({}) {
       this.race.open();
       this.told = '';
     }
-    if (this.crew !== netLink.connected) {
-      this.crew = netLink.connected;
+    if (this.joined !== netLink.connected) {
+      this.joined = netLink.connected;
       if (netLink.isHost) {
         this.race.open();
         this.sendRules();
       }
     }
-    raceInfo.held = crewPresence.paused && raceInfo.phase !== 'open';
+    raceInfo.held = opponentPresence.paused && raceInfo.phase !== 'open';
     if (netLink.isHost) this.judge(now, delta);
     this.drawLamps(now);
     if (this.stale && now - this.drawnAt > BOARD_EVERY) {
@@ -209,6 +217,7 @@ export class RaceSystem extends createSystem({}) {
       netLink.sendEvent({ t: 'race-ask', what } as { t: string });
       return;
     }
+    if (building.on) return;
     if (what === 'stop' || settings.mode === 'free') this.race.open();
     this.fleet?.grid(false);
     if (what === 'start' && settings.mode === 'race') this.beginRace();
@@ -392,7 +401,39 @@ export class RaceSystem extends createSystem({}) {
   private nameOf(id: number): string {
     if (id > 1) return `Computer ${id - 1}`;
     if (id === (this.fleet?.me ?? 0)) return 'You';
-    return 'Crewmate';
+    return 'Opponent';
+  }
+
+  /** While a track is being built: what is wrong with it, or how it will drive. */
+  private drawBuilding(): void {
+    const { ctx } = this;
+    const [w] = BOARD;
+    const { report, sections, hint } = building;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffb43c';
+    ctx.font = '800 54px sans-serif';
+    ctx.fillText('Building', 44, 62);
+    ctx.textAlign = 'right';
+    ctx.font = '500 34px sans-serif';
+    ctx.fillStyle = '#aab2bd';
+    ctx.fillText(`${sections} of ${MAX_SECTIONS} sections`, w - 44, 64);
+    ctx.textAlign = 'left';
+    ctx.font = '600 42px sans-serif';
+    if (report.problems.length > 0) {
+      ctx.fillStyle = '#ff8a6a';
+      report.problems.slice(0, 4).forEach((p, i) => ctx.fillText(`• ${p.text}`, 44, 150 + i * 62, w - 88));
+    } else {
+      ctx.fillStyle = '#7fe0a0';
+      ctx.fillText('Ready to race', 44, 150);
+      ctx.fillStyle = '#f2efe6';
+      ctx.fillText(`${report.lap.toFixed(1)} m a lap, about ${report.seconds.toFixed(1)} s`, 44, 212, w - 88);
+      const cm = Math.round(report.difference * 100);
+      ctx.fillText(cm > 0 ? `One lane is ${cm} cm longer` : 'Both lanes are the same length', 44, 274, w - 88);
+    }
+    ctx.fillStyle = '#cfd5dc';
+    ctx.font = '500 34px sans-serif';
+    ctx.fillText(hint || 'Take parts from the rack, or point at a green plus', 44, 448, w - 88);
+    this.board.needsUpdate = true;
   }
 
   private drawBoard(): void {
@@ -404,6 +445,10 @@ export class RaceSystem extends createSystem({}) {
     ctx.lineWidth = 10;
     ctx.strokeRect(8, 8, w - 16, h - 16);
     ctx.textBaseline = 'middle';
+    if (building.on) {
+      this.drawBuilding();
+      return;
+    }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffb43c';
     ctx.font = '800 54px sans-serif';
@@ -418,7 +463,7 @@ export class RaceSystem extends createSystem({}) {
     const lines = [...news.lines].sort((a, b) => a.place - b.place || a.id - b.id);
     lines.forEach((line, row) => {
       const y = 188 + row * 84;
-      const paint = this.fleet?.cars[line.id].paint ?? CREW_COLORS[crewLook.color];
+      const paint = this.fleet?.cars[line.id].paint ?? PLAYER_COLORS[playerLook.color];
       ctx.fillStyle = `#${paint.toString(16).padStart(6, '0')}`;
       ctx.fillRect(44, y - 26, 52, 52);
       ctx.fillStyle = '#f2efe6';

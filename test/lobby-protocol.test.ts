@@ -34,12 +34,12 @@ describe('lobby room', () => {
     await room.onMessage('b', hello('Bo'));
     const welcomeB = sent.find(([id, m]) => id === 'b' && m.t === 'welcome')![1] as Extract<ServerMessage, { t: 'welcome' }>;
     expect(welcomeB.you.host).toBe(false);
-    expect(welcomeB.crew.map((m) => m.id)).toEqual(['a']);
+    expect(welcomeB.players.map((m) => m.id)).toEqual(['a']);
     expect(welcomeB.iceServers[0].urls).toBe('turn:example');
     expect(sent.some(([id, m]) => id === 'a' && m.t === 'joined' && m.member.id === 'b')).toBe(true);
   });
 
-  it('hands out relay servers only once a crewmate is there to connect to', async () => {
+  it('hands out relay servers only once an opponent is there to connect to', async () => {
     const { room, sent, asked } = harness();
     await room.onMessage('a', hello('Ann'));
     const welcomeA = sent.find(([id, m]) => id === 'a' && m.t === 'welcome')![1] as Extract<ServerMessage, { t: 'welcome' }>;

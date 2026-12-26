@@ -1,50 +1,50 @@
 import type { SessionState } from './net-session.js';
 
 /**
- * Whether the crewmate is here (spike S10). The game needs both players, so
+ * Whether the opponent is here (spike S10). The game needs both players, so
  * when one of them can't play (headset off, Meta button, headset asleep,
  * network down, tab closed) the game pauses with a message saying why, and
  * carries on when they're back. Pure TypeScript.
  *
- * - `solo`: no crewmate yet in this room; nothing pauses.
+ * - `solo`: no opponent yet in this room; nothing pauses.
  * - `together`: both playing.
- * - `away`: the crewmate's headset or tab is not showing the game.
- * - `silent`: connected, but nothing has arrived from the crewmate for a
+ * - `away`: the opponent's headset or tab is not showing the game.
+ * - `silent`: connected, but nothing has arrived from the opponent for a
  *   while (a frozen page or a dying network).
  * - `reconnecting`: the connection dropped and is being made again.
- * - `waiting`: the crewmate left the room (closed the tab); waiting for them.
+ * - `waiting`: the opponent left the room (closed the tab); waiting for them.
  * - `lost`: reconnecting gave up.
  */
-export type CrewStatus = 'solo' | 'together' | 'away' | 'silent' | 'reconnecting' | 'waiting' | 'lost';
+export type OpponentStatus = 'solo' | 'together' | 'away' | 'silent' | 'reconnecting' | 'waiting' | 'lost';
 
-/** No packets from a connected crewmate for this long counts as silent (they send at 45 Hz). */
+/** No packets from a connected opponent for this long counts as silent (they send at 45 Hz). */
 export const SILENT_MS = 1500;
 
-/** How many statuses `CrewPresence.history` keeps. */
+/** How many statuses `OpponentPresence.history` keeps. */
 const HISTORY = 16;
 
-export class CrewPresence {
-  status: CrewStatus = 'solo';
-  /** A crewmate has been connected since this player joined the room. */
-  hadCrew = false;
+export class OpponentPresence {
+  status: OpponentStatus = 'solo';
+  /** An opponent has been connected since this player joined the room. */
+  hadOpponent = false;
   /**
    * The statuses this player has been through, the newest last. A status
    * can come and go between two frames (a reconnect takes a few hundred
    * milliseconds, a frame of the software-rendered tests as long), so
    * whoever needs to know that it happened reads this, not `status`.
    */
-  readonly history: CrewStatus[] = ['solo'];
+  readonly history: OpponentStatus[] = ['solo'];
   /** How many statuses `history` has ever held, to find the new ones once old ones have dropped off. */
   changes = 1;
 
   /**
    * `state` is the session state, `reconnecting` says the session is getting
-   * back after a drop, `crewAway` is the crewmate's last presence report and
+   * back after a drop, `opponentAway` is the opponent's last presence report and
    * `packetAgeMs` the time since anything arrived from them.
    */
-  update(state: SessionState, reconnecting: boolean, crewAway: boolean, packetAgeMs: number): CrewStatus {
+  update(state: SessionState, reconnecting: boolean, opponentAway: boolean, packetAgeMs: number): OpponentStatus {
     const before = this.status;
-    this.decide(state, reconnecting, crewAway, packetAgeMs);
+    this.decide(state, reconnecting, opponentAway, packetAgeMs);
     if (this.status !== before) {
       this.history.push(this.status);
       this.changes++;
@@ -55,15 +55,15 @@ export class CrewPresence {
     return this.status;
   }
 
-  private decide(state: SessionState, reconnecting: boolean, crewAway: boolean, packetAgeMs: number): void {
+  private decide(state: SessionState, reconnecting: boolean, opponentAway: boolean, packetAgeMs: number): void {
     if (state === 'connected') {
-      this.hadCrew = true;
-      this.status = crewAway ? 'away' : packetAgeMs > SILENT_MS ? 'silent' : 'together';
+      this.hadOpponent = true;
+      this.status = opponentAway ? 'away' : packetAgeMs > SILENT_MS ? 'silent' : 'together';
     } else if (state === 'idle' || state === 'closed' || state === 'full') {
-      // This player left (or never got in): the old crew no longer applies.
-      this.hadCrew = false;
+      // This player left (or never got in): the old lobby no longer applies.
+      this.hadOpponent = false;
       this.status = 'solo';
-    } else if (!this.hadCrew) {
+    } else if (!this.hadOpponent) {
       this.status = 'solo';
     } else if (state === 'error') {
       this.status = 'lost';
@@ -72,7 +72,7 @@ export class CrewPresence {
     } else if (state === 'waiting') {
       this.status = 'waiting';
     } else {
-      // Lobby or connecting again after the crewmate came back.
+      // Lobby or connecting again after the opponent came back.
       this.status = 'reconnecting';
     }
   }
@@ -86,20 +86,20 @@ export class CrewPresence {
   message(): string {
     switch (this.status) {
       case 'away':
-        return 'Your crewmate stepped away';
+        return 'Your opponent stepped away';
       case 'silent':
-        return 'Your crewmate is not responding';
+        return 'Your opponent is not responding';
       case 'reconnecting':
-        return 'Reconnecting to your crewmate';
+        return 'Reconnecting to your opponent';
       case 'waiting':
-        return 'Your crewmate left. Waiting for them to rejoin';
+        return 'Your opponent left. Waiting for them to rejoin';
       case 'lost':
-        return 'Lost the connection to your crew';
+        return 'Lost the connection to your lobby';
       default:
         return '';
     }
   }
 }
 
-/** This player's view of the crewmate, shared by the systems that pause or show it. */
-export const crewPresence = new CrewPresence();
+/** This player's view of the opponent, shared by the systems that pause or show it. */
+export const opponentPresence = new OpponentPresence();

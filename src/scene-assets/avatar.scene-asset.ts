@@ -12,8 +12,8 @@ import { PosedHand } from './hand.scene-asset.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
 
 /**
- * Stylised crew avatar: an aviator in a leather flying cap and goggles, a
- * long coat in the crew colour, a scarf, gloves and boots. Real-world
+ * Stylised lobby avatar: an aviator in a leather flying cap and goggles, a
+ * long coat in the player colour, a scarf, gloves and boots. Real-world
  * proportions for a 1.75 m adult, kept low-poly and flat-shaded: about 900
  * triangles in all.
  *
@@ -25,9 +25,9 @@ import { mergeParts, type Part, shade } from './lowpoly.js';
  * one mesh.
  */
 
-export const CREW_COLORS = [0x2f6db3, 0xc0563a, 0x3f8f5a, 0x8a4fb0, 0xd19a2a, 0x2a9a9a, 0x9a3a5a, 0x5a5a5a];
-/** Names for the coat colours, for the crew panel. */
-export const CREW_COLOR_NAMES = ['Blue', 'Brick', 'Green', 'Plum', 'Mustard', 'Teal', 'Wine', 'Slate'];
+export const PLAYER_COLORS = [0x2f6db3, 0xc0563a, 0x3f8f5a, 0x8a4fb0, 0xd19a2a, 0x2a9a9a, 0x9a3a5a, 0x5a5a5a];
+/** Names for the coat colours, for the lobby panel. */
+export const PLAYER_COLOR_NAMES = ['Blue', 'Brick', 'Green', 'Plum', 'Mustard', 'Teal', 'Wine', 'Slate'];
 const SKIN = 0xe0b48f;
 const LEATHER = 0x6a4a30;
 const GLASS = 0x9fd3e8;
@@ -123,30 +123,30 @@ function partsMesh(parts: Part[], name: string): Mesh {
 }
 
 export function createAvatarHead(index: number): Mesh {
-  return partsMesh(headParts(), `Crew ${index + 1} Head`);
+  return partsMesh(headParts(), `Player ${index + 1} Head`);
 }
 
 export function createAvatarTorso(index: number): Mesh {
-  return partsMesh(torsoParts(CREW_COLORS[index % CREW_COLORS.length]), `Crew ${index + 1} Torso`);
+  return partsMesh(torsoParts(PLAYER_COLORS[index % PLAYER_COLORS.length]), `Player ${index + 1} Torso`);
 }
 
 export function createAvatarLegs(index: number): Mesh {
-  return partsMesh(legParts(), `Crew ${index + 1} Legs`);
+  return partsMesh(legParts(), `Player ${index + 1} Legs`);
 }
 
-/** The coat-coloured parts' geometry in crew colour `index`, to recolour a crewmate. */
+/** The coat-coloured parts' geometry in player colour `index`, to recolour an opponent. */
 export function avatarTorsoGeometry(index: number): BufferGeometry {
-  return mergeParts(torsoParts(CREW_COLORS[index % CREW_COLORS.length]));
+  return mergeParts(torsoParts(PLAYER_COLORS[index % PLAYER_COLORS.length]));
 }
 
-/** The coat colour (hex) of crew colour `index`. */
-export function crewCoat(index: number): number {
-  return CREW_COLORS[index % CREW_COLORS.length];
+/** The coat colour (hex) of player colour `index`. */
+export function playerCoat(index: number): number {
+  return PLAYER_COLORS[index % PLAYER_COLORS.length];
 }
 
-/** A posable glove (no arm) in crew colour `index`, for drawing at a grip pose. */
+/** A posable glove (no arm) in player colour `index`, for drawing at a grip pose. */
 export function createAvatarHand(index: number, side: 'left' | 'right'): PosedHand {
-  const hand = new PosedHand(CREW_COLORS[index % CREW_COLORS.length], side);
-  hand.mesh.name = `Crew ${index + 1} ${side === 'left' ? 'Left' : 'Right'} Hand`;
+  const hand = new PosedHand(PLAYER_COLORS[index % PLAYER_COLORS.length], side);
+  hand.mesh.name = `Player ${index + 1} ${side === 'left' ? 'Left' : 'Right'} Hand`;
   return hand;
 }

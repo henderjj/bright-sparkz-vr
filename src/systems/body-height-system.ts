@@ -12,8 +12,8 @@ export const body = {
   offset: 0,
   /** This player's upright eye height on the floor, offset included, m (NaN until measured in VR). */
   eye: Number.NaN,
-  /** The crewmate's upright eye height on the floor, as drawn, m (NaN with no crewmate). */
-  crewEye: Number.NaN,
+  /** The opponent's upright eye height on the floor, as drawn, m (NaN with no opponent). */
+  opponentEye: Number.NaN,
   /** Set by chooseBody: measure again and move straight to the new height. */
   changed: false,
 };
@@ -40,7 +40,7 @@ export function chooseBody(choice: BodyChoice): void {
  */
 export class BodyHeightSystem extends createSystem({}) {
   private own = new UprightEye();
-  private crew = new UprightEye();
+  private opponent = new UprightEye();
   private inVr = false;
   /** Jump to the next offset rather than glide (a new session or a new choice). */
   private snap = true;
@@ -55,7 +55,7 @@ export class BodyHeightSystem extends createSystem({}) {
 
   update(iwsdkDelta: number, time: number): void {
     const delta = frameDelta(iwsdkDelta, time);
-    this.measureCrew(delta);
+    this.measureOpponent(delta);
     const player = this.player;
     if (!this.world.session) {
       if (this.inVr) {
@@ -85,17 +85,17 @@ export class BodyHeightSystem extends createSystem({}) {
     body.eye = this.own.upright + body.offset;
   }
 
-  /** The crewmate's upright eye height as they're drawn, for the HUD. */
-  private measureCrew(delta: number): void {
+  /** The opponent's upright eye height as they're drawn, for the HUD. */
+  private measureOpponent(delta: number): void {
     if (!netLink.haveRemote) {
-      if (!Number.isNaN(this.crew.upright)) {
-        this.crew.reset();
-        body.crewEye = Number.NaN;
+      if (!Number.isNaN(this.opponent.upright)) {
+        this.opponent.reset();
+        body.opponentEye = Number.NaN;
       }
       return;
     }
     // Measured from their feet, in case your game lifts them off the floor (netLink.feet).
-    this.crew.push(netLink.remote.head.py - netLink.remote.feet, delta);
-    body.crewEye = this.crew.upright;
+    this.opponent.push(netLink.remote.head.py - netLink.remote.feet, delta);
+    body.opponentEye = this.opponent.upright;
   }
 }

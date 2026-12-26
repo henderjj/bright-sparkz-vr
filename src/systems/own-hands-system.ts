@@ -1,21 +1,21 @@
 import { createSystem, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
 import { copyCurls, createFingerCurls, poseName } from '../sim/hand-pose.js';
-import { createAvatarHand, crewCoat } from '../scene-assets/avatar.scene-asset.js';
+import { createAvatarHand, playerCoat } from '../scene-assets/avatar.scene-asset.js';
 import type { PosedHand } from '../scene-assets/hand.scene-asset.js';
 import { forcedRelease, handCurls, handUse } from './grip-system.js';
 import { LOCK_SLIP, LockedHand } from './hand-lock.js';
-import { crewLook, holdKindOf, NetSystem } from './net-system.js';
+import { playerLook, holdKindOf, NetSystem } from './net-system.js';
 import { frameDelta } from '../sim/frame-clock.js';
 
 const SIDES = ['left', 'right'] as const;
 
 /**
- * This player's own hands in VR (hands only, no arms): the same gloves the crewmate
+ * This player's own hands in VR (hands only, no arms): the same gloves the opponent
  * sees, in this player's coat colour, at each controller's (or tracked
  * hand's) grip pose, posed by the fingers on the controller (or the tracked
  * hand's own; see GripSystem). While a hand holds a handle it is drawn
  * closed on the handle instead (grip locking, see hand-lock.ts), keeping the real hand's twist,
- * and lets go if the real hand strays more than LOCK_SLIP from it. The crewmate's hands are locked here
+ * and lets go if the real hand strays more than LOCK_SLIP from it. The opponent's hands are locked here
  * too, through NetSystem, so this runs after the systems that move the
  * controls.
  *
@@ -44,7 +44,7 @@ export class OwnHandsSystem extends createSystem({}) {
         (adapter as unknown as { connectVisual(): void }).connectVisual = () => {};
       }
     }
-    this.shownColor = crewLook.color;
+    this.shownColor = playerLook.color;
     this.hands = {
       left: createAvatarHand(this.shownColor, 'left'),
       right: createAvatarHand(this.shownColor, 'right'),
@@ -70,10 +70,10 @@ export class OwnHandsSystem extends createSystem({}) {
   update(iwsdkDelta: number, time: number): void {
     const delta = frameDelta(iwsdkDelta, time);
     const dt = Math.min(delta, 0.1);
-    if (crewLook.color !== this.shownColor) {
-      this.shownColor = crewLook.color;
+    if (playerLook.color !== this.shownColor) {
+      this.shownColor = playerLook.color;
       for (const side of SIDES) {
-        this.hands[side].setCoat(crewCoat(this.shownColor));
+        this.hands[side].setCoat(playerCoat(this.shownColor));
       }
     }
     const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
@@ -95,6 +95,6 @@ export class OwnHandsSystem extends createSystem({}) {
       }
     }
     this.net ??= this.world.getSystem(NetSystem);
-    this.net?.lockCrewHands(dt);
+    this.net?.lockOpponentHands(dt);
   }
 }

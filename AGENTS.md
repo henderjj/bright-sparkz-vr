@@ -157,7 +157,7 @@ present, `--output-file` takes precedence and image bytes are omitted.
 
 ## Skills
 
-**This is a two-player co-op VR game.** For any gameplay feature, control, prop, model or shared system, and for fixing a headset playtest note, also follow the project skill `build-coop-vr-feature` (`.claude/skills/build-coop-vr-feature/SKILL.md`). It holds the house rules the IWSDK skills don't: the order to build a feature in, the host-authoritative networking model, VR performance and comfort rules, the practice crewmate, the tests and the pull request checklist. Where it and an IWSDK skill both apply, use the IWSDK skill for the model, scene, UI or physics work and the co-op skill for everything around it.
+**This is a two-player VR racing game.** For any gameplay feature, control, prop, model or shared system, and for fixing a headset playtest note, also follow the project skill `build-coop-vr-feature` (`.claude/skills/build-coop-vr-feature/SKILL.md`). It holds the house rules the IWSDK skills don't: the order to build a feature in, the host-authoritative networking model, VR performance and comfort rules, the practice opponent, the tests and the pull request checklist. Where it and an IWSDK skill both apply, use the IWSDK skill for the model, scene, UI or physics work and that skill for everything around it.
 
 Invoke `iwsdk-dev` first for any request that builds, extends, fixes, tunes,
 or polishes the app. It privately selects the greenfield planner path or the

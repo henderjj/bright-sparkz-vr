@@ -5,7 +5,7 @@
  * lobby, so it must not import anything browser- or Workers-specific.
  */
 
-export const MAX_CREW = 2;
+export const MAX_PLAYERS = 2;
 /** Longest message a client may send; an offer with every codec is a few KB. */
 export const MAX_MESSAGE_LENGTH = 16 * 1024;
 /**
@@ -14,7 +14,7 @@ export const MAX_MESSAGE_LENGTH = 16 * 1024;
  */
 export const MAX_MESSAGES_PER_MINUTE = 300;
 
-export interface CrewMember {
+export interface LobbyMember {
   id: string;
   name: string;
   color: number;
@@ -33,9 +33,9 @@ export type ClientMessage =
   | { t: 'ping' };
 
 export type ServerMessage =
-  | { t: 'welcome'; you: CrewMember; crew: CrewMember[]; iceServers: RTCIceServerLike[] }
+  | { t: 'welcome'; you: LobbyMember; players: LobbyMember[]; iceServers: RTCIceServerLike[] }
   /** `iceServers` replaces the ones from `welcome`: TURN is only handed out once there are two players. */
-  | { t: 'joined'; member: CrewMember; iceServers?: RTCIceServerLike[] }
+  | { t: 'joined'; member: LobbyMember; iceServers?: RTCIceServerLike[] }
   | { t: 'left'; id: string; newHost: string | null }
   | { t: 'signal'; from: string; data: SignalData }
   | { t: 'full' }
@@ -95,21 +95,21 @@ export interface Outbox {
 }
 
 /**
- * The ICE servers for a crew of two, asked for when the second player joins.
+ * The ICE servers for a lobby of two, asked for when the second player joins.
  * `connectionId` is the player who just joined.
  */
 export type IceServersSource = (connectionId: string) => Promise<RTCIceServerLike[]> | RTCIceServerLike[];
 
 /**
- * The lobby's rules for one room, independent of transport: at most two crew,
+ * The lobby's rules for one room, independent of transport: at most two players,
  * the first to arrive hosts, the host role passes on if the host leaves, and
  * signals are only relayed between members of the same room. A player alone
  * in a room gets free STUN only; relay (TURN) servers, which cost money per
- * gigabyte, are asked for once a crewmate is there to connect to. Oversized
+ * gigabyte, are asked for once an opponent is there to connect to. Oversized
  * messages and floods close the connection.
  */
 export class LobbyRoom {
-  readonly members = new Map<string, CrewMember>();
+  readonly members = new Map<string, LobbyMember>();
   private order: string[] = [];
   /** Connection id of each member's player key. */
   private players = new Map<string, string>();
@@ -169,25 +169,25 @@ export class LobbyRoom {
       this.onClose(stale);
       this.outbox.close(stale);
     }
-    if (this.members.size >= MAX_CREW) {
+    if (this.members.size >= MAX_PLAYERS) {
       this.outbox.send(id, { t: 'full' });
       this.outbox.close(id);
       return;
     }
-    const member: CrewMember = { id, name, color, host: this.members.size === 0 };
-    const crew = [...this.members.values()];
+    const member: LobbyMember = { id, name, color, host: this.members.size === 0 };
+    const lobby = [...this.members.values()];
     this.members.set(id, member);
     this.order.push(id);
     if (player !== undefined) {
       this.players.set(player, id);
     }
-    const iceServers = crew.length > 0 ? await this.iceServers(id) : DEFAULT_ICE_SERVERS;
+    const iceServers = lobby.length > 0 ? await this.iceServers(id) : DEFAULT_ICE_SERVERS;
     if (this.members.get(id) !== member) {
       return; // left while the servers were being fetched
     }
-    // The crewmate may have left meanwhile; tell the newcomer who is here now.
+    // The opponent may have left meanwhile; tell the newcomer who is here now.
     const others = [...this.members.values()].filter((m) => m.id !== id);
-    this.outbox.send(id, { t: 'welcome', you: member, crew: others, iceServers });
+    this.outbox.send(id, { t: 'welcome', you: member, players: others, iceServers });
     for (const other of others) {
       this.outbox.send(other.id, { t: 'joined', member, iceServers });
     }

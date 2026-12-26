@@ -23,11 +23,11 @@ export interface Settings {
   blocks: number;
   /** Show the perf HUD from the start. */
   hud: boolean;
-  /** Crew room code to join on load (four letters), or '' to stay solo. */
+  /** Lobby room code to join on load (four letters), or '' to stay solo. */
   room: string;
   /** Lobby base URL (ws:// or wss://); '' uses the build default. */
   lobby: string;
-  /** Player name shown to the crewmate. */
+  /** Player name shown to the opponent. */
   name: string;
   /** Simulated extra one-way latency on received packets, ms (testing only). */
   netLag: number;
@@ -35,7 +35,7 @@ export interface Settings {
   netJitter: number;
   /** Simulated loss of received pose packets, 0 to 1. */
   netLoss: number;
-  /** Crewmate voice: 'spatial' (HRTF at their head), 'plain' (not positioned) or 'off'. */
+  /** Opponent voice: 'spatial' (HRTF at their head), 'plain' (not positioned) or 'off'. */
   voice: 'spatial' | 'plain' | 'off';
   /** Route spatial voice through a loopback peer connection so echo cancellation sees it. */
   voiceLoop: boolean;
@@ -46,7 +46,7 @@ export interface Settings {
   /** A tag for this session (tester or variant) written into the perf log. */
   label: string;
   /**
-   * This page plays as the practice crewmate, a bot that joins the crew as
+   * This page plays as the practice opponent, a bot that joins the lobby as
    * the second player so one person can test the two-player parts.
    */
   bot: boolean;

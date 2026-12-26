@@ -1,18 +1,21 @@
 import { createSystem, InputComponent, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
-import { heightShown, menuCrewLine, stepHeight } from '../game-flow.js';
+import { heightShown, menuLobbyLine, stepHeight } from '../game-flow.js';
 import { changeSetting, LIVE_ITEMS, MAX_OPTIONS, onSettingChange } from '../live-settings.js';
-import { crewControls, onCrewChange } from '../net/crew-controls.js';
-import { CREW_COLORS } from '../scene-assets/avatar.scene-asset.js';
+import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
+import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { settings } from '../settings.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
+import { SAVE_SLOTS, savedTracks, saveTrack, trackLink } from '../saved-tracks.js';
 import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
+import { buildStep, cancelBuilding, finishBuilding, startBuilding } from './editor-system.js';
+import { building } from './build-state.js';
 import { startRace, stopRace } from './race-system.js';
 import { knockCarOff, putCarBack } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
-import { chooseTrack, course } from './track-system.js';
+import { chooseCode, chooseTrack, course } from './track-system.js';
 
 /** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
 const DISTANCE = 1.3;
@@ -37,7 +40,7 @@ interface ChoiceRow {
 
 const yesNo = (on: boolean) => (on ? '1' : '0');
 
-/** The rows of choice buttons: the crew's, standing or seated play, then the live settings. */
+/** The rows of choice buttons: the lobby's, standing or seated play, then the live settings. */
 const CHOICE_ROWS: readonly ChoiceRow[] = [
   {
     id: 'mic',
@@ -46,22 +49,22 @@ const CHOICE_ROWS: readonly ChoiceRow[] = [
       ['0', 'On'],
       ['1', 'Muted'],
     ],
-    current: () => yesNo(crewControls.micMuted),
+    current: () => yesNo(lobbyControls.micMuted),
     choose: (value) => {
-      if ((value === '1') !== crewControls.micMuted) {
-        crewControls.toggleMute();
+      if ((value === '1') !== lobbyControls.micMuted) {
+        lobbyControls.toggleMute();
       }
     },
   },
   {
-    id: 'crew',
-    label: "Crewmate's voice",
+    id: 'opponent',
+    label: "Opponent's voice",
     options: [
       ['0', 'On'],
       ['1', 'Muted'],
     ],
-    current: () => yesNo(crewControls.crewMuted),
-    choose: (value) => crewControls.setCrewMuted(value === '1'),
+    current: () => yesNo(lobbyControls.opponentMuted),
+    choose: (value) => lobbyControls.setOpponentMuted(value === '1'),
   },
   {
     id: 'seated',
@@ -111,12 +114,13 @@ interface GameMenuDebug {
  * choices, the one in effect highlighted, so one press picks any of them,
  * on five pages: Race (and Practice, shortcuts straight to a situation to
  * test), Track, Car, You (coat, standing or seated, height) and View. In a
- * crew, the crew's state and the two voices show under every page.
+ * lobby, the lobby's state and the two voices show under every page.
  */
 export class GameMenuSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
   private open = false;
   private tab: Tab = 'race';
+  private trackNote = '';
   private selected = new Map<string, boolean>();
 
   init(): void {
@@ -147,10 +151,10 @@ export class GameMenuSystem extends createSystem({}) {
         });
       }
     }
-    CREW_COLORS.forEach((color, i) => {
+    PLAYER_COLORS.forEach((color, i) => {
       asset.getElementById(`coat-${i}-dot`)?.setProperties({ backgroundColor: `#${color.toString(16).padStart(6, '0')}` });
       ui.on(`coat-${i}`, () => {
-        crewControls.setColor(i);
+        lobbyControls.setColor(i);
         this.render();
       });
     });
@@ -186,9 +190,43 @@ export class GameMenuSystem extends createSystem({}) {
     });
     for (const tab of TABS) ui.on(`tab-${tab}`, () => this.showTab(tab));
     READY_TRACKS.forEach((_, i) => ui.on(`track-${i}`, () => chooseTrack(i)));
-    const onCourse = () => this.render();
+    for (let i = 0; i < SAVE_SLOTS; i++) {
+      ui.on(`own-${i}`, () => {
+        const code = savedTracks()[i];
+        if (code) chooseCode(code);
+      });
+      ui.on(`keep-${i}`, () => {
+        this.trackNote = saveTrack(i, course.code) ? `Kept as track ${i + 1}.` : "This browser won't keep tracks.";
+        this.render();
+      });
+    }
+    ui.on('track-link', () => this.copyLink());
+    ui.on('build-start', () => {
+      this.setOpen(false);
+      startBuilding();
+    });
+    for (const step of ['undo', 'redo', 'close', 'clear'] as const) ui.on(`build-${step}`, () => buildStep(step));
+    ui.on('build-finish', () => {
+      if (building.report.problems.length === 0) this.setOpen(false);
+      finishBuilding();
+    });
+    ui.on('build-cancel', () => {
+      this.setOpen(false);
+      cancelBuilding();
+    });
+    const onCourse = () => {
+      this.trackNote = '';
+      this.render();
+    };
     course.changed.add(onCourse);
-    this.cleanupFuncs.push(() => course.changed.delete(onCourse));
+    const onBuild = () => {
+      if (this.open) this.render();
+    };
+    building.changed.add(onBuild);
+    this.cleanupFuncs.push(
+      () => course.changed.delete(onCourse),
+      () => building.changed.delete(onBuild),
+    );
     // Practice shortcuts: one per feature, straight to the situation a headset check needs.
     ui.on('menu-crash', () => {
       this.setOpen(false);
@@ -219,7 +257,7 @@ export class GameMenuSystem extends createSystem({}) {
     this.cleanupFuncs.push(
       () => window.removeEventListener(OPEN_MENU_EVENT, onOpenEvent),
       () => window.removeEventListener('keydown', onKey),
-      onCrewChange(() => this.render()),
+      onLobbyChange(() => this.render()),
       onSettingChange(() => this.render()),
       this.world.visibilityState.subscribe((visibility) => {
         const immersive = visibility !== VisibilityState.NonImmersive;
@@ -257,6 +295,21 @@ export class GameMenuSystem extends createSystem({}) {
     }
   }
 
+  /** The clipboard, or failing that this page's own address, which can be copied from the browser. */
+  private copyLink(): void {
+    const link = trackLink(course.code, location.href);
+    const say = (note: string) => {
+      this.trackNote = note;
+      this.render();
+    };
+    const inAddress = () => {
+      history.replaceState(null, '', link);
+      say("The link is in the browser's address bar.");
+    };
+    if (!navigator.clipboard) inAddress();
+    else navigator.clipboard.writeText(link).then(() => say('Link copied. Anyone who opens it gets this track.'), inAddress);
+  }
+
   private showTab(tab: Tab): void {
     this.tab = tab;
     this.render();
@@ -283,10 +336,10 @@ export class GameMenuSystem extends createSystem({}) {
     if (ui == null) {
       return;
     }
-    const c = crewControls;
-    const crewLine = menuCrewLine(c.state, c.room, c.crewmate, settings.bot);
-    ui.show('menu-crew', crewLine !== '');
-    ui.setText('menu-crew-status', crewLine);
+    const c = lobbyControls;
+    const lobbyLine = menuLobbyLine(c.state, c.room, c.opponent, settings.bot);
+    ui.show('menu-lobby', lobbyLine !== '');
+    ui.setText('menu-lobby-status', lobbyLine);
     // Mute is offered only while the microphone is open.
     const micNote = c.micError ? 'Unavailable' : !c.micOn ? 'Off (allow it on the page)' : '';
     ui.show('row-mic-note', micNote !== '');
@@ -300,9 +353,22 @@ export class GameMenuSystem extends createSystem({}) {
       });
     }
     for (const tab of TABS) {
-      ui.show(`page-${tab}`, tab === this.tab);
+      ui.show(`page-${tab}`, tab === this.tab && !(tab === 'track' && building.on));
       this.select(`tab-${tab}`, tab === this.tab);
     }
+    ui.show('page-build', this.tab === 'track' && building.on);
+    if (building.on) {
+      const { report } = building;
+      const wrong = report.problems[0]?.text;
+      ui.setText(
+        'build-about',
+        building.hint || (wrong ? `${wrong}.` : `Ready to race: ${report.lap.toFixed(1)} m, about ${report.seconds.toFixed(1)} s a lap.`),
+      );
+    }
+    savedTracks().forEach((code, i) => {
+      ui.setText(`own-${i}`, code ? `Track ${i + 1}` : 'Empty');
+      this.select(`own-${i}`, code !== null && code === course.code);
+    });
     const racing = settings.mode === 'race';
     ui.show('row-laps', racing);
     ui.show('row-halves', racing);
@@ -310,8 +376,8 @@ export class GameMenuSystem extends createSystem({}) {
     ui.show('menu-stop', racing);
     ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));
-    ui.setText('track-about', READY_TRACKS[course.ready]?.about ?? 'A track of your own.');
-    CREW_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));
+    ui.setText('track-about', this.trackNote || (READY_TRACKS[course.ready]?.about ?? 'A track of your own.'));
+    PLAYER_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));
     const own = body.choice.height <= 0;
     ui.setText('height-value', heightShown(body.choice.height, ownHeight()));
     this.select('height-own', own);

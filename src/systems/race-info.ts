@@ -10,6 +10,6 @@ export const raceInfo = {
   goAt: 0,
   /** Each car has no power until this time (a jump start). */
   cutUntil: new Float64Array(MAX_CARS),
-  /** Everything stands still: the crewmate stepped away in a race. */
+  /** Everything stands still: the opponent stepped away in a race. */
   held: false,
 };

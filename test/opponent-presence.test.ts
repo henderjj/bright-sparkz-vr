@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CrewPresence, SILENT_MS } from '../src/net/crew-presence.js';
+import { OpponentPresence, SILENT_MS } from '../src/net/opponent-presence.js';
 
-describe('CrewPresence', () => {
-  it('never pauses a player who has had no crewmate', () => {
-    const p = new CrewPresence();
+describe('OpponentPresence', () => {
+  it('never pauses a player who has had no opponent', () => {
+    const p = new OpponentPresence();
     for (const state of ['idle', 'connecting', 'waiting', 'error'] as const) {
       p.update(state, false, false, 0);
       expect(p.status).toBe('solo');
@@ -11,8 +11,8 @@ describe('CrewPresence', () => {
     }
   });
 
-  it('pauses while the crewmate is away or silent and resumes when they are back', () => {
-    const p = new CrewPresence();
+  it('pauses while the opponent is away or silent and resumes when they are back', () => {
+    const p = new OpponentPresence();
     expect(p.update('connected', false, false, 10)).toBe('together');
     expect(p.paused).toBe(false);
     expect(p.update('connected', false, true, 10)).toBe('away');
@@ -23,8 +23,8 @@ describe('CrewPresence', () => {
     expect(p.paused).toBe(false);
   });
 
-  it('tells a dropped connection from a crewmate who left', () => {
-    const p = new CrewPresence();
+  it('tells a dropped connection from an opponent who left', () => {
+    const p = new OpponentPresence();
     p.update('connected', false, false, 0);
     expect(p.update('connecting', true, false, 0)).toBe('reconnecting');
     expect(p.update('waiting', true, false, 0)).toBe('reconnecting');
@@ -34,16 +34,16 @@ describe('CrewPresence', () => {
     expect(p.paused).toBe(true);
   });
 
-  it('forgets the crew when this player leaves the room', () => {
-    const p = new CrewPresence();
+  it('forgets the lobby when this player leaves the room', () => {
+    const p = new OpponentPresence();
     p.update('connected', false, false, 0);
     expect(p.update('idle', false, false, 0)).toBe('solo');
     expect(p.update('waiting', false, false, 0)).toBe('solo');
-    expect(p.hadCrew).toBe(false);
+    expect(p.hadOpponent).toBe(false);
   });
 
   it('keeps on record every status it has been through, however briefly', () => {
-    const p = new CrewPresence();
+    const p = new OpponentPresence();
     expect(p.history).toEqual(['solo']);
     p.update('connected', false, false, 0);
     const mark = p.changes;

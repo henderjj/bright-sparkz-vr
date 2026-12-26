@@ -13,6 +13,7 @@ import {
   WALK_HALF_WIDTH,
   WALK_SPEED,
 } from '../sim/room-walk.js';
+import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 
 const SIDES = ['left', 'right'] as const;
@@ -85,7 +86,9 @@ export class RoomWalkSystem extends createSystem({}) {
     const player = this.player;
     player.head.getWorldPosition(this.head);
 
-    if (actions.getAxis1DEnteringNegative(InputActions.LocomotionTurn, TURN_THRESHOLD)) {
+    if (building.stick) {
+      // The course editor has the stick.
+    } else if (actions.getAxis1DEnteringNegative(InputActions.LocomotionTurn, TURN_THRESHOLD)) {
       this.turn(SNAP_TURN);
     } else if (actions.getAxis1DEnteringPositive(InputActions.LocomotionTurn, TURN_THRESHOLD)) {
       this.turn(-SNAP_TURN);

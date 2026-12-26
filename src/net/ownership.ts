@@ -44,7 +44,7 @@ export interface OwnState {
   epoch: number;
   /** Guest only: claimed and waiting for the host's answer. */
   pending: boolean;
-  /** The crewmate held it in their latest accepted packet. */
+  /** The opponent held it in their latest accepted packet. */
   remoteHeld: boolean;
 }
 
@@ -107,7 +107,7 @@ export class Ownership {
 
   /**
    * A local hand takes the object. Returns false (and changes nothing) if the
-   * crewmate is holding it.
+   * opponent is holding it.
    */
   grab(id: number): boolean {
     const o = this.objects[id];
@@ -190,7 +190,7 @@ export class Ownership {
   }
 
   /**
-   * A state packet arrived from the crewmate under `epoch`; `held` is its held
+   * A state packet arrived from the opponent under `epoch`; `held` is its held
    * flag. Says whether to use it, and whether it means this player has lost
    * the object (the host took it and its packet beat the announcement).
    */

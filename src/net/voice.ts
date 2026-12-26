@@ -1,11 +1,11 @@
 /**
- * Spike S5: voice between the two crew members on the S4 peer connection.
+ * Spike S5: voice between the two lobby members on the S4 peer connection.
  *
  * The microphone is captured with the browser's echo cancellation, noise
  * suppression and automatic gain (Opus is WebRTC's default voice codec). The
- * crewmate's voice is played in one of three ways, chosen with `?voice=`:
+ * opponent's voice is played in one of three ways, chosen with `?voice=`:
  *
- * - `spatial` (default): Web Audio with an HRTF panner at the crewmate's
+ * - `spatial` (default): Web Audio with an HRTF panner at the opponent's
  *   head, so the voice comes from where they stand.
  * - `plain`: an ordinary audio element, not positioned. This is the fail plan
  *   from the development plan, kept for comparison.
@@ -41,7 +41,7 @@ export class Voice {
   muted = false;
   /** The browser has allowed the microphone (asked up front, or remembered from before). */
   permitted = false;
-  /** This player has turned the crewmate's voice off (the in-game menu). */
+  /** This player has turned the opponent's voice off (the in-game menu). */
   remoteMuted = false;
 
   private ctx: AudioContext | null = null;
@@ -67,9 +67,9 @@ export class Voice {
   }
 
   /**
-   * Ask for microphone permission before the player joins a crew or enters
+   * Ask for microphone permission before the player joins a lobby or enters
    * VR (a permission prompt inside VR is easy to miss), without keeping the
-   * microphone open: it opens when they join a crew.
+   * microphone open: it opens when they join a lobby.
    */
   async askPermission(): Promise<void> {
     if (!this.enabled || this.micTrack || !navigator.mediaDevices?.getUserMedia) {
@@ -131,7 +131,7 @@ export class Voice {
   }
 
   /**
-   * Turn the crewmate's voice off or on again. Their audio track is disabled
+   * Turn the opponent's voice off or on again. Their audio track is disabled
    * here, which plays silence, so nothing else in the chain changes.
    */
   setRemoteMuted(muted: boolean): void {
@@ -148,7 +148,7 @@ export class Voice {
     void this.loopOut?.play().catch(() => undefined);
   }
 
-  /** Play the crewmate's voice. */
+  /** Play the opponent's voice. */
   playRemote(stream: MediaStream): void {
     if (!this.enabled) {
       return;
@@ -226,7 +226,7 @@ export class Voice {
     l.upZ.setTargetAtTime(up.z, t, 0.02);
   }
 
-  /** Place the crewmate's voice at their mouth. Allocation free. */
+  /** Place the opponent's voice at their mouth. Allocation free. */
   setSource(position: Vec3Like): void {
     const p = this.panner;
     if (!p || !this.ctx) {
@@ -238,7 +238,7 @@ export class Voice {
     p.positionZ.setTargetAtTime(position.z, t, 0.02);
   }
 
-  /** RMS level of the crewmate's voice, 0 to 1 (speaking indicator and tests). */
+  /** RMS level of the opponent's voice, 0 to 1 (speaking indicator and tests). */
   remoteLevel(): number {
     const a = this.analyser;
     const data = this.levelData;

@@ -43,7 +43,7 @@ export const grip: Record<Side, GripState> = {
  * block (ThrowablesSystem). Each control you add sets its own name while a
  * hand holds it and clears it on letting go; a hand that holds one can't
  * pick anything else up. Map each name to a HoldKind in `holdKindOf`
- * (net-system.ts) so the crewmate sees the hand on the control.
+ * (net-system.ts) so the opponent sees the hand on the control.
  */
 export const handUse: Record<Side, string | null> = { left: null, right: null };
 
@@ -60,7 +60,7 @@ export const handGrips: Record<Side, HandGrip> = { left: new HandGrip(), right: 
 /**
  * Each hand's finger pose this frame, eased so it doesn't snap: from the
  * controller's trigger, grip and touch sensors, or from tracked joints.
- * OwnHandsSystem draws it and NetSystem sends it to the crewmate.
+ * OwnHandsSystem draws it and NetSystem sends it to the opponent.
  */
 export const handCurls: Record<Side, FingerCurls> = { left: createFingerCurls(), right: createFingerCurls() };
 

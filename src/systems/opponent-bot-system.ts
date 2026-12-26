@@ -1,8 +1,8 @@
 import { createSystem } from '@iwsdk/core';
 import type { PoseSample } from '../net/pose-codec.js';
 import { settings } from '../settings.js';
-import { interceptPoint, stepTowards, throwFlightTime, throwVelocity } from '../sim/crew-bot.js';
-import { CREW_SPOT } from '../sim/play-area.js';
+import { interceptPoint, stepTowards, throwFlightTime, throwVelocity } from '../sim/opponent-bot.js';
+import { OPPONENT_SPOT } from '../sim/play-area.js';
 import { netLink } from './net-system.js';
 import { type ObjectView, type TestHand, ThrowablesSystem } from './throwables-system.js';
 import { frameDelta } from '../sim/frame-clock.js';
@@ -23,8 +23,8 @@ const HAND_SPEED = 4;
 const CATCH_TIMEOUT_MS = 1000;
 
 /**
- * The practice crewmate: with "This page plays as: Practice crewmate" in
- * Settings (or ?bot=1), this page joins the crew as a bot second player, so
+ * The practice opponent: with "This page plays as: Practice opponent" in
+ * Settings (or ?bot=1), this page joins the lobby as a bot second player, so
  * one person can test the parts of the game that need two, with the bot's
  * page on a PC and the player in the headset. In the demo it stands across
  * the table facing the player, reaches for a block thrown near it, and
@@ -36,17 +36,17 @@ const CATCH_TIMEOUT_MS = 1000;
  * frame from what the player's packets say they are doing. It works the
  * game through the same scripted hands the two-player tests use, so the
  * player sees its hands move, and its avatar walks to each job. The page
- * must stay showing (a hidden tab counts as a crewmate who stepped away).
+ * must stay showing (a hidden tab counts as an opponent who stepped away).
  */
-export class CrewBotSystem extends createSystem({}) {
+export class OpponentBotSystem extends createSystem({}) {
   private throws: ThrowablesSystem | undefined;
   /** What the bot has done, for tests and the console. */
   private stats = { catches: 0, throws: 0 };
   private started = false;
 
   // The bot's head, where it's walking to, and the way it faces.
-  private head: Vec3 = [CREW_SPOT[0], EYE_HEIGHT, CREW_SPOT[1]];
-  private headTarget: Vec3 = [CREW_SPOT[0], EYE_HEIGHT, CREW_SPOT[1]];
+  private head: Vec3 = [OPPONENT_SPOT[0], EYE_HEIGHT, OPPONENT_SPOT[1]];
+  private headTarget: Vec3 = [OPPONENT_SPOT[0], EYE_HEIGHT, OPPONENT_SPOT[1]];
   private yaw = 0;
   private headPose: PoseSample = { px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
 
@@ -81,7 +81,7 @@ export class CrewBotSystem extends createSystem({}) {
     if (!settings.bot) {
       return;
     }
-    console.info('[Bot] this page plays as the practice crewmate');
+    console.info('[Bot] this page plays as the practice opponent');
     netLink.headOverride = () => {
       const p = this.headPose;
       p.px = this.head[0];
@@ -121,7 +121,7 @@ export class CrewBotSystem extends createSystem({}) {
     if (!netLink.connected) {
       if (this.started) {
         this.started = false;
-        // oxlint-disable-next-line house/no-update-allocation -- once, when the crewmate leaves
+        // oxlint-disable-next-line house/no-update-allocation -- once, when the opponent leaves
         for (const side of ['left', 'right'] as const) this.throws?.setScriptedHand(side, null);
       }
       return;

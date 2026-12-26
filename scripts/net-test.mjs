@@ -3,23 +3,23 @@
  * Two-player network test (spike S4). Builds nothing itself: run `npm run
  * build` first. Starts the local lobby and `vite preview` (which proxies
  * /parties to the lobby), opens the game in two separate browser profiles,
- * joins both to one crew, and checks:
+ * joins both to one lobby, and checks:
  *
  * - both reach "connected" over a direct WebRTC data channel;
- * - a third player is turned away (two-player crews);
+ * - a third player is turned away (two-player lobbies);
  * - a pose sent by one arrives intact at the other, fingers too;
- * - the crewmate moves smoothly while the sender walks in a circle;
+ * - the opponent moves smoothly while the sender walks in a circle;
  * - the same at about 150 ms RTT with jitter and 1% loss (simulated);
  * - when the host leaves, the other player becomes host and can be rejoined;
  * - voice (spike S5): Chromium's fake microphone (a periodic beep) reaches the
- *   crewmate, muting silences it, and the loopback route starts;
+ *   opponent, muting silences it, and the loopback route starts;
  * - throwing and catching (spike S7): the two players throw a block back
  *   and forth across the table; catches that look caught on the catcher's
  *   side stay caught, and the thrower sees the block in the catcher's hand,
  *   on a clean link and at 150 ms RTT;
- * - the crew lifecycle (spike S10): stepping away, going quiet and a broken
+ * - the lobby lifecycle (spike S10): stepping away, going quiet and a broken
  *   connection;
- * - the practice crewmate catches the player's throws and throws them back.
+ * - the practice opponent catches the player's throws and throws them back.
  *
  * Add a check for each feature that two players share (see the building
  * skill in .claude/skills/): what the guest does reaches the host, and both
@@ -257,7 +257,7 @@ function motionDetail(m) {
   );
 }
 
-/** Loudest level of the crewmate's voice over `ms`. */
+/** Loudest level of the opponent's voice over `ms`. */
 function peakVoiceLevel(page, ms) {
   return page.evaluate(
     (duration) =>
@@ -397,7 +397,7 @@ const throwLoop = ([mine, other, seed, first, durationMs]) => {
         set('ready');
       }
     }
-    // Thrower's view: once the crewmate has held the block for half a
+    // Thrower's view: once the opponent has held the block for half a
     // second, it should be drawn in their drawn hand.
     if (o.remote && o.remoteHeld) {
       if (!s.remoteHeldSince) s.remoteHeldSince = now;
@@ -503,7 +503,7 @@ function checkThrows(label, r, maxSlide) {
 }
 
 async function lobbyChecks(browser, host, guest) {
-  // Coat colours: each player's pick, told on connecting and on changing.
+  // Your colours: each player's pick, told on connecting and on changing.
   const colors = async () =>
     Promise.all([host, guest].map((p) => p.page.evaluate(() => ({ mine: window.__net.color, theirs: window.__net.remoteColor }))));
   const [h0, g0] = await colors();
@@ -524,7 +524,7 @@ async function lobbyChecks(browser, host, guest) {
     `host sees ${h0.theirs} (guest wears ${g0.mine}), guest sees ${g0.theirs} (host wears ${h0.mine}), then ${recolored ? `host sees ${recolored.theirs}` : 'no change seen'}`,
   );
 
-  // Microphone up front, on a page that hasn't joined a crew. This page also
+  // Microphone up front, on a page that hasn't joined a lobby. This page also
   // pretends to have a VR headset, for the Enter VR button.
   const solo = await openPlayer(browser, 'name=Di', () => {
     const xr = navigator.xr ?? {};
@@ -541,13 +541,13 @@ async function lobbyChecks(browser, host, guest) {
   });
   const mic = (page) =>
     page.evaluate(() => ({
-      text: document.getElementById('crew-mic').textContent,
-      button: getComputedStyle(document.getElementById('crew-allow-mic')).display !== 'none',
+      text: document.getElementById('lobby-mic').textContent,
+      button: getComputedStyle(document.getElementById('lobby-allow-mic')).display !== 'none',
       open: window.__net.voice.micTrack !== null,
     }));
   const before = await mic(solo.page);
   if (before.button) {
-    await solo.page.evaluate(() => document.getElementById('crew-allow-mic').click());
+    await solo.page.evaluate(() => document.getElementById('lobby-allow-mic').click());
   }
   const after = await waitFor(
     'the microphone to be allowed',
@@ -563,15 +563,15 @@ async function lobbyChecks(browser, host, guest) {
     `before: "${before.text}"${before.button ? ' with the Allow button' : ''}; after: ${after ? `"${after.text}", mic ${after.open ? 'open' : 'closed'}` : 'never allowed'}`,
   );
 
-  // The page's own Enter VR button stays once a crew is joined (the browser's
+  // The page's own Enter VR button stays once a lobby is joined (the browser's
   // offer can be withdrawn then), and asks for a VR session.
   const enterVr = () =>
     solo.page.evaluate(() => {
-      const b = document.getElementById('crew-enter-vr');
+      const b = document.getElementById('lobby-enter-vr');
       return b !== null && getComputedStyle(b).display !== 'none';
     });
   const shownSolo = await waitFor('the Enter VR button', enterVr, 5000).catch(() => false);
-  // Di joins a crew of her own by typing its code on the start screen's keypad.
+  // Di joins a lobby of her own by typing its code on the start screen's keypad.
   await solo.page.evaluate(() => {
     const s = window.__startScreen;
     s.click('start-join');
@@ -586,29 +586,29 @@ async function lobbyChecks(browser, host, guest) {
       (await state(solo.page)) === 'waiting'
         ? solo.page.evaluate(() => ({
             page: window.__startScreen.page,
-            status: window.__startScreen.text('start-crew-status'),
-            title: window.__startScreen.text('start-crew-title'),
+            status: window.__startScreen.text('start-lobby-status'),
+            title: window.__startScreen.text('start-lobby-title'),
             url: location.search,
           }))
         : null,
     10000,
   ).catch(() => null);
   check(
-    'The start screen joins a crew typed on its keypad',
+    'The start screen joins a lobby typed on its keypad',
     typed !== null &&
-      typed.page === 'crew' &&
-      typed.title === 'Crew SWRT' &&
-      typed.status === 'Waiting for your crewmate.' &&
+      typed.page === 'lobby' &&
+      typed.title === 'Lobby SWRT' &&
+      typed.status === 'Waiting for your opponent.' &&
       typed.url.includes('room=SWRT'),
     JSON.stringify(typed),
   );
-  const shownInCrew = await enterVr();
-  await solo.page.evaluate(() => document.getElementById('crew-enter-vr').click());
+  const shownInLobby = await enterVr();
+  await solo.page.evaluate(() => document.getElementById('lobby-enter-vr').click());
   const requests = await waitFor('a VR session request', () => solo.page.evaluate(() => window.__vrRequests), 3000).catch(() => 0);
   check(
-    'The page has its own Enter VR button, kept after joining a crew',
-    shownSolo && shownInCrew && requests > 0,
-    `shown ${shownSolo ? 'solo' : 'not solo'}, ${shownInCrew ? 'and' : 'but not'} in a crew; ${requests} session request(s) on click`,
+    'The page has its own Enter VR button, kept after joining a lobby',
+    shownSolo && shownInLobby && requests > 0,
+    `shown ${shownSolo ? 'solo' : 'not solo'}, ${shownInLobby ? 'and' : 'but not'} in a lobby; ${requests} session request(s) on click`,
   );
   // A PC browser (this one) isn't asked for WebXR Layers (sessionInitFor in src/vr-messages.ts).
   const vrOptions = await solo.page.evaluate(() => window.__vrOptions ?? null);
@@ -622,8 +622,8 @@ async function lobbyChecks(browser, host, guest) {
     "the reason VR didn't start",
     () =>
       solo.page.evaluate(() => {
-        const note = document.getElementById('crew-vr-status');
-        const b = document.getElementById('crew-enter-vr');
+        const note = document.getElementById('lobby-vr-status');
+        const b = document.getElementById('lobby-enter-vr');
         return note && getComputedStyle(note).display !== 'none' && note.textContent.startsWith("VR didn't start")
           ? { text: note.textContent, disabled: b.disabled }
           : null;
@@ -631,7 +631,7 @@ async function lobbyChecks(browser, host, guest) {
     3000,
   ).catch(() => null);
   check(
-    'A refused VR request says why on the crew panel',
+    'A refused VR request says why on the lobby panel',
     vrNote !== null && vrNote.text.includes('No headset in this test') && !vrNote.disabled,
     vrNote ? `"${vrNote.text}", button ${vrNote.disabled ? 'disabled' : 'ready'}` : 'no reason shown',
   );
@@ -704,13 +704,13 @@ async function lobbyChecks(browser, host, guest) {
   await solo.context.close();
 }
 
-/** Spike S10: what one player sees of the crewmate. */
-const crew = (page) =>
+/** Spike S10: what one player sees of the opponent. */
+const lobby = (page) =>
   page.evaluate(() => ({
-    status: window.__crew.status,
-    paused: window.__crew.paused,
-    signVisible: window.__crew.signVisible,
-    message: window.__crew.message,
+    status: window.__opponent.status,
+    paused: window.__opponent.paused,
+    signVisible: window.__opponent.signVisible,
+    message: window.__opponent.message,
   }));
 
 /** Make `page` look hidden (headset off or tab switched), or visible again, through the real visibilitychange path. */
@@ -721,12 +721,12 @@ function setPageHidden(page, hidden) {
   }, hidden);
 }
 
-/** Wait for `page`'s crew status to become `status`; returns what it saw then. */
-function waitForCrew(page, status, timeoutMs = 10000) {
+/** Wait for `page`'s lobby status to become `status`; returns what it saw then. */
+function waitForOpponent(page, status, timeoutMs = 10000) {
   return waitFor(
-    `crew status ${status}`,
+    `lobby status ${status}`,
     async () => {
-      const c = await crew(page);
+      const c = await lobby(page);
       return c.status === status ? c : null;
     },
     timeoutMs,
@@ -734,13 +734,13 @@ function waitForCrew(page, status, timeoutMs = 10000) {
 }
 
 /**
- * Spike S10: the game pauses when the crewmate can't play and carries on
+ * Spike S10: the game pauses when the opponent can't play and carries on
  * when they're back. `host` and `guest` are connected players.
  */
 async function lifecycleChecks(host, guest) {
   // The guest takes off the headset: the host's game waits.
   await setPageHidden(guest.page, true);
-  const away = await waitForCrew(host.page, 'away');
+  const away = await waitForOpponent(host.page, 'away');
   if (process.env.SHOT_DIR) {
     await host.page.setViewportSize({ width: 960, height: 600 });
     await host.page.evaluate(() =>
@@ -749,27 +749,27 @@ async function lifecycleChecks(host, guest) {
       }),
     );
     await host.page.waitForTimeout(500);
-    await host.page.screenshot({ path: `${process.env.SHOT_DIR}/crew-away.png` });
+    await host.page.screenshot({ path: `${process.env.SHOT_DIR}/lobby-away.png` });
   }
   check(
-    'A crewmate who steps away pauses the game, with a sign saying so',
+    'An opponent who steps away pauses the game, with a sign saying so',
     away !== null && away.paused && away.signVisible,
-    away ? `"${away.message}"` : 'host never saw the crewmate away',
+    away ? `"${away.message}"` : 'host never saw the opponent away',
   );
   await setPageHidden(guest.page, false);
-  const back = await waitForCrew(host.page, 'together');
+  const back = await waitForOpponent(host.page, 'together');
   check(
-    'The game carries on when the crewmate is back',
+    'The game carries on when the opponent is back',
     back !== null && !back.paused && !back.signVisible,
     back ? `status ${back.status}` : 'never back',
   );
 
   // Nothing arrives from the guest for 3 s (a frozen page or a dying network).
   await host.page.evaluate(() => window.__net.session.blackout(3000));
-  const silent = await waitForCrew(host.page, 'silent', 5000);
-  const recovered = await waitForCrew(host.page, 'together', 8000);
+  const silent = await waitForOpponent(host.page, 'silent', 5000);
+  const recovered = await waitForOpponent(host.page, 'together', 8000);
   check(
-    'A crewmate who goes quiet pauses the game until packets flow again',
+    'An opponent who goes quiet pauses the game until packets flow again',
     silent !== null && silent.paused && recovered !== null,
     silent ? `"${silent.message}"` : 'never reported silent',
   );
@@ -778,11 +778,11 @@ async function lifecycleChecks(host, guest) {
   // Reconnecting can take under a second, so look at each side's status history.
   // It keeps only the last 16, so count from the total ever seen, not its length.
   const started = Date.now();
-  const mark = (page) => page.evaluate(() => window.__crew.changes);
+  const mark = (page) => page.evaluate(() => window.__opponent.changes);
   const [hostMark, guestMark] = [await mark(host.page), await mark(guest.page)];
   const since = (page, from) =>
     page.evaluate((n) => {
-      const { history, changes } = window.__crew;
+      const { history, changes } = window.__opponent;
       return history.slice(Math.max(0, history.length - (changes - n)));
     }, from);
   await guest.page.evaluate(() => window.__net.session.breakConnection());
@@ -796,8 +796,8 @@ async function lifecycleChecks(host, guest) {
   });
   const seconds = (Date.now() - started) / 1000;
   const rejoins = await guest.page.evaluate(() => window.__net.session.rejoins);
-  const after = reconnected ? await waitForCrew(host.page, 'together') : null;
-  await waitForCrew(guest.page, 'together');
+  const after = reconnected ? await waitForOpponent(host.page, 'together') : null;
+  await waitForOpponent(guest.page, 'together');
   const hostSaw = await since(host.page, hostMark);
   const guestSaw = await since(guest.page, guestMark);
   const pausedOn = (seen) => seen.some((st) => st === 'reconnecting' || st === 'waiting');
@@ -809,12 +809,12 @@ async function lifecycleChecks(host, guest) {
 }
 
 /**
- * The practice crewmate: one scripted player (the host) and a page set to
+ * The practice opponent: one scripted player (the host) and a page set to
  * play as the bot. The player rings the bell, cranks alone, hauls alone and
  * throws to the bot; the bot should make each of those two-player things work.
 
 /**
- * The practice crewmate: one scripted player (the host) and a page set to
+ * The practice opponent: one scripted player (the host) and a page set to
  * play as the bot. The player throws to the bot, which catches and throws
  * back. Add a check here for each two-player job the bot learns.
  */
@@ -958,13 +958,67 @@ async function raceChecks(host, guest) {
   });
 }
 
+/** Building a track together (docs/course-editor.md). */
+async function buildChecks(host, guest) {
+  const both = () => {
+    const look = () => ({
+      on: window.__build.on,
+      ids: window.__build.sections
+        .map((s) => s.id)
+        .sort((a, b) => a - b)
+        .join(),
+      problems: window.__build.report.problems.length,
+      track: window.__track.code,
+      name: window.__track.name,
+      cars: window.__car.all().length,
+    });
+    return Promise.all([host.page.evaluate(look), guest.page.evaluate(look)]);
+  };
+  const until = (label, test) =>
+    waitFor(
+      label,
+      async () => {
+        const [h, g] = await both();
+        return test(h, g) && { h, g };
+      },
+      6000,
+    ).catch(() => null);
+  await guest.page.evaluate(() => window.__build.ask('start'));
+  const begun = await until('both building', (h, g) => h.on && g.on && h.ids === g.ids && h.cars === 0 && g.cars === 0);
+  check('The guest starts building, and both see the same sections with the cars away', begun !== null);
+
+  // Both reach for the same section at once: one gets it, and both end with the same layout.
+  const id = await host.page.evaluate(() => window.__build.sections[3].id);
+  const take = (p) => p.page.evaluate((i) => window.__build.remove([i]), id);
+  await Promise.all([take(host), take(guest)]);
+  await host.page.waitForTimeout(600);
+  const clash = await until('the same layout', (h, g) => h.ids === g.ids && h.problems === 1 && g.problems === 1);
+  // The guest closes the gap again, undoes it and does it over.
+  await guest.page.evaluate(() => window.__build.ask('close'));
+  const closed = await until('the loop closed', (h, g) => h.ids === g.ids && h.problems === 0 && g.problems === 0);
+  await guest.page.evaluate(() => window.__build.ask('undo'));
+  const undone = await until('the undo', (h, g) => h.ids === g.ids && h.problems === 1 && g.problems === 1);
+  await host.page.evaluate(() => window.__build.ask('redo'));
+  const redone = await until('the redo', (h, g) => h.ids === g.ids && h.problems === 0 && g.problems === 0);
+  check(
+    'Two players building at once keep one layout, through a clash, closing the loop, undo and redo',
+    clash !== null && closed !== null && undone !== null && redone !== null,
+    `clash ${clash !== null}, closed ${closed !== null}, undone ${undone !== null}, redone ${redone !== null}`,
+  );
+  await guest.page.evaluate(() => window.__build.ask('finish'));
+  const raced = await until('the built track', (h, g) => !h.on && !g.on && h.track === g.track && h.name === 'Your track' && g.cars === 2);
+  check('The built track is laid for both, with the cars back on it', raced !== null);
+  await host.page.evaluate(() => window.__track.choose('1'));
+  await until('the oval', (h, g) => g.name === 'Oval');
+}
+
 async function botChecks(browser) {
   const me = await openPlayer(browser, 'room=BOTS&name=Fay');
   await waitFor('Fay waiting in the lobby', async () => (await state(me.page)) === 'waiting');
   const bot = await openPlayer(browser, 'room=BOTS&bot=1');
   await waitFor('the bot to join', async () => (await state(me.page)) === 'connected' && (await state(bot.page)) === 'connected');
 
-  // The player stands at the table, facing the crewmate across it.
+  // The player stands at the table, facing the opponent across it.
   const HEAD = [0, 1.6, 0.1];
   await me.page.evaluate(
     (head) =>
@@ -996,14 +1050,25 @@ async function botChecks(browser) {
   });
   const botStats = await bot.page.evaluate(() => ({ ...window.__bot.stats }));
   check(
-    'Practice crewmate: catches throws and throws them back to the player',
+    'Practice opponent: catches throws and throws them back to the player',
     thrown.throws >= 2 && botStats.catches >= thrown.throws - 1 && botStats.throws >= 2 && thrown.catches >= botStats.throws - 1,
     `player threw ${thrown.throws} and caught ${thrown.catches} back (${thrown.misses} missed, ${thrown.pickups} picked up); bot caught ${botStats.catches} and threw ${botStats.throws}`,
   );
 
   // It has been driving its own car all the while.
   const lapped = await me.page.evaluate(() => ({ laps: window.__race.news.lines[1]?.laps ?? 0, cars: window.__car.all().length }));
-  check('Practice crewmate: drives its car round', lapped.laps >= 3, `${lapped.laps} laps`);
+  check('Practice opponent: drives its car round', lapped.laps >= 3, `${lapped.laps} laps`);
+  // It helps build: after the player's change it adds a piece of its own.
+  await me.page.evaluate(() => window.__build.ask('start'));
+  await waitFor('the bot building', () => bot.page.evaluate(() => window.__build.on), 5000);
+  const left = await me.page.evaluate(() => {
+    window.__build.remove(window.__build.sections.slice(3, 6).map((s) => s.id));
+    return window.__build.count;
+  });
+  const added = await waitFor('a piece from the bot', () => me.page.evaluate((n) => window.__build.count === n + 1, left), 20000).catch(
+    () => false,
+  );
+  check('Practice opponent: adds a section to a track being built', added);
 
   const errors = [...me.errors, ...bot.errors].filter((m) => !m.includes('net::ERR_') && !m.includes('Failed to load resource'));
   await me.context.close();
@@ -1055,7 +1120,7 @@ async function main() {
   const report = {};
   try {
     if (process.env.ONLY_BOT) {
-      // Quick loop for the practice crewmate.
+      // Quick loop for the practice opponent.
       const botErrors = await botChecks(browser);
       check('No console errors', botErrors.length === 0, botErrors.slice(0, 3).join(' | '));
       return;
@@ -1068,8 +1133,8 @@ async function main() {
     const b = await openPlayer(browser, `room=${room}&name=Bo${quickLag}`);
     await waitFor('both connected', async () => (await state(a.page)) === 'connected' && (await state(b.page)) === 'connected');
     check('Two players connect over WebRTC', true);
-    // Opened from a link with the crew code, each page's start screen shows
-    // the crew and gets out of the way once the crewmate is aboard.
+    // Opened from a link with the lobby code, each page's start screen shows
+    // the lobby and gets out of the way once the opponent has joined.
     const startScreens = () =>
       Promise.all(
         [a, b].map((p) =>
@@ -1090,7 +1155,7 @@ async function main() {
       10000,
     ).catch(() => null);
     check(
-      "A crew link's start screen steps aside once the crewmate is aboard",
+      "A lobby link's start screen steps aside once the opponent has joined",
       stepped !== null && stepped.every((x) => x.mode === 'link'),
       JSON.stringify(stepped ?? (await startScreens())),
     );
@@ -1161,7 +1226,7 @@ async function main() {
     );
     const fingers = await b.page.evaluate(() => {
       const pose = window.__net.remotePose();
-      const hand = window.__debug.world.scene.getObjectByName('Crew 2 Right Hand');
+      const hand = window.__debug.world.scene.getObjectByName('Player 2 Right Hand');
       // Bone 1 is the index finger's first bone; bone 4 the middle finger's.
       return {
         left: pose?.leftFingers,
@@ -1172,7 +1237,7 @@ async function main() {
     });
     const near = (a, b) => a !== undefined && Math.abs(a - b) < 0.01;
     check(
-      "Finger poses arrive and pose the crewmate's hands",
+      "Finger poses arrive and pose the opponent's hands",
       near(fingers.left?.index, 0.12) &&
         near(fingers.left?.thumb, 0) &&
         near(fingers.right?.grip, 1) &&
@@ -1182,14 +1247,15 @@ async function main() {
       `left ${JSON.stringify(fingers.left)}, right ${JSON.stringify(fingers.right)}, drawn index bend ${fingers.index?.toFixed(2)}, middle ${fingers.middle?.toFixed(2)} rad`,
     );
     const visible = await b.page.evaluate(() =>
-      ['Crew 2 Head', 'Crew 2 Torso', 'Crew 2 Legs', 'Crew 2 Left Hand', 'Crew 2 Right Hand'].every(
+      ['Player 2 Head', 'Player 2 Torso', 'Player 2 Legs', 'Player 2 Left Hand', 'Player 2 Right Hand'].every(
         (name) => window.__debug.world.scene.getObjectByName(name)?.visible,
       ),
     );
-    check('Crewmate avatar is drawn', visible);
+    check('Opponent avatar is drawn', visible);
     await raceChecks(a, b);
+    await buildChecks(a, b);
     if (process.env.SHOT_DIR) {
-      // A picture of the crewmate facing this player, for checking the avatar by eye.
+      // A picture of the opponent facing this player, for checking the avatar by eye.
       const facing = { qx: 0, qy: 1, qz: 0, qw: 0 };
       await a.page.evaluate((pose) => window.__net.setTestPose(pose), {
         head: { px: 0, py: 1.62, pz: -1.3, ...facing },
@@ -1205,14 +1271,14 @@ async function main() {
         }),
       );
       await b.page.waitForTimeout(1500);
-      await b.page.screenshot({ path: `${process.env.SHOT_DIR}/crewmate.png` });
+      await b.page.screenshot({ path: `${process.env.SHOT_DIR}/opponent.png` });
       // Back to the small page: software rendering at full size slows the timing checks that follow.
       await b.page.setViewportSize(size);
     }
 
     // Voice: the fake microphone beeps about once a second.
     const voicePeak = await peakVoiceLevel(b.page, 2500);
-    check('Crewmate voice arrives', voicePeak > 0.01, `peak level ${voicePeak.toFixed(3)}`);
+    check('Opponent voice arrives', voicePeak > 0.01, `peak level ${voicePeak.toFixed(3)}`);
     // The game menu's mute buttons: Ann mutes her microphone, then Bo turns Ann's voice off.
     await a.page.evaluate(() => window.__gameMenu.click('row-mic-1'));
     await new Promise((r) => setTimeout(r, 500));
@@ -1224,31 +1290,31 @@ async function main() {
       `peak level ${mutedPeak.toFixed(4)}, Muted ${mutedLit ? '' : 'not '}highlighted`,
     );
     await a.page.evaluate(() => window.__gameMenu.click('row-mic-0'));
-    await b.page.evaluate(() => window.__gameMenu.click('row-crew-1'));
+    await b.page.evaluate(() => window.__gameMenu.click('row-opponent-1'));
     await new Promise((r) => setTimeout(r, 500));
-    const crewMutedPeak = await peakVoiceLevel(b.page, 2500);
-    await b.page.evaluate(() => window.__gameMenu.click('row-crew-0'));
+    const opponentMutedPeak = await peakVoiceLevel(b.page, 2500);
+    await b.page.evaluate(() => window.__gameMenu.click('row-opponent-0'));
     await new Promise((r) => setTimeout(r, 500));
-    const crewBackPeak = await peakVoiceLevel(b.page, 2500);
+    const opponentBackPeak = await peakVoiceLevel(b.page, 2500);
     check(
-      'Muting the crewmate silences their voice, and unmuting brings it back',
-      crewMutedPeak < 0.002 && crewBackPeak > 0.01,
-      `peak level muted ${crewMutedPeak.toFixed(4)}, unmuted ${crewBackPeak.toFixed(3)}`,
+      'Muting the opponent silences their voice, and unmuting brings it back',
+      opponentMutedPeak < 0.002 && opponentBackPeak > 0.01,
+      `peak level muted ${opponentMutedPeak.toFixed(4)}, unmuted ${opponentBackPeak.toFixed(3)}`,
     );
 
     // Spike S8: each player sees the other's platform report, with the microphone named.
-    const crews = await waitFor(
+    const lobbies = await waitFor(
       'platform reports',
       async () => {
-        const r = await Promise.all([a, b].map((p) => p.page.evaluate(() => window.__platform?.crew)));
+        const r = await Promise.all([a, b].map((p) => p.page.evaluate(() => window.__platform?.opponent)));
         return r.every((c) => c && c.mic !== 'not open') ? r : null;
       },
       10000,
     ).catch(() => null);
     check(
       'Players swap platform reports',
-      crews !== null,
-      crews ? `Ann sees "${crews[0].browser} on ${crews[0].os}, mic ${crews[0].mic}"` : '',
+      lobbies !== null,
+      lobbies ? `Ann sees "${lobbies[0].browser} on ${lobbies[0].os}, mic ${lobbies[0].mic}"` : '',
     );
 
     await lobbyChecks(browser, a, b);
@@ -1256,7 +1322,7 @@ async function main() {
     const motion = await measureMotion(a, b, 3);
     report.local = { ...(await netStats(b.page)), motion };
     check(
-      'Crewmate moves smoothly (local network)',
+      'Opponent moves smoothly (local network)',
       motion.frames >= 20 &&
         motion.starved <= motion.frames / 2 &&
         motion.backwards === 0 &&
@@ -1274,11 +1340,11 @@ async function main() {
 
     // Host leaves: Bo becomes host and Ann can come back.
     await a.context.close();
-    await waitFor('Bo to be told the crewmate left', async () => (await state(b.page)) === 'waiting');
+    await waitFor('Bo to be told the opponent left', async () => (await state(b.page)) === 'waiting');
     const boHost = await b.page.evaluate(() => window.__net.session.isHost);
     check('The remaining player becomes host', boHost);
-    const left = await waitForCrew(b.page, 'waiting');
-    check('The game waits for a crewmate who left', left !== null && left.paused && left.signVisible, left ? `"${left.message}"` : '');
+    const left = await waitForOpponent(b.page, 'waiting');
+    check('The game waits for an opponent who left', left !== null && left.paused && left.signVisible, left ? `"${left.message}"` : '');
     const a2 = await openPlayer(browser, `room=${room}&name=Ann`);
     await waitFor('reconnected', async () => (await state(a2.page)) === 'connected' && (await state(b.page)) === 'connected');
     check('A player can rejoin', true);
@@ -1309,7 +1375,7 @@ async function main() {
       `RTT ${l.srtt.toFixed(1)} ms, arrival jitter ${l.arrivalJitterMs.toFixed(1)} ms, packet interval ${l.packetIntervalMs.toFixed(1)} ms, render delay ${l.renderDelayMs.toFixed(0)} ms`,
     );
     check(
-      'Crewmate moves smoothly (simulated lag and jitter)',
+      'Opponent moves smoothly (simulated lag and jitter)',
       lagMotion.frames >= 20 &&
         lagMotion.starved <= lagMotion.frames / 2 &&
         lagMotion.backwards === 0 &&

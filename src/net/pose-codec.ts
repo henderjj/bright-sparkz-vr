@@ -17,6 +17,8 @@ export const PacketType = {
   Object: 4,
   /** One slot car, from whoever is running it (docs/racing.md). */
   Car: 5,
+  /** A track section in a hand, laid out like Object (docs/course-editor.md). */
+  Section: 6,
   // Add your game's packets from 7: typically one for each piece of
   // host-authoritative state that changes every frame (a shared control's
   // angle, a vehicle's pose), sent at 45 Hz, and one for the guest's hands
@@ -278,9 +280,9 @@ export interface ObjectStatePacket {
   pose: PoseSample;
 }
 
-export function encodeObject(buffer: ArrayBuffer, state: ObjectStatePacket): number {
+export function encodeObject(buffer: ArrayBuffer, state: ObjectStatePacket, type: number = PacketType.Object): number {
   const view = new DataView(buffer);
-  view.setUint8(0, PacketType.Object);
+  view.setUint8(0, type);
   view.setUint8(1, state.id & 0xff);
   view.setUint8(2, state.epoch & 0xff);
   view.setUint8(3, state.flags & 0xff);
@@ -288,8 +290,8 @@ export function encodeObject(buffer: ArrayBuffer, state: ObjectStatePacket): num
   return writePose(view, 8, state.pose);
 }
 
-export function decodeObject(view: DataView, out: ObjectStatePacket): boolean {
-  if (view.byteLength < OBJECT_PACKET_BYTES || view.getUint8(0) !== PacketType.Object) {
+export function decodeObject(view: DataView, out: ObjectStatePacket, type: number = PacketType.Object): boolean {
+  if (view.byteLength < OBJECT_PACKET_BYTES || view.getUint8(0) !== type) {
     return false;
   }
   out.id = view.getUint8(1);

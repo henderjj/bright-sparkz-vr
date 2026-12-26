@@ -5,7 +5,7 @@
  * together) so that their eyes are at their character's eye height when they
  * are upright. How tall they are upright is measured, not asked: the highest
  * their head has been, smoothed so a bob or a tracking glitch doesn't count.
- * Crouching still crouches, and the crewmate sees the character's height
+ * Crouching still crouches, and the opponent sees the character's height
  * because poses are sent in scene space, offset included.
  *
  * - Your own height, standing (the default): no change, so the floor is where
@@ -19,9 +19,9 @@
  *   to reach from a chair (found in playtesting).
  */
 
-/** The default character's height, m (the crew avatar is built for it). */
+/** The default character's height, m (the lobby avatar is built for it). */
 export const DEFAULT_CHARACTER_HEIGHT = 1.75;
-/** How far the eyes are below the top of the head, m (as on the crew avatar: eyes at 1.62 m). */
+/** How far the eyes are below the top of the head, m (as on the lobby avatar: eyes at 1.62 m). */
 export const EYES_BELOW_TOP = 0.13;
 /**
  * Eye height for seated play at the player's own height, m: a 1.58 m

@@ -1,6 +1,6 @@
 # Track sections and ready-made tracks
 
-A track is a list of real-size slot-car sections that click together end to end. Six ready-made tracks use them; the course editor will use the same list.
+A track is a list of real-size slot-car sections that click together end to end. Six ready-made tracks use them; the course editor ([course-editor.md](course-editor.md)) uses the same list.
 
 ## The sections
 
@@ -29,7 +29,7 @@ Bridges need two sections of height to pass over another road (88 mm of room). B
 | Grand Tour | A long sweeper, then three hairpins |
 | Flyover | Ramps, a bridge and a banked end |
 
-Pick one on the menu's **Track** page. In a crew either player may pick, the host lays it, and both get it.
+Pick one on the menu's **Track** page. In a lobby either player may pick, the host lays it, and both get it.
 
 ## How it works
 

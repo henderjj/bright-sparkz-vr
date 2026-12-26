@@ -1,6 +1,6 @@
 /**
- * The practice crewmate's sums: a bot that plays the second player so one
- * person can test the two-player parts of the game (src/systems/crew-bot-system.ts).
+ * The practice opponent's sums: a bot that plays the second player so one
+ * person can test the two-player parts of the game (src/systems/opponent-bot-system.ts).
  * Engine-free, so it can be unit tested.
  */
 

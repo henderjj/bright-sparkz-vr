@@ -1,6 +1,6 @@
 /**
  * The race room's main dimensions, shared by the models, the systems, the
- * practice crewmate and the tests. Room space: floor at y = 0, +X to the
+ * practice opponent and the tests. Room space: floor at y = 0, +X to the
  * player's right, the table ahead of them towards -Z. The player starts at
  * the origin, 45 cm from the table's near edge.
  */
@@ -13,5 +13,5 @@ export const LIP = { height: 0.05, thickness: 0.03 } as const;
 /** The room, centred on the table: width along X, length along Z, ceiling height, m. */
 export const ROOM = { x: TABLE.x, z: TABLE.z, width: 6, length: 5, height: 2.8 } as const;
 
-/** Where the practice crewmate stands (x, z): across the table, facing the player. */
-export const CREW_SPOT = [0.5, -2.4] as const;
+/** Where the practice opponent stands (x, z): across the table, facing the player. */
+export const OPPONENT_SPOT = [0.5, -2.4] as const;

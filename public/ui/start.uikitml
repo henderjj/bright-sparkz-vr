@@ -1,8 +1,8 @@
 <!--
   The start screen (src/systems/start-screen-system.ts): how to play, chosen
   in VR with a controller ray or on the flat page with the mouse. Three pages,
-  shown one at a time: home (the choices), join (type a crew code) and crew
-  (waiting for the crewmate). Panel, Divider, Button, ButtonLabel and
+  shown one at a time: home (the choices), join (type a lobby code) and lobby
+  (waiting for the opponent). Panel, Divider, Button, ButtonLabel and
   ButtonLabelSubtext come from the bundled Horizon kit.
 -->
 <style>
@@ -107,19 +107,19 @@
     </Button>
     <Button id="start-practice" class="choice" variant="secondary">
       <ButtonLabel>
-        Solo with the practice crewmate
-        <ButtonLabelSubtext class="choice-subtext">A bot on a PC page plays your crewmate.</ButtonLabelSubtext>
+        Solo with the practice opponent
+        <ButtonLabelSubtext class="choice-subtext">A bot on a PC page plays your opponent.</ButtonLabelSubtext>
       </ButtonLabel>
     </Button>
     <Button id="start-host" class="choice" variant="secondary">
       <ButtonLabel>
-        Start a crew
+        Start a lobby
         <ButtonLabelSubtext class="choice-subtext">Get a code to give a friend.</ButtonLabelSubtext>
       </ButtonLabel>
     </Button>
     <Button id="start-join" class="choice" variant="secondary">
       <ButtonLabel>
-        Join a crew
+        Join a lobby
         <ButtonLabelSubtext class="choice-subtext">Type your friend's code.</ButtonLabelSubtext>
       </ButtonLabel>
     </Button>
@@ -127,7 +127,7 @@
   </div>
 
   <div id="start-join-page" class="page" style="display: none">
-    <div class="text">Type your crewmate's four-letter code.</div>
+    <div class="text">Type your opponent's four-letter code.</div>
     <div id="start-code" class="code">_ _ _ _</div>
     <div class="keys">
       <Button id="key-A" class="key" variant="secondary">A</Button>
@@ -163,17 +163,17 @@
       <Button id="start-join-back" variant="tertiary">Back</Button>
       <Button id="start-join-go" variant="primary">Join</Button>
     </div>
-    <Button id="start-join-bot" variant="secondary" style="display: none">Join as practice crewmate</Button>
-    <div id="start-join-error" class="hint" style="display: none">Crew codes are four letters.</div>
+    <Button id="start-join-bot" variant="secondary" style="display: none">Join as practice opponent</Button>
+    <div id="start-join-error" class="hint" style="display: none">Lobby codes are four letters.</div>
   </div>
 
-  <div id="start-crew-page" class="page" style="display: none">
-    <div id="start-crew-title" class="code">Crew</div>
-    <div id="start-crew-status" class="text">Joining...</div>
-    <div id="start-crew-help" class="hint">Tell your crewmate the code.</div>
+  <div id="start-lobby-page" class="page" style="display: none">
+    <div id="start-lobby-title" class="code">Lobby</div>
+    <div id="start-lobby-status" class="text">Joining...</div>
+    <div id="start-lobby-help" class="hint">Tell your opponent the code.</div>
     <div class="row">
-      <Button id="start-crew-back" variant="tertiary">Leave crew</Button>
-      <Button id="start-crew-play" variant="primary">Start playing</Button>
+      <Button id="start-lobby-back" variant="tertiary">Leave lobby</Button>
+      <Button id="start-lobby-play" variant="primary">Start playing</Button>
     </div>
   </div>
 </Panel>
