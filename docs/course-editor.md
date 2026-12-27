@@ -1,6 +1,6 @@
 # Building a track
 
-Players build on the same table they race on, at real size, both at once. **Change this track** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table.
+Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table.
 
 ## What the player does
 
@@ -23,7 +23,7 @@ Without a headset, Tab picks an open end, left and right change the piece, Enter
 
 ## Keeping and sharing
 
-**Keep this track as** 1 to 4 saves it in this browser, on either player's page. **Copy a link to it** gives a link that opens the game on that track.
+**Save it** on the menu's Track page keeps the finished track in this browser under a name, on either player's page. Sharing, backups and the library of saved tracks are in [saved-tracks.md](saved-tracks.md).
 
 ## Rules for a track that can be raced
 
@@ -36,14 +36,13 @@ Without a headset, Tab picks an open end, left and right change the piece, Enter
 
 `src/sim/builder.ts` treats every change as "take these sections away, put these down", with undo. The host's layout is the one that counts. A guest's change shows at once on their page and goes to the host. If the opponent got there first the host refuses it, and either way it sends the whole layout back. Picking up and putting down count as one step for undo. A held section is drawn in the opponent's hand from packets sent 30 times a second.
 
-`src/systems/editor-system.ts` has the hands, pointing and network, `src/scene-assets/parts-rack.scene-asset.ts` the rack, `src/saved-tracks.ts` saving. The test hook is `window.__build`.
+`src/systems/editor-system.ts` has the hands, pointing and network, `src/scene-assets/parts-rack.scene-asset.ts` the rack. The test hook is `window.__build`.
 
 The practice opponent adds one piece about eight seconds after each change you make, if something is open.
 
 ## Differences from the design document
 
 - Ramps are parts on the rack, rather than appearing when an open end is lifted.
-- Saved tracks have numbers rather than names and pictures, so there is no typing in VR.
 - The models on the rack are about a third of full size, so all 16 fit within reach.
 
 ## Tests
@@ -52,9 +51,9 @@ The practice opponent adds one piece about eight seconds after each change you m
 
 ## Headset check
 
-1. Menu, **Track**, **Change this track**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack.
+1. Menu, **Track**, **Change it**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack.
 2. Pull a section off and click it back on. Then move the whole track with grip and trigger together.
 3. **Clear the table** and build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
 4. Bank a bend, build a bridge, and use **Close the loop**.
-5. **Race on it**, then keep it as track 1.
+5. **Race on it**, then **Save it** under a name.
 6. With a second player, both pull at the same section. One of you should get it.

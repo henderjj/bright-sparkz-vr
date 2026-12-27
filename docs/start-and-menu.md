@@ -38,8 +38,8 @@ How it should look and work (each rule fixed something a headset playtest found 
 | Race | Forget the record | In a time trial |
 | Race, Practice | Your car | Knock it off, Put it back |
 | Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
-| Track | Your tracks, Keep this track as | Four places in this browser |
-| Track | Change this track, Copy a link to it | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
+| Track | Change it | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
+| Track | Save it, Copy a link, Your saved tracks | Named tracks with pictures, export and import: [saved-tracks.md](saved-tracks.md) |
 | Car | Style, car, race number | Traditional or modern (shared), two cars in each, 1 to 99 ([cars-and-magnets.md](cars-and-magnets.md)) |
 | More | Sounds | Full, Quiet, Off ([sounds.md](sounds.md)) |
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |

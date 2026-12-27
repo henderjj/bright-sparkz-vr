@@ -65,6 +65,8 @@ export interface Settings {
   autoReturn: boolean;
   /** The track on the table: 1 to 6 for a ready-made one, or a share code (src/sim/layout.ts). */
   track: string;
+  /** The name of the track, if it is one of the player's own. */
+  title: string;
   /** Whether a computer car (0 or 1) races a player who is alone, and how well it drives (src/sim/driver.ts). */
   rivals: number;
   skill: Skill;
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sparks: 'full',
   autoReturn: false,
   track: '1',
+  title: '',
   rivals: 0,
   skill: 'medium',
   mode: 'free',
@@ -179,6 +182,7 @@ export function parseSettings(search: string): Settings {
     sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
     autoReturn: bool(params, 'autoReturn', d.autoReturn),
     track: (params.get('track') ?? d.track).slice(0, 2000),
+    title: (params.get('title') ?? d.title).slice(0, 80),
     rivals: Math.round(num(params, 'rivals', d.rivals, 0, 1)),
     skill: oneOf(params, 'skill', ['easy', 'medium', 'hard'], d.skill),
     mode: oneOf(params, 'mode', ['free', 'race', 'trial'], d.mode),
@@ -200,7 +204,10 @@ export const SAVED_SETTINGS_KEY = 'bright-sparkz.settings';
 /** The saved settings with the URL's on top, as one query string. */
 export function mergeSettings(saved: string, search: string): string {
   const params = new URLSearchParams(saved);
-  new URLSearchParams(search).forEach((value, key) => params.set(key, value));
+  const url = new URLSearchParams(search);
+  // The saved name is the saved track's, not this one's.
+  if (url.has('track')) params.delete('title');
+  url.forEach((value, key) => params.set(key, value));
   return params.toString();
 }
 
