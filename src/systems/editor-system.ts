@@ -299,7 +299,8 @@ export class EditorSystem extends createSystem({}) {
     const code = encodeLayout(this.builder.sections);
     this.setOn(false);
     this.publish();
-    chooseCode(code);
+    // Nothing changed after all: it is still the track of that name.
+    chooseCode(code, code === course.code ? course.title : '');
   }
 
   private say(hint: string): void {

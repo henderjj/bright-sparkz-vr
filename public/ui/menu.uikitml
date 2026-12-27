@@ -176,6 +176,133 @@
   .wide {
     width: 220px;
   }
+
+  .on-table {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .beside {
+    flex-direction: column;
+    width: 270px;
+    gap: 4px;
+  }
+
+  .table-picture {
+    flex-shrink: 0;
+    width: 192px;
+    height: 108px;
+    border-radius: 8px;
+  }
+
+  .big-picture {
+    flex-shrink: 0;
+    width: 476px;
+    height: 268px;
+    border-radius: 10px;
+  }
+
+  .track-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #272727;
+  }
+
+  .track-name:dark {
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  .cards {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .card {
+    flex-direction: column;
+    align-items: center;
+    width: 153px;
+    padding-top: 4px;
+    padding-bottom: 5px;
+    padding-left: 4px;
+    padding-right: 4px;
+    gap: 3px;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: rgba(128, 128, 128, 0.35);
+    cursor: pointer;
+  }
+
+  .card-picture {
+    flex-shrink: 0;
+    width: 141px;
+    height: 79px;
+    border-radius: 6px;
+  }
+
+  .card-name {
+    width: 141px;
+    text-align: center;
+    word-break: break-word;
+    font-size: 12px;
+    font-weight: 700;
+    color: #272727;
+  }
+
+  .card-name:dark {
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  .page-number {
+    width: 110px;
+    text-align: center;
+    font-size: 14px;
+    color: #3a3a3a;
+  }
+
+  .page-number:dark {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .name-box {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: rgba(128, 128, 128, 0.6);
+    font-size: 22px;
+    font-weight: 700;
+    color: #272727;
+  }
+
+  .name-box:dark {
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  .keys {
+    flex-direction: row;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .key {
+    width: 42px;
+    min-width: 0;
+    flex-shrink: 0;
+    justify-content: center;
+    text-align: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .space {
+    width: 180px;
+    flex-shrink: 0;
+    justify-content: center;
+    text-align: center;
+  }
 </style>
 <Panel id="menu-root" class="root">
   <div class="header">
@@ -286,6 +413,19 @@
   </div>
 
   <div id="page-track" class="section" style="display: none">
+    <div class="on-table">
+      <img id="track-picture" class="table-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+      <div class="beside">
+        <div id="track-name" class="track-name">Track</div>
+        <div id="track-size" class="hint">Length</div>
+        <div id="track-about" class="hint">About</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <Button id="build-start" class="choice" size="sm" variant="primary">Change it</Button>
+      <Button id="track-save" class="choice" size="sm" variant="secondary">Save it</Button>
+      <Button id="track-link" class="choice" size="sm" variant="secondary">Copy a link</Button>
+    </div>
     <div class="section-title">READY-MADE TRACKS</div>
     <div class="tabs">
       <Button id="track-0" class="choice" size="sm" variant="secondary">Oval</Button>
@@ -297,26 +437,134 @@
       <Button id="track-4" class="choice" size="sm" variant="secondary">Grand Tour</Button>
       <Button id="track-5" class="choice" size="sm" variant="secondary">Flyover</Button>
     </div>
-    <div id="track-about" class="hint">About</div>
     <div class="section-title">YOUR TRACKS</div>
     <div class="tabs">
-        <Button id="own-0" class="choice" size="sm" variant="secondary">Empty</Button>
-        <Button id="own-1" class="choice" size="sm" variant="secondary">Empty</Button>
-        <Button id="own-2" class="choice" size="sm" variant="secondary">Empty</Button>
-        <Button id="own-3" class="choice" size="sm" variant="secondary">Empty</Button>
+      <Button id="lib-open" class="choice" size="sm" variant="secondary">Your saved tracks</Button>
     </div>
-    <div class="setting">
-      <div class="label">Keep this track as</div>
-      <div class="choices">
-        <Button id="keep-0" class="choice" size="sm" variant="secondary">1</Button>
-        <Button id="keep-1" class="choice" size="sm" variant="secondary">2</Button>
-        <Button id="keep-2" class="choice" size="sm" variant="secondary">3</Button>
-        <Button id="keep-3" class="choice" size="sm" variant="secondary">4</Button>
+  </div>
+
+  <div id="page-library" class="section" style="display: none">
+    <div class="header">
+      <div id="lib-title" class="track-name">Your tracks</div>
+      <Button id="lib-back" class="own" size="sm" variant="secondary">Back</Button>
+    </div>
+    <div id="lib-row-0" class="cards">
+      <div id="lib-0" class="card">
+        <img id="lib-0-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-0-name" class="card-name">Track</div>
+      </div>
+      <div id="lib-1" class="card">
+        <img id="lib-1-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-1-name" class="card-name">Track</div>
+      </div>
+      <div id="lib-2" class="card">
+        <img id="lib-2-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-2-name" class="card-name">Track</div>
       </div>
     </div>
+    <div id="lib-row-1" class="cards">
+      <div id="lib-3" class="card">
+        <img id="lib-3-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-3-name" class="card-name">Track</div>
+      </div>
+      <div id="lib-4" class="card">
+        <img id="lib-4-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-4-name" class="card-name">Track</div>
+      </div>
+      <div id="lib-5" class="card">
+        <img id="lib-5-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        <div id="lib-5-name" class="card-name">Track</div>
+      </div>
+    </div>
+    <div id="lib-pager" class="footer">
+      <Button id="lib-previous" class="own" size="sm" variant="secondary">Previous</Button>
+      <div id="lib-page" class="page-number">Page 1 of 1</div>
+      <Button id="lib-next" class="own" size="sm" variant="secondary">Next</Button>
+    </div>
+    <div id="lib-files" class="tabs">
+      <Button id="lib-export" class="choice" size="sm" variant="secondary">Export them all</Button>
+      <Button id="lib-import" class="choice" size="sm" variant="secondary">Import from a file</Button>
+    </div>
+    <div id="lib-note" class="hint">Note</div>
+  </div>
+
+  <div id="page-saved" class="section" style="display: none">
+    <div class="header">
+      <div id="saved-name" class="track-name">Track</div>
+      <Button id="saved-back" class="own" size="sm" variant="secondary">Back</Button>
+    </div>
+    <img id="saved-picture" class="big-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+    <div id="saved-about" class="hint">About</div>
+    <div class="tabs">
+      <Button id="saved-race" class="choice" size="sm" variant="primary">Put it on the table</Button>
+      <Button id="saved-link" class="choice" size="sm" variant="secondary">Copy a link</Button>
+    </div>
+    <div class="tabs">
+      <Button id="saved-rename" class="choice" size="sm" variant="secondary">Rename</Button>
+      <Button id="saved-export" class="choice" size="sm" variant="secondary">Export</Button>
+      <Button id="saved-delete" class="choice" size="sm" variant="secondary">Delete</Button>
+    </div>
+    <div id="saved-note" class="hint">Note</div>
+  </div>
+
+  <div id="page-name" class="section" style="display: none">
+    <div id="name-title" class="section-title">NAME THIS TRACK</div>
+    <div id="name-value" class="name-box">_</div>
+    <div class="keys">
+      <Button id="type-1" class="key" size="sm" variant="secondary">1</Button>
+      <Button id="type-2" class="key" size="sm" variant="secondary">2</Button>
+      <Button id="type-3" class="key" size="sm" variant="secondary">3</Button>
+      <Button id="type-4" class="key" size="sm" variant="secondary">4</Button>
+      <Button id="type-5" class="key" size="sm" variant="secondary">5</Button>
+      <Button id="type-6" class="key" size="sm" variant="secondary">6</Button>
+      <Button id="type-7" class="key" size="sm" variant="secondary">7</Button>
+      <Button id="type-8" class="key" size="sm" variant="secondary">8</Button>
+      <Button id="type-9" class="key" size="sm" variant="secondary">9</Button>
+      <Button id="type-0" class="key" size="sm" variant="secondary">0</Button>
+    </div>
+    <div class="keys">
+      <Button id="type-q" class="key" size="sm" variant="secondary">Q</Button>
+      <Button id="type-w" class="key" size="sm" variant="secondary">W</Button>
+      <Button id="type-e" class="key" size="sm" variant="secondary">E</Button>
+      <Button id="type-r" class="key" size="sm" variant="secondary">R</Button>
+      <Button id="type-t" class="key" size="sm" variant="secondary">T</Button>
+      <Button id="type-y" class="key" size="sm" variant="secondary">Y</Button>
+      <Button id="type-u" class="key" size="sm" variant="secondary">U</Button>
+      <Button id="type-i" class="key" size="sm" variant="secondary">I</Button>
+      <Button id="type-o" class="key" size="sm" variant="secondary">O</Button>
+      <Button id="type-p" class="key" size="sm" variant="secondary">P</Button>
+    </div>
+    <div class="keys">
+      <Button id="type-a" class="key" size="sm" variant="secondary">A</Button>
+      <Button id="type-s" class="key" size="sm" variant="secondary">S</Button>
+      <Button id="type-d" class="key" size="sm" variant="secondary">D</Button>
+      <Button id="type-f" class="key" size="sm" variant="secondary">F</Button>
+      <Button id="type-g" class="key" size="sm" variant="secondary">G</Button>
+      <Button id="type-h" class="key" size="sm" variant="secondary">H</Button>
+      <Button id="type-j" class="key" size="sm" variant="secondary">J</Button>
+      <Button id="type-k" class="key" size="sm" variant="secondary">K</Button>
+      <Button id="type-l" class="key" size="sm" variant="secondary">L</Button>
+    </div>
+    <div class="keys">
+      <Button id="type-z" class="key" size="sm" variant="secondary">Z</Button>
+      <Button id="type-x" class="key" size="sm" variant="secondary">X</Button>
+      <Button id="type-c" class="key" size="sm" variant="secondary">C</Button>
+      <Button id="type-v" class="key" size="sm" variant="secondary">V</Button>
+      <Button id="type-b" class="key" size="sm" variant="secondary">B</Button>
+      <Button id="type-n" class="key" size="sm" variant="secondary">N</Button>
+      <Button id="type-m" class="key" size="sm" variant="secondary">M</Button>
+    </div>
+    <div class="keys">
+      <Button id="type-clear" class="own" size="sm" variant="secondary">Clear</Button>
+      <Button id="type-dash" class="key" size="sm" variant="secondary">-</Button>
+      <Button id="type-space" class="space" size="sm" variant="secondary">Space</Button>
+      <Button id="type-quote" class="key" size="sm" variant="secondary">'</Button>
+      <Button id="type-del" class="own" size="sm" variant="secondary">Delete</Button>
+    </div>
+    <div id="name-note" class="hint">Note</div>
     <div class="footer">
-      <Button id="build-start" class="wide" variant="primary">Change this track</Button>
-      <Button id="track-link" class="wide" variant="secondary">Copy a link to it</Button>
+      <Button id="name-save" class="choice" variant="primary">Save</Button>
+      <Button id="name-cancel" class="choice" variant="secondary">Cancel</Button>
     </div>
   </div>
 

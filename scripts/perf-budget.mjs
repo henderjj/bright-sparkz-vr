@@ -45,6 +45,12 @@ const SCENES = [
     setup:
       "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
+  // Six saved tracks and their pictures in the menu.
+  {
+    name: 'tracks',
+    setup:
+      "window.__startScreen.click('start-solo'); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('tab-track'); m.click('track-save'); m.click('name-save'); } m.click('lib-open')",
+  },
   // Building on that track, with the racks out and a gap in it.
   {
     name: 'build',

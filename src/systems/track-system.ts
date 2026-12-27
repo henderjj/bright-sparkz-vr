@@ -5,6 +5,7 @@ import { createTrackMesh, trackColliders, trackGeometry } from '../scene-assets/
 import { saveSettings, settings } from '../settings.js';
 import { decodeLayout, encodeLayout, type Section } from '../sim/layout.js';
 import type { Track } from '../sim/track.js';
+import { cleanName } from '../saved-tracks.js';
 import { layReady, READY_TRACKS, readyTrack, trackOf } from '../sim/tracks.js';
 import { netLink } from './net-system.js';
 
@@ -15,6 +16,10 @@ export const course = {
   track: readyTrack(0) as Track,
   code: '',
   name: READY_TRACKS[0].name,
+  /** The name its owner gave it, or '' if it is ready-made or has none. */
+  title: '',
+  /** The named track this one was made from by building on it, or ''. */
+  from: '',
   /** The ready-made track it is, or -1. */
   ready: 0,
   /** Goes up with each change of track. */
@@ -23,6 +28,8 @@ export const course = {
   stamp: 0,
   /** The track changed under the cars: they go back to the grid. */
   changed: new Set<() => void>(),
+  /** Only its name changed. */
+  renamed: new Set<() => void>(),
 };
 
 /** A small number from a share code. */
@@ -32,6 +39,8 @@ function stampOf(code: string): number {
   return (h ^ (h >> 8)) & 0xff;
 }
 
+const titleIn = (e: { title?: unknown }) => (typeof e.title === 'string' ? e.title : '');
+
 let active: TrackSystem | null = null;
 
 /** Put a ready-made track (from 0) on the table; a guest asks the host to. */
@@ -40,8 +49,13 @@ export function chooseTrack(index: number): void {
 }
 
 /** Put the track with this share code on the table; a guest asks the host to. */
-export function chooseCode(code: string): void {
-  active?.ask(code);
+export function chooseCode(code: string, title = ''): void {
+  active?.ask(code, title);
+}
+
+/** The track on the table was saved under this name: tell the opponent too, if it is this page's to say. */
+export function nameCourse(title: string): void {
+  active?.rename(title);
 }
 
 /**
@@ -61,13 +75,18 @@ export class TrackSystem extends createSystem({}) {
     this.world.createTransformEntity(this.mesh);
     course.code = encodeLayout(course.sections);
     this.lay();
-    if (!this.use(settings.track)) this.use('1');
+    if (!this.use(settings.track, settings.title)) this.use('1');
 
     netLink.events.set('course', (e) => {
-      if (!netLink.isHost && typeof e.track === 'string') this.use(e.track);
+      if (!netLink.isHost && typeof e.track === 'string') this.use(e.track, titleIn(e));
     });
     netLink.events.set('course-ask', (e) => {
-      if (netLink.isHost && typeof e.track === 'string') this.choose(e.track);
+      if (netLink.isHost && typeof e.track === 'string') this.choose(e.track, titleIn(e));
+    });
+    netLink.events.set('course-name', (e) => {
+      if (netLink.isHost || course.ready >= 0) return;
+      this.call(titleIn(e));
+      for (const tell of course.renamed) tell();
     });
     this.cleanupFuncs.push(
       onSettingChange((key) => {
@@ -77,11 +96,15 @@ export class TrackSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => {
       netLink.events.delete('course');
       netLink.events.delete('course-ask');
+      netLink.events.delete('course-name');
       if (active === this) active = null;
     });
     (window as unknown as { __track: unknown }).__track = {
       get name() {
         return course.name;
+      },
+      get title() {
+        return course.title;
       },
       get version() {
         return course.version;
@@ -96,7 +119,7 @@ export class TrackSystem extends createSystem({}) {
         return course.sections.length;
       },
       colliders: () => this.colliders.length,
-      choose: (track: string) => this.ask(track),
+      choose: (track: string, title?: string) => this.ask(track, title),
     };
   }
 
@@ -106,26 +129,43 @@ export class TrackSystem extends createSystem({}) {
     if (this.session && netLink.isHost) this.send();
   }
 
-  ask(track: string): void {
-    if (netLink.connected && !netLink.isHost) netLink.sendEvent({ t: 'course-ask', track } as { t: string });
-    else this.choose(track);
+  ask(track: string, title = ''): void {
+    if (netLink.connected && !netLink.isHost) netLink.sendEvent({ t: 'course-ask', track, title } as { t: string });
+    else this.choose(track, title);
   }
 
   /** As the host (or alone): use this track, keep it for next time, and tell the guest. */
-  private choose(track: string): void {
-    if (!this.use(track)) return;
+  private choose(track: string, title: string): void {
+    if (!this.use(track, title)) return;
     settings.track = track;
-    saveSettings({ track: track === '1' ? null : track });
+    saveSettings({ track: track === '1' ? null : track, title: course.title || null });
     this.send();
+  }
+
+  /** The track stays as it is, under another name: the cars drive on. A guest's name for it is their own. */
+  rename(title: string): void {
+    if (course.ready >= 0) return;
+    this.call(title);
+    for (const tell of course.renamed) tell();
+    if (netLink.connected && !netLink.isHost) return;
+    saveSettings({ title: course.title || null });
+    if (netLink.connected) netLink.sendEvent({ t: 'course-name', title: course.title } as { t: string });
+  }
+
+  private call(title: string): void {
+    course.title = cleanName(title);
+    course.name = course.title || 'Your track';
   }
 
   private send(): void {
     if (netLink.connected)
-      netLink.sendEvent({ t: 'course', track: course.ready >= 0 ? String(course.ready + 1) : course.code } as { t: string });
+      netLink.sendEvent({ t: 'course', track: course.ready >= 0 ? String(course.ready + 1) : course.code, title: course.title } as {
+        t: string;
+      });
   }
 
   /** Lay the track named by `wanted` (1 to 6, or a share code). Returns false if it isn't a track that can be raced. */
-  private use(wanted: string): boolean {
+  private use(wanted: string, title = ''): boolean {
     const index = /^[1-9]$/.test(wanted) ? Number(wanted) - 1 : -1;
     if (index >= READY_TRACKS.length) return false;
     const sections = index >= 0 ? layReady(index) : decodeLayout(wanted);
@@ -138,7 +178,12 @@ export class TrackSystem extends createSystem({}) {
     course.track = track;
     course.code = encodeLayout(sections);
     course.ready = index;
-    course.name = index >= 0 ? READY_TRACKS[index].name : 'Your track';
+    course.from = title ? '' : course.title || course.from;
+    this.call(index >= 0 ? '' : title);
+    if (index >= 0) {
+      course.name = READY_TRACKS[index].name;
+      course.from = '';
+    }
     course.version++;
     course.stamp = stampOf(course.code);
     this.lay();

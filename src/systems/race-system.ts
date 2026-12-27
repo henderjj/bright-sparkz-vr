@@ -137,6 +137,10 @@ export class RaceSystem extends createSystem({}) {
       this.stale = true;
     };
     course.changed.add(onCourse);
+    const onName = () => {
+      this.stale = true;
+    };
+    course.renamed.add(onName);
     onCourse();
     const onBuild = () => {
       if (building.on && netLink.isHost) this.race.open();
@@ -162,6 +166,7 @@ export class RaceSystem extends createSystem({}) {
     });
     this.cleanupFuncs.push(
       () => course.changed.delete(onCourse),
+      () => course.renamed.delete(onName),
       () => building.changed.delete(onBuild),
       () => trial.changed.delete(onBuild),
       () => netLink.events.delete('race'),

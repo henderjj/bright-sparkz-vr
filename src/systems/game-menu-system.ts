@@ -6,7 +6,6 @@ import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { SKIN_TONES } from '../scene-assets/hand.scene-asset.js';
 import { myCar, settings } from '../settings.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
-import { SAVE_SLOTS, savedTracks, saveTrack, trackLink } from '../saved-tracks.js';
 import { CAR_MODELS, type CarModel, carIn, type RaceStyle } from '../sim/slot-car.js';
 import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
@@ -19,7 +18,8 @@ import { clearRecord } from './trial-system.js';
 import { startRace, stopRace } from './race-system.js';
 import { knockCarOff, putCarBack } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
-import { chooseCode, chooseTrack, course } from './track-system.js';
+import { TrackPages } from './track-pages.js';
+import { chooseTrack, course } from './track-system.js';
 
 /** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
 const DISTANCE = 1.3;
@@ -123,6 +123,8 @@ interface GameMenuDebug {
   /** Whether choice button or swatch `id` shows as the one in effect. */
   selected(id: string): boolean;
   position(): number[];
+  /** Import backup files, as picking them does. */
+  importFiles(files: File[]): Promise<void> | undefined;
 }
 
 /**
@@ -140,7 +142,7 @@ export class GameMenuSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
   private open = false;
   private tab: Tab = 'race';
-  private trackNote = '';
+  private trackPages: TrackPages | null = null;
   private selected = new Map<string, boolean>();
 
   init(): void {
@@ -222,17 +224,7 @@ export class GameMenuSystem extends createSystem({}) {
     ui.on('number-ten', () => stepNumber(10));
     for (const tab of TABS) ui.on(`tab-${tab}`, () => this.showTab(tab));
     READY_TRACKS.forEach((_, i) => ui.on(`track-${i}`, () => chooseTrack(i)));
-    for (let i = 0; i < SAVE_SLOTS; i++) {
-      ui.on(`own-${i}`, () => {
-        const code = savedTracks()[i];
-        if (code) chooseCode(code);
-      });
-      ui.on(`keep-${i}`, () => {
-        this.trackNote = saveTrack(i, course.code) ? `Kept as track ${i + 1}.` : "This browser won't keep tracks.";
-        this.render();
-      });
-    }
-    ui.on('track-link', () => this.copyLink());
+    this.trackPages = new TrackPages(ui, () => this.render(), this.cleanupFuncs);
     ui.on('build-start', () => {
       this.setOpen(false);
       startBuilding();
@@ -246,19 +238,11 @@ export class GameMenuSystem extends createSystem({}) {
       this.setOpen(false);
       cancelBuilding();
     });
-    const onCourse = () => {
-      this.trackNote = '';
-      this.render();
-    };
-    course.changed.add(onCourse);
     const onBuild = () => {
       if (this.open) this.render();
     };
     building.changed.add(onBuild);
-    this.cleanupFuncs.push(
-      () => course.changed.delete(onCourse),
-      () => building.changed.delete(onBuild),
-    );
+    this.cleanupFuncs.push(() => building.changed.delete(onBuild));
     // Practice shortcuts: one per feature, straight to the situation a headset check needs.
     ui.on('menu-crash', () => {
       this.setOpen(false);
@@ -314,6 +298,7 @@ export class GameMenuSystem extends createSystem({}) {
       shown: (id) => ui.isShown(id),
       selected: (id) => this.selected.get(id) ?? false,
       position: () => ui.object.position.toArray(),
+      importFiles: (files) => this.trackPages?.importFiles(files),
     };
   }
 
@@ -327,22 +312,8 @@ export class GameMenuSystem extends createSystem({}) {
     }
   }
 
-  /** The clipboard, or failing that this page's own address, which can be copied from the browser. */
-  private copyLink(): void {
-    const link = trackLink(course.code, location.href);
-    const say = (note: string) => {
-      this.trackNote = note;
-      this.render();
-    };
-    const inAddress = () => {
-      history.replaceState(null, '', link);
-      say("The link is in the browser's address bar.");
-    };
-    if (!navigator.clipboard) inAddress();
-    else navigator.clipboard.writeText(link).then(() => say('Link copied. Anyone who opens it gets this track.'), inAddress);
-  }
-
   private showTab(tab: Tab): void {
+    this.trackPages?.reset();
     this.tab = tab;
     this.render();
   }
@@ -354,11 +325,13 @@ export class GameMenuSystem extends createSystem({}) {
     }
     this.open = open;
     if (open) {
+      this.trackPages?.reset();
       this.render();
       if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) {
         ui.place(this.player.head, DISTANCE, DROP);
       }
     }
+    if (!open) this.trackPages?.render(false, false);
     ui.setVisible(open);
     console.info(`[Menu] ${open ? 'opened' : 'closed'}`);
   }
@@ -385,9 +358,13 @@ export class GameMenuSystem extends createSystem({}) {
       });
     }
     for (const tab of TABS) {
-      ui.show(`page-${tab}`, tab === this.tab && !(tab === 'track' && building.on));
+      if (tab !== 'track') ui.show(`page-${tab}`, tab === this.tab);
       this.select(`tab-${tab}`, tab === this.tab);
     }
+    this.trackPages?.render(
+      this.open && this.tab === 'track' && !building.on,
+      this.world.visibilityState.peek() !== VisibilityState.NonImmersive,
+    );
     ui.show('page-build', this.tab === 'track' && building.on);
     if (building.on) {
       const { report } = building;
@@ -397,10 +374,6 @@ export class GameMenuSystem extends createSystem({}) {
         building.hint || (wrong ? `${wrong}.` : `Ready to race: ${report.lap.toFixed(1)} m, about ${report.seconds.toFixed(1)} s a lap.`),
       );
     }
-    savedTracks().forEach((code, i) => {
-      ui.setText(`own-${i}`, code ? `Track ${i + 1}` : 'Empty');
-      this.select(`own-${i}`, code !== null && code === course.code);
-    });
     const racing = settings.mode === 'race';
     CAR_ROW.options.forEach(([model], i) => {
       ui.show(
@@ -421,7 +394,6 @@ export class GameMenuSystem extends createSystem({}) {
     ui.show('menu-stop', racing);
     ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));
-    ui.setText('track-about', this.trackNote || (READY_TRACKS[course.ready]?.about ?? 'A track of your own.'));
     PLAYER_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));
     SKIN_TONES.forEach((_, i) => this.select(`skin-${i}`, i === settings.skin));
     const own = body.choice.height <= 0;

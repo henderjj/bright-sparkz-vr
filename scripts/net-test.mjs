@@ -1067,6 +1067,28 @@ async function buildChecks(host, guest) {
   await guest.page.evaluate(() => window.__build.ask('finish'));
   const raced = await until('the built track', (h, g) => !h.on && !g.on && h.track === g.track && h.name === 'Your track' && g.cars === 2);
   check('The built track is laid for both, with the cars back on it', raced !== null);
+
+  // Named on the host's page, it has that name on both; the guest keeps it too, and moves it through a backup file.
+  const press = (p, ...ids) => p.page.evaluate((list) => list.forEach((id) => window.__gameMenu.click(id)), ids);
+  await host.page.evaluate(() => window.__gameMenu.toggle(true));
+  await press(host, 'tab-track', 'track-save', 'type-clear', 'type-o', 'type-u', 'type-r', 'type-s', 'name-save');
+  const named = await until('the name', (h, g) => h.name === 'Ours' && g.name === 'Ours');
+  await guest.page.evaluate(() => window.__gameMenu.toggle(true));
+  await press(guest, 'tab-track', 'track-save', 'name-save', 'lib-open');
+  const [download] = await Promise.all([guest.page.waitForEvent('download'), press(guest, 'lib-export')]);
+  const file = await download.path();
+  await press(guest, 'lib-0', 'saved-delete', 'saved-delete');
+  const count = () => guest.page.evaluate(() => window.__gameMenu.text('lib-title'));
+  const emptied = await count();
+  const [chooser] = await Promise.all([guest.page.waitForEvent('filechooser'), press(guest, 'lib-import')]);
+  await chooser.setFiles(file);
+  const back = await waitFor('the import', async () => (await count()) === 'Your tracks (1)', 6000).catch(() => null);
+  check(
+    'A track named by one is named for both, and a saved one comes back from its backup file',
+    named !== null && emptied === 'Your tracks' && back !== null,
+    `named ${named !== null}, after deleting "${emptied}", after importing "${await count()}"`,
+  );
+  for (const p of [host, guest]) await p.page.evaluate(() => window.__gameMenu.toggle(false));
   await host.page.evaluate(() => window.__track.choose('1'));
   await until('the oval', (h, g) => g.name === 'Oval');
 }
