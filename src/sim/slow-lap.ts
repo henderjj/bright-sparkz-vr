@@ -27,8 +27,8 @@ const GRAVITY = 9.81;
 /** The trigger is thought about this often, s, however long the frame. */
 const STEP = 1 / 60;
 
-/** off: nobody has flagged it. going: on its way. home: stopped at the start. free: its driver has the trigger back. */
-export type SlowLapState = 'off' | 'going' | 'home' | 'free';
+/** off: nobody has flagged it. going: on its way. home: stopped at the start, until the next one. */
+export type SlowLapState = 'off' | 'going' | 'home';
 
 export class SlowLap {
   state: SlowLapState = 'off';
@@ -38,9 +38,9 @@ export class SlowLap {
   private left = Infinity;
   private point = createTrackPoint();
 
-  /** The game is driving the car, or has parked it. */
+  /** The game has the car, driving it or parked: its driver's trigger does nothing. */
   get driving(): boolean {
-    return this.state === 'going' || this.state === 'home';
+    return this.state !== 'off';
   }
 
   /** The flag is out for this car. */
@@ -54,8 +54,9 @@ export class SlowLap {
     this.throttle = 0;
   }
 
-  /** The car was put somewhere else on the track by hand. */
+  /** The car was put somewhere else on the track by hand: it goes on to its place from there. */
   moved(): void {
+    if (this.state === 'home') this.state = 'going';
     this.left = Infinity;
   }
 

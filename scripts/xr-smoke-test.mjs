@@ -1304,12 +1304,27 @@ async function main() {
     flagged && parkedCars.every((c) => c.slowLap === 'home' && c.speed === 0 && c.progress > 0.2 && c.progress < 0.3),
     parkedCars.map((c) => `${c.slowLap} at ${c.progress.toFixed(2)} m, lane ${c.lane}`).join(', '),
   );
-  evalInApp('(window.__car.drive(0), true)');
-  const freed = await waitFor('the trigger to work again', () => evalInApp('window.__car.state().slowLap') === 'free', 5000).catch(
+  // The player's own trigger, let go and pulled again: the race is over, so the car stays where it is until the race is stopped.
+  evalInApp('(window.__car.drive(null), true)');
+  const pull = async (value) => {
+    iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: 0, value }] });
+    await sleep(1500);
+  };
+  await pull(0);
+  await pull(1);
+  const still = evalInApp('window.__car.state()');
+  await pull(0);
+  check(
+    'Once the race is over the trigger does nothing, even let go and pulled again',
+    still.slowLap === 'home' && still.speed === 0 && Math.abs(still.progress - parkedCars[0].progress) < 0.002,
+    `${still.slowLap} at ${still.progress.toFixed(3)} m, ${still.speed} m/s`,
+  );
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'menu-stop'));
+  const freed = await waitFor('the car to be given back', () => evalInApp('window.__car.state().slowLap') === 'off', 5000).catch(
     () => false,
   );
-  check('Letting go of the trigger gives the parked car back to its driver', freed !== false);
-  evalInApp('(window.__car.drive(null), true)');
+  check('Stopping the race gives the car back to its driver', freed !== false);
   await menuButtonPress();
   await rayClick(elementPosition('menu-panel', 'row-rivals-0'));
   await rayClick(elementPosition('menu-panel', 'row-mode-2'));

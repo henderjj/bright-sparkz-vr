@@ -26,7 +26,7 @@ Easy, medium and hard drive it at 72, 86 and 95 % of what the tyres can take, an
 - **A car on its slow lap can't spoil another's race:** until both have finished, the two pass through each other. After that they touch as usual, and one queues behind the other if they share a lane.
 - **It goes back to its own lane** at a lane changer, if the track has one that leads there and the lane button is on.
 - **A car that is off the track** when the flag comes out does the rest of its slow lap once someone puts it back.
-- **Once it is parked**, let go of the trigger and it is yours again, to drive about until the next race. The result stays on the board. A computer car stays where it is.
+- **Nobody can drive once their race is over.** The trigger and the lane button do nothing from the moment a car finishes, on its slow lap and after it has parked. Everyone drives again when the next race starts, or after **Stop the race** on the menu's Race page; the board says so. A parked car that someone lifts out and puts down elsewhere drives itself back.
 - The flags turn to face you as they come up and then keep still, but for the wind.
 
 ## Numbers
@@ -66,4 +66,4 @@ This is the one planned departure from the template's rule that the host decides
 5. Lean back and point at a car across the table and squeeze the grip. It should come to your hand.
 6. Take the headset off in the middle of a race. The other player's race should wait.
 7. In a race, open the menu's Race page and press **Skip to the last lap** under Practice. Cross the line with the trigger held. The flags should come up, your hand should feel a tap, and your car should slow down and drive itself round to the start. Say whether the pace is right, and whether the flags are easy to see and not in your way.
-8. Once it has stopped, let go of the trigger and pull it again. You should be driving.
+8. Let go of the trigger and pull it again, both on the slow lap and once the car has stopped. Nothing should happen. Then press **Stop the race**: you should be driving.
