@@ -11,7 +11,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Traditional and modern styles, with true-size sixties cars and a computer car of the player's own type ([cars-and-magnets.md](cars-and-magnets.md)); realistic hands, a trigger controller and racing helmets ([hands.md](hands.md)).
 - Any number of saved tracks, with names, layout pictures, links and backup files ([saved-tracks.md](saved-tracks.md)).
 - Two cars race at most, starting in different lanes. The first plan had four, with two computer cars.
-- After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound built from a real one's motor, gears and track noise ([sounds.md](sounds.md)).
+- After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound matched to recordings of real sets ([sounds.md](sounds.md)).
 - Help building a track: ends that nearly meet click together, a sign on the table finishes the loop, and the rack has the common parts in the middle ([course-editor.md](course-editor.md#getting-the-ends-to-meet)).
 - Jumping to preset spots round the table by pointing, while racing or building ([moving.md](moving.md#jumping-round-the-table)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.

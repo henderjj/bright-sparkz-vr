@@ -1191,11 +1191,11 @@ async function main() {
     'the motor to be heard',
     () => {
       const m = evalInApp('window.__sounds.motors()[0]');
-      return m?.hz > 30 && m.gain > 0.03 && m;
+      return m?.hz > 270 && m.gain > 0.03 && m;
     },
     8000,
   ).catch(() => evalInApp('window.__sounds.motors()[0]'));
-  check('The motor turns faster and is heard as the car drives off', motor?.hz > 30 && motor.gain > 0.03, JSON.stringify(motor));
+  check('The motor turns faster and is heard as the car drives off', motor?.hz > 270 && motor.gain > 0.03, JSON.stringify(motor));
   const recorded = await waitFor(
     'a timed lap',
     () => {
