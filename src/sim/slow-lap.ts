@@ -15,6 +15,8 @@ const EASE = 1.5;
 const CRAWL = 0.06;
 /** This near its place is there, m. */
 const THERE = 0.004;
+/** Going by its place faster than this, it is still racing past it, not arriving, m/s: the guest's flag can come a moment before its own car is over the line. */
+const ARRIVING = 0.2;
 /** It stops this far short of a car ahead in its lane, m. */
 const BEHIND = 0.03;
 /** Within this of its place, m, stopping behind a parked car is as near as it gets. */
@@ -75,7 +77,7 @@ export class SlowLap {
       if (this.state === 'going') {
         const left = car.track.wrapLap(spot - car.progress);
         // There, a hair past it, or just gone by it since the last step.
-        const there = left < THERE || left > lap - THERE || (this.left < lap / 4 && left > this.left + lap / 2);
+        const there = car.speed < ARRIVING && (left < THERE || left > lap - THERE || (this.left < lap / 4 && left > this.left + lap / 2));
         this.left = left;
         if (there || (parked && gap < BEHIND + THERE && left < QUEUE)) this.state = 'home';
         else this.throttle = this.trigger(car, Math.min(left, gap - BEHIND));

@@ -75,6 +75,18 @@ describe('the slow lap after the flag', () => {
     expect(lap.missed).toBeLessThan(0.01);
   });
 
+  it.each([0.01, 0.03, 0.1, 0.3])('goes right round when the flag reaches it %s m short of its place at racing speed', (short) => {
+    // The host judges the finish from a little ahead of where the guest's own car is.
+    const track = readyTrack(0);
+    const car = new SlotCar(track.lanes[1], HYPERCAR);
+    car.place(track.lanes[1], track.lanes[1].distanceAt(SPOT - short));
+    car.speed = 2.5;
+    const lap = goHome(track, car);
+    expect(lap.slow.state).toBe('home');
+    expect(lap.missed).toBeLessThan(0.01);
+    expect(lap.driven).toBeGreaterThan(track.lap);
+  });
+
   it('stays put when it is already there', () => {
     const track = readyTrack(0);
     const car = new SlotCar(track.lanes[0], HYPERCAR);
