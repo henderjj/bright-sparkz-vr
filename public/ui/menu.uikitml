@@ -663,8 +663,9 @@
     <div id="row-seated" class="setting">
       <div id="row-seated-label" class="label">Playing</div>
       <div id="row-seated-choices" class="choices">
-        <Button id="row-seated-0" class="choice" size="sm" variant="secondary">Standing</Button>
+        <Button id="row-seated-0" class="choice" size="sm" variant="secondary">Detect</Button>
         <Button id="row-seated-1" class="choice" size="sm" variant="secondary">Seated</Button>
+        <Button id="row-seated-2" class="choice" size="sm" variant="secondary">Standing</Button>
       </div>
     </div>
     <div class="setting">

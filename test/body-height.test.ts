@@ -4,6 +4,7 @@ import {
   DEFAULT_CHARACTER_HEIGHT,
   EYES_BELOW_TOP,
   glide,
+  Posture,
   GLIDE_SPEED,
   MAX_OWN_EYE,
   MAX_RAISE,
@@ -90,6 +91,31 @@ describe('rig offset', () => {
     expect(glide(0, 0.4, 0.1)).toBeCloseTo(GLIDE_SPEED * 0.1, 6);
     expect(glide(0.39, 0.4, 0.1)).toBe(0.4);
     expect(glide(0, -0.4, 0.1)).toBeCloseTo(-GLIDE_SPEED * 0.1, 6);
+  });
+});
+
+describe('sitting or standing', () => {
+  it('starts seated, and tells standing from sitting by the height of the eyes', () => {
+    const posture = new Posture();
+    expect(posture.seated).toBe(true);
+    // Chairs, for short and tall players.
+    for (const eye of [1.0, 1.2, 1.35]) expect([eye, posture.judge(eye), posture.seated]).toEqual([eye, false, true]);
+    expect(posture.judge(1.62)).toBe(true);
+    expect(posture.seated).toBe(false);
+    // A dip of the head isn't sitting down; a chair is.
+    expect(posture.judge(1.35)).toBe(false);
+    expect(posture.judge(1.2)).toBe(true);
+    expect(posture.seated).toBe(true);
+  });
+
+  it('barely moves a short player standing whom it takes to be sitting', () => {
+    for (const eye of [1.31, 1.35, 1.4]) expect(rigOffset(targetEyeHeight({ height: 0, seated: true }), eye)).toBeLessThan(0.15);
+  });
+
+  it('goes by the settings where the player has chosen, and by their height where not', () => {
+    expect(parseSettings('').seated).toBeNull();
+    expect(parseSettings('?seated=0').seated).toBe(false);
+    expect(parseSettings('?seated=1').seated).toBe(true);
   });
 });
 

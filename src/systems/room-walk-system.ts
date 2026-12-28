@@ -1,4 +1,4 @@
-import { BackSide, Color, createSystem, CylinderGeometry, InputActions, Mesh, Quaternion, ShaderMaterial, Vector3 } from '@iwsdk/core';
+import { BackSide, Color, createSystem, CylinderGeometry, InputComponent, Mesh, Quaternion, ShaderMaterial, Vector3 } from '@iwsdk/core';
 import { frameDelta } from '../sim/frame-clock.js';
 import { ROOM } from '../sim/play-area.js';
 import {
@@ -13,6 +13,7 @@ import {
   WALK_HALF_WIDTH,
   WALK_SPEED,
 } from '../sim/room-walk.js';
+import { freeHand, settings } from '../settings.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 
@@ -33,8 +34,8 @@ const VIGNETTE_STRENGTH = 0.5;
  * Moving about the race room in VR (docs/moving.md). Squeeze a grip on empty
  * space and pull, and the player slides the other way, as if hauling
  * themselves along the table; both grips together also turn them; letting go
- * with a flick glides on a little. The left thumbstick still walks and the
- * right one snap turns. Replaces IWSDK's
+ * with a flick glides on a little. The stick on the hand without the
+ * throttle snap turns, and the other walks. Replaces IWSDK's
  * locomotion, whose collision capsule sits at the play-space origin rather
  * than the head (see src/sim/room-walk.ts). The room and the table are fixed
  * rectangles, so this needs no physics.
@@ -44,6 +45,8 @@ const VIGNETTE_STRENGTH = 0.5;
  */
 export class RoomWalkSystem extends createSystem({}) {
   private stick = { x: 0, y: 0 };
+  /** Which way the turning stick was pushed last frame: one push is one turn. */
+  private pushed = 0;
   private head = new Vector3();
   private headQuat = new Quaternion();
   private forward = new Vector3();
@@ -82,19 +85,22 @@ export class RoomWalkSystem extends createSystem({}) {
       this.letGo('right');
       return;
     }
-    const actions = this.input.actions;
+    const pads = this.input.xr.gamepads;
     const player = this.player;
     player.head.getWorldPosition(this.head);
 
+    const across = pads[freeHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
+    const pushed = Math.abs(across) > TURN_THRESHOLD ? Math.sign(across) : 0;
     if (building.stick) {
       // The course editor has the stick.
-    } else if (actions.getAxis1DEnteringNegative(InputActions.LocomotionTurn, TURN_THRESHOLD)) {
-      this.turn(SNAP_TURN);
-    } else if (actions.getAxis1DEnteringPositive(InputActions.LocomotionTurn, TURN_THRESHOLD)) {
-      this.turn(-SNAP_TURN);
+    } else if (pushed !== 0 && pushed !== this.pushed) {
+      this.turn(-pushed * SNAP_TURN);
     }
+    this.pushed = pushed;
 
-    actions.getAxis2D(InputActions.LocomotionMove, this.stick);
+    const walk = pads[settings.throttleHand]?.getAxesValues(InputComponent.Thumbstick);
+    this.stick.x = walk?.x ?? 0;
+    this.stick.y = walk?.y ?? 0;
     const tilt = Math.min(1, Math.hypot(this.stick.x, this.stick.y));
     let target = 0;
     if (tilt > WALK_DEAD_ZONE) {

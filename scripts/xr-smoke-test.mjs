@@ -396,8 +396,10 @@ async function startScreenAndMenu() {
   await rayClick(elementPosition('menu-panel', 'tab-you'));
   await rayClick(elementPosition('menu-panel', 'row-seated-1'));
   const seated = seatedNow();
+  await rayClick(elementPosition('menu-panel', 'row-seated-2'));
+  const standing = seatedNow() === false;
   await rayClick(elementPosition('menu-panel', 'row-seated-0'));
-  const standing = !seatedNow();
+  const detect = evalInApp('window.__body.state.choice.seated === null && window.__body.state.seated === false');
   const heightNow = () => evalInApp('window.__body.state.choice.height');
   await rayClick(elementPosition('menu-panel', 'height-up'));
   const up1 = heightNow();
@@ -426,9 +428,9 @@ async function startScreenAndMenu() {
     `opened ${opened.open} at ${fmt(opened.at)}, HUD ${off.on ? 'on' : 'off'} then ${on.on ? 'on' : 'off'}, closed ${!closed}`,
   );
   check(
-    'The game menu picks seated or standing play, and steps the character height 5 cm at a time',
-    seated && standing && up1 > 0 && Math.abs(up2 - up1 - 0.05) < 1e-6 && own === 0,
-    `seated ${seated}, standing ${standing}, height ${up1} then ${up2} m, then ${own === 0 ? 'their own' : own}`,
+    "The game menu picks seated or standing play, or goes by the player's height, and steps the character height 5 cm at a time",
+    seated && standing && detect && up1 > 0 && Math.abs(up2 - up1 - 0.05) < 1e-6 && own === 0,
+    `seated ${seated}, standing ${standing}, standing when left to detect ${detect}, height ${up1} then ${up2} m, then ${own === 0 ? 'their own' : own}`,
   );
 
   // B on the right controller closes the menu too.
@@ -640,7 +642,7 @@ async function main() {
   iwsdk(['xr', 'set-transform'], { device: 'headset', position: { x: -0.5, y: 1.6, z: 0.8 } });
   iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: -0.5, y: 1.4, z: -3 } });
   await sleep(300);
-  thumbstick('controller-left', 0, -1);
+  thumbstick('controller-right', 0, -1);
   const atTable = await waitFor(
     'walk to the table',
     () => {
@@ -649,7 +651,7 @@ async function main() {
     },
     8000,
   ).catch(() => walkHead());
-  thumbstick('controller-left', 1, 0);
+  thumbstick('controller-right', 1, 0);
   const atWall = await waitFor(
     'walk to the right wall',
     () => {
@@ -660,18 +662,18 @@ async function main() {
   ).catch(() => walkHead());
   await sleep(500);
   const stopped = walkHead();
-  thumbstick('controller-left', 0, 0);
+  thumbstick('controller-right', 0, 0);
   check(
     'Walking takes the head to the table and along it to the wall, and no further',
     Math.abs(atTable[2] - edgeZ) < 0.02 && Math.abs(stopped[0] - wallX) < 0.02 && Math.abs(stopped[2] - edgeZ) < 0.02,
     `head at the table ${fmt(atTable)}, at the right wall ${fmt(atWall)}, stopped at ${fmt(stopped)}; table edge ${edgeZ.toFixed(2)}, wall ${wallX.toFixed(2)}`,
   );
-  thumbstick('controller-right', 1, 0);
+  thumbstick('controller-left', 1, 0);
   await sleep(300);
-  thumbstick('controller-right', 0, 0);
+  thumbstick('controller-left', 0, 0);
   const snapped = { head: walkHead(), yaw: evalInApp('window.__debug.world.player.rotation.y') };
   check(
-    'Snap turning turns about the head',
+    'The stick on the hand without the throttle snap turns about the head',
     Math.abs(snapped.yaw + Math.PI / 4) < 0.01 && Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) < 0.01,
     `yaw ${((snapped.yaw * 180) / Math.PI).toFixed(0)}°, head moved ${(Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) * 100).toFixed(1)} cm`,
   );
@@ -1071,6 +1073,15 @@ async function main() {
   evalInApp('(window.__trial.clear(), true)');
   await rayClick(elementPosition('menu-panel', 'menu-restart'));
   evalInApp('(window.__car.drive(0.35), true)');
+  const motor = await waitFor(
+    'the motor to be heard',
+    () => {
+      const m = evalInApp('window.__sounds.motors()[0]');
+      return m?.hz > 30 && m.gain > 0.03 && m;
+    },
+    8000,
+  ).catch(() => evalInApp('window.__sounds.motors()[0]'));
+  check('The motor turns faster and is heard as the car drives off', motor?.hz > 30 && motor.gain > 0.03, JSON.stringify(motor));
   const recorded = await waitFor(
     'a timed lap',
     () => {

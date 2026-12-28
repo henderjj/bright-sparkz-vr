@@ -44,7 +44,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | More | Sounds | Full, Quiet, Off ([sounds.md](sounds.md)) |
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
 | You | Your colour, your hands | Eight colours for your car, helmet and controller; five skin tones |
-| You | Playing | Standing, Seated (seated lifts your view to 1.45 m eye height) |
+| You | Playing | Detect, Seated, Standing ([below](#sitting-or-standing)) |
 | You | Character height | − and + in 5 cm steps, Your own |
 | More | Perf HUD (X) | On, Off |
 | More | Frame rate (Hz) | 72, 80, 90, 120 |
@@ -56,6 +56,10 @@ Add a Practice button for each feature that jumps straight to the situation its 
 
 In code, the lobby, Playing and live-setting rows are `CHOICE_ROWS` in the menu system; the live settings come from `LIVE_ITEMS` in `src/live-settings.ts`, applied by the system that owns each from `onSettingChange`. A new live setting is one `LIVE_ITEMS` entry (up to four choices) plus a `row-<key>` row in the panel. Start-up settings are `MENU_ITEMS` in `src/settings-menu.ts`.
 
+## Sitting or standing
+
+Seated lifts your view to an eye height of 1.45 m, so the table is where it would be if you stood. Until you choose, the game detects it: you are taken to be sitting, unless your eyes are more than 1.4 m up as you start. It keeps watching while the start screen is up (and for three seconds after VR starts), so you can sit down or get up before you play; after that it leaves your view alone. A short player whose standing eyes are lower than 1.4 m is taken as sitting, which lifts them by a few centimetres. A headset whose floor is set wrong will be wrong here too: choose Seated or Standing in the menu, and the choice is kept for next time. The sums are `Posture` in `src/sim/body-height.ts`.
+
 ## Checks
 
 Unit tests cover the words on the lobby page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a colour, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
@@ -64,5 +68,6 @@ Unit tests cover the words on the lobby page and the menu, typing a code, the he
 
 1. Open the game in Quest Browser and press **Enter VR** on the page. The start screen should stand in front of you.
 2. Point at **Play solo** and pull the trigger: nothing should be left in front of you.
-3. Press **Y**. Pick a colour (your hand controller and car change), **Seated** and **Standing**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
-4. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.
+3. Press **Y**. Pick a colour (your hand controller and car change), **Seated**, **Standing** and **Detect**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
+4. Start once from a chair and once standing, without touching the setting. Each time the table should be at a natural height. Then get up or sit down while the start screen is showing: your view should glide to match.
+5. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.

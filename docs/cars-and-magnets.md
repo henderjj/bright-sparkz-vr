@@ -34,6 +34,8 @@ The track is 156 mm wide with its slots 78 mm apart, as [modern Scalextric track
 
 The numbers are in `CARS` in `src/sim/slot-car.ts`, with each car's size, guide pin, rear axle and centre of gravity; the driving, contact, collider, grid and putting back all work from the size. The bodies are in `src/scene-assets/slot-car.scene-asset.ts`. None copies a real car.
 
+The race number is painted on both doors and the bonnet: a number board on the modern cars and a round one on the traditional. `src/scene-assets/markings.ts` throws its outline onto the bodywork like a stencil, so it follows every curve. The bonnet's number has its feet to the nose, so you read it as the car comes towards you. The same file cuts the wheel arches in the closed cars; `test/car-body.test.ts` checks that no tyre shows through the bodywork.
+
 ## Choosing
 
 The game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer car is the same type as yours, in the next colour, with number 27.
@@ -46,4 +48,4 @@ In a lobby, **Magnets: All the host's** on the Race page gives every car the hos
 
 1. Switch between Traditional and Modern. Say whether each looks and feels like its kind of set, and which should be the default.
 2. On the Car page pick each car in turn and drive a few laps with no magnet. Say whether you can tell them apart with your eyes shut to the bodywork.
-3. Pick up each car and look at it close to: shape, number, magnet underneath.
+3. Pick up each car and look at it close to: shape, wheels in their arches, magnet underneath. The numbers should look painted on, and read the right way up as the car comes towards you.

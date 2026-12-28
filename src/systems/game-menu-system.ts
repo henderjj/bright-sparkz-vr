@@ -74,11 +74,12 @@ const CHOICE_ROWS: readonly ChoiceRow[] = [
     id: 'seated',
     label: 'Playing',
     options: [
-      ['0', 'Standing'],
+      ['auto', 'Detect'],
       ['1', 'Seated'],
+      ['0', 'Standing'],
     ],
-    current: () => yesNo(body.choice.seated),
-    choose: (value) => chooseBody({ height: body.choice.height, seated: value === '1' }),
+    current: () => (body.choice.seated === null ? 'auto' : yesNo(body.choice.seated)),
+    choose: (value) => chooseBody({ height: body.choice.height, seated: value === 'auto' ? null : value === '1' }),
   },
   ...LIVE_ITEMS.map((item): ChoiceRow => ({
     id: item.key,

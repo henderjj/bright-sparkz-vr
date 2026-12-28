@@ -27,8 +27,9 @@ interface StartScreenDebug {
   position(): number[];
 }
 
-/** Lets the game menu bring the start screen back. */
+/** Lets the game menu bring the start screen back, and others know whether it is up. */
 export const startScreen = {
+  up: false,
   show: (): void => undefined,
 };
 
@@ -166,6 +167,7 @@ export class StartScreenSystem extends createSystem({}) {
 
   update(): void {
     const ui = this.ui;
+    startScreen.up = this.page !== null;
     if (ui == null || this.page === null) {
       return;
     }

@@ -53,8 +53,8 @@ export interface Settings {
   bot: boolean;
   /** Character height, m: the player's eyes are put at this height less 0.13 m when upright; 0 keeps their own (src/sim/body-height.ts). */
   height: number;
-  /** Playing seated: the view is raised to a little under an average standing eye height. */
-  seated: boolean;
+  /** Playing seated: the view is raised to a little under an average standing eye height. Null goes by how high the player's eyes are as they start. */
+  seated: boolean | null;
   /** The magnet under this player's car (src/sim/slot-car.ts). */
   magnet: MagnetKind;
   /** The hand whose trigger is the throttle. */
@@ -89,6 +89,11 @@ export interface Settings {
   sounds: SoundLevel;
 }
 
+/** The hand without the throttle: its stick turns the player, and the throttle hand's walks. */
+export function freeHand(): 'left' | 'right' {
+  return settings.throttleHand === 'left' ? 'right' : 'left';
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   hz: 90,
   shadows: false,
@@ -109,7 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   label: '',
   bot: false,
   height: 0,
-  seated: false,
+  seated: null,
   magnet: 'standard',
   throttleHand: 'right',
   sparks: 'full',
@@ -176,7 +181,7 @@ export function parseSettings(search: string): Settings {
     label: (params.get('label') ?? d.label).slice(0, 40),
     bot: bool(params, 'bot', d.bot),
     height: clampCharacterHeight(num(params, 'height', d.height, 0, 3)),
-    seated: bool(params, 'seated', d.seated),
+    seated: params.has('seated') ? bool(params, 'seated', false) : d.seated,
     magnet: oneOf(params, 'magnet', ['none', 'standard', 'strong'], d.magnet),
     throttleHand: oneOf(params, 'throttleHand', ['left', 'right'], d.throttleHand),
     sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
