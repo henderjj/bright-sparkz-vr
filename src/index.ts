@@ -10,6 +10,7 @@ import { FrameRateSystem } from './systems/frame-rate-system.js';
 import { GameMenuSystem } from './systems/game-menu-system.js';
 import { GameSystem } from './systems/game-system.js';
 import { GripSystem } from './systems/grip-system.js';
+import { JumpSystem } from './systems/jump-system.js';
 import { MenuPointerSystem } from './systems/menu-pointer-system.js';
 import { NetSystem } from './systems/net-system.js';
 import { OwnHandsSystem } from './systems/own-hands-system.js';
@@ -45,6 +46,8 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   world.registerSystem(NetSystem);
   // Before the systems that hold things, so what a hand holds moves with the player this frame. A pull starts the frame
   // after the squeeze, once they have had the chance to take the hand.
+  // The jump round the table goes first: it tells RoomWalkSystem and EditorSystem when it has the turning stick.
+  world.registerSystem(JumpSystem);
   world.registerSystem(RoomWalkSystem);
   // After NetSystem, which updates the lobby presence it shows.
   world.registerSystem(OpponentStatusSystem);

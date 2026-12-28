@@ -14,6 +14,7 @@ Players build on the same table they race on, at real size, both at once. **Chan
 | Throw it away | Let go anywhere off the table |
 | Add quickly | Point at a green plus. The same stick changes the piece, the trigger adds it |
 | Bank a bend | Point at an R2 or R3 bend and press A (X on the left) |
+| Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
 | Close the loop, undo, redo, clear | Buttons on the menu's Track page |
 | Finish | **Race on it**, or **Put the old track back** |
 
