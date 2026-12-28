@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Driver, estimateLap, SKILLS } from '../src/sim/driver.js';
+import { Driver, estimateLaps, SKILLS } from '../src/sim/driver.js';
 import { rng } from '../src/sim/random.js';
 import { CAR_MODELS, type CarModel, CARS, HYPERCAR, type MagnetKind, SlotCar } from '../src/sim/slot-car.js';
 import { READY_TRACKS, readyTrack } from '../src/sim/tracks.js';
@@ -68,8 +68,8 @@ describe('the computer driver', () => {
     expect(off).toBe(true);
   });
 
-  it('estimates a lap', () => {
-    const times = READY_TRACKS.map((_, i) => estimateLap(readyTrack(i), HYPERCAR, 'standard'));
+  it('estimates a lap in each lane', () => {
+    const times = READY_TRACKS.flatMap((_, i) => estimateLaps(readyTrack(i), HYPERCAR, 'standard'));
     for (const t of times) {
       expect(t).toBeGreaterThan(2);
       expect(t).toBeLessThan(9);

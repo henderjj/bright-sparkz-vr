@@ -24,6 +24,7 @@ import { MAGNETS, type MagnetKind } from '../sim/slot-car.js';
 import { ROOM, TABLE } from '../sim/play-area.js';
 import { lapTime, LIGHTS, MAX_CARS, Race, type RacePhase } from '../sim/race.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS } from '../sim/track.js';
+import { compareLanes } from '../sim/builder.js';
 import { building } from './build-state.js';
 import { playerLook, netLink } from './net-system.js';
 import { raceInfo } from './race-info.js';
@@ -512,11 +513,14 @@ export class RaceSystem extends createSystem({}) {
       report.problems.slice(0, 3).forEach((p, i) => ctx.fillText(`• ${p.text}`, 44, 150 + i * 62, w - 88));
     } else {
       ctx.fillStyle = '#7fe0a0';
-      ctx.fillText('Ready to race', 44, 150);
-      ctx.fillStyle = '#f2efe6';
-      ctx.fillText(`${report.lap.toFixed(1)} m a lap, about ${report.seconds.toFixed(1)} s`, 44, 212, w - 88);
-      const cm = Math.round(report.difference * 100);
-      ctx.fillText(cm > 0 ? `One lane is ${cm} cm longer` : 'Both lanes are the same length', 44, 274, w - 88);
+      ctx.fillText(`Ready to race: ${report.lap.toFixed(1)} m, about ${report.seconds.toFixed(1)} s a lap`, 44, 150, w - 88);
+      const lanes = compareLanes(report);
+      if (lanes) {
+        ctx.fillStyle = '#f2efe6';
+        ctx.fillText(lanes.lengths, 44, 212, w - 88);
+        if (lanes.big) ctx.fillStyle = '#ffc23c';
+        ctx.fillText(lanes.verdict, 44, 274, w - 88);
+      }
     }
     ctx.fillStyle = '#cfd5dc';
     ctx.font = '500 34px sans-serif';

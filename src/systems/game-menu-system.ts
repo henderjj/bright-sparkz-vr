@@ -12,6 +12,7 @@ import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
 import { buildStep, cancelBuilding, finishBuilding, startBuilding, startNewLayout } from './editor-system.js';
+import { compareLanes } from '../sim/builder.js';
 import { building } from './build-state.js';
 import { netLink } from './net-system.js';
 import { clearRecord } from './trial-system.js';
@@ -384,6 +385,9 @@ export class GameMenuSystem extends createSystem({}) {
         'build-about',
         building.hint || (wrong ? `${wrong}.` : `Ready to race: ${report.lap.toFixed(1)} m, about ${report.seconds.toFixed(1)} s a lap.`),
       );
+      const lanes = compareLanes(report);
+      ui.show('build-lanes', lanes !== null);
+      if (lanes) ui.setText('build-lanes', `${lanes.lengths}. ${lanes.verdict}.`);
     }
     const racing = settings.mode === 'race';
     CAR_ROW.options.forEach(([model], i) => {

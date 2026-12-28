@@ -1242,6 +1242,17 @@ async function main() {
     offer !== null && cut.problems.length === 1 && finished.problems.length === 0 && finished.count === cut.count + offer.laid - offer.off,
     `${cut.count} sections ("${cut.hint}"), then ${finished.count} (${finished.problems.join('; ') || 'ready to race'})`,
   );
+  // With the loop whole again, the menu and the boards compare its lanes.
+  await menuButtonPress();
+  const compared = await waitFor(
+    'the lanes compared',
+    () => evalInApp("window.__gameMenu.shown('build-lanes') && window.__gameMenu.text('build-lanes')"),
+    5000,
+    200,
+  ).catch(() => '');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-lanes.png'], {});
+  check('A finished loop says how its two lanes compare', /lane.* m.*(ven|air|dvantage)/.test(compared), compared || 'nothing');
+  await menuButtonPress();
   evalInApp("(window.__build.ask('cancel'), true)");
   await sleep(500);
   iwsdk(['xr', 'set-device-state'], {});

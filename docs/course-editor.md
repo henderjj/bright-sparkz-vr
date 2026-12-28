@@ -22,7 +22,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Close the loop, undo, redo, clear | Buttons on the menu's Track page, where the menu opens while you build |
 | Finish | **Race on it**, or **Put the old track back** |
 
-A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why, with the controls below. Once the loop is ready to race the boards show its length, a lap time and how much longer one lane is.
+A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why, with the controls below. Once the loop is ready to race the boards show its length, a lap time and [how the two lanes compare](#is-one-lane-better).
 
 Without a headset, Tab picks an open end, left and right change the piece, Enter adds it (or lays the start gantry on an empty table), Backspace undoes and C closes the loop.
 
@@ -38,6 +38,25 @@ The search uses straights and R1 to R3 bends, and ramps when the ends are at dif
 If there is no sign, no way was found: clear a path between the ends, or take a few sections off.
 
 The first version of **Close the loop** was only in the menu. It looked for at most five flat sections that fitted to within 10 mm. Tried on 150 made-up half-built tracks whose ends had come back within 90 cm of each other, it closed 25; this one closes 146. The other four, and any gap a player leaves on purpose, still need a hand.
+
+## Is one lane better?
+
+As soon as the loop is ready to race, the wall boards and the menu's Track page give the length of each lane and what the difference is worth, and they follow every change:
+
+> Outside lane 6.07 m, inside 5.58 m
+> Close to even: inside gains 0.2 s in 10 laps
+
+Length alone misleads. On any loop that never crosses itself, and has no lane swap, the outside lane is exactly 49 cm longer, however many bends it has and whichever way they go. But its bends are wider, so a car takes them faster, and that wins back most of the distance or all of it. So the game also has a good computer driver do a flying lap in each lane, in the hypercar with the standard magnet, and compares the times:
+
+| Difference in lap time | The board says |
+| --- | --- |
+| Under 1 % | Close to even |
+| 1 to 2.5 % | Small advantage |
+| 2.5 % and over | Big advantage, in amber |
+
+The other cars and magnets shift it a little: with no magnet the gap on a plain oval grows from about 0.8 % to 1.4 %. A driver well short of the limit gains less from the wide bends, so for a beginner the shorter lane is worth more than the board says. Cars that change lane at a lane changer choose for themselves, which the comparison leaves out.
+
+To even a track up: make it cross itself, over a bridge or a crossroads, so both lanes are the same length (the order of the bends can still favour one a little: on Crossroads the left lane gains 0.4 s in 10 laps); put in one **Lane swap**, and every car drives both lanes in turn; or set **Lanes** to **Swap halfway** on the menu's Race page. On a track with lane swaps, or that turns as much one way as the other, neither lane is outside all the way round, so the lanes are called left and right, as seen from behind the start line.
 
 ## Keeping and sharing
 
@@ -76,4 +95,5 @@ The practice opponent adds one piece about eight seconds after each change you m
 3. Go back to the menu's **Track** page, press **Put the old track back**, then **New layout**: the table should be empty, with no start lights left hanging. Take a part from the rack, then build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
 4. Do the pointing check in [pointing.md](pointing.md#headset-check). Then bank a bend and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
 5. **Race on it**, then **Save it** under a name.
-6. With a second player, both pull at the same section. One of you should get it.
+6. Build a plain loop with only R3 bends and hardly any straight, and read the boards: they should say the inside lane has a big advantage. Swap a straight for a **Lane swap** and they should say it is fair. Say whether you can read the lines from where you build.
+7. With a second player, both pull at the same section. One of you should get it.

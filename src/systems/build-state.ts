@@ -1,10 +1,10 @@
-import type { Report } from '../sim/builder.js';
+import { NO_REPORT, type Report } from '../sim/builder.js';
 
 /** What the course editor shows the other systems and the menu (EditorSystem). */
 export const building = {
   /** The table is being built on: no cars, no race. */
   on: false,
-  report: { problems: [], lap: 0, seconds: 0, difference: 0 } as Report,
+  report: NO_REPORT as Report,
   sections: 0,
   /** Something the player should be told: why a button did nothing or, on a page without a headset, what the keys do. */
   hint: '',
