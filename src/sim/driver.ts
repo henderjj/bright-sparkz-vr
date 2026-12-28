@@ -99,22 +99,39 @@ export class Driver {
   }
 }
 
-/** A good driver's lap of the track, s, or NaN when it can't be driven round. */
-export function estimateLap(track: Track, spec: CarSpec, magnet: MagnetKind): number {
-  const car = new SlotCar(track.lanes[0], spec);
-  car.magnet = magnet;
-  car.place(track.lanes[0], 0);
+/**
+ * A good driver's flying lap in each lane, s, or NaN for one that can't be
+ * driven round. On a track that swaps the lanes over every lap, a car drives
+ * both in turn, so there both are the average of the two.
+ */
+export function estimateLaps(track: Track, spec: CarSpec, magnet: MagnetKind): [number, number] {
   const driver = new Driver(track, spec, magnet, 0.92);
+  const [right, left] = track.lanes;
+  if (right.next?.path !== left) return [flyingLaps(right, driver, 1), flyingLaps(left, driver, 1)];
+  const both = flyingLaps(right, driver, 2);
+  return [both, both];
+}
+
+/** The average of `count` laps from `lane`, after one to get up to speed, s. */
+function flyingLaps(lane: Path, driver: Driver, count: number): number {
+  const { track } = lane;
+  const car = new SlotCar(lane, driver.spec);
+  car.magnet = driver.magnet;
+  car.place(lane, 0);
   const dt = 1 / 60;
   let laps = 0;
   let began = 0;
   let before = 0;
-  for (let t = 0; t < 120; t += dt) {
+  for (let t = dt; t < 120; t += dt) {
     if (!car.update(dt, driver.throttle(car, dt))) return Number.NaN;
     const now = car.progress;
-    // A flying lap: from the first time round to the second.
-    if (now < before - track.lap / 2 && ++laps === 2) return t - began;
-    if (laps === 1 && began === 0) began = t;
+    if (now < before - track.lap / 2) {
+      // It crossed partway through the step. The lanes can be closer than a step is long.
+      const crossed = t - now / car.speed;
+      if (laps === 0) began = crossed;
+      else if (laps === count) return (crossed - began) / count;
+      laps++;
+    }
     before = now;
   }
   return Number.NaN;

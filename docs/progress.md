@@ -13,6 +13,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Two cars race at most, starting in different lanes. The first plan had four, with two computer cars.
 - After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound matched to recordings of real sets ([sounds.md](sounds.md)).
 - Help building a track: ends that nearly meet click together, a sign on the table finishes the loop, and the rack has the common parts in the middle ([course-editor.md](course-editor.md#getting-the-ends-to-meet)).
+- While building, the length of each lane and whether either has an advantage over a race ([course-editor.md](course-editor.md#is-one-lane-better)).
 - Jumping to preset spots round the table by pointing, while racing or building ([moving.md](moving.md#jumping-round-the-table)).
 - One pointer everywhere: either hand shows a beam while building, jumping and fetching a car as well as in the menus, with a label at the target saying what the buttons do ([pointing.md](pointing.md)).
 - A finish to the race: chequered flags on the gantry, and each car drives itself slowly round to the start ([racing.md](racing.md#the-slow-lap)).

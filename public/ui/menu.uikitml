@@ -406,6 +406,7 @@
   <div id="page-build" class="section" style="display: none">
     <div class="section-title">BUILDING</div>
     <div id="build-about" class="hint">About</div>
+    <div id="build-lanes" class="hint" style="display: none">Lanes</div>
     <div class="tabs">
         <Button id="build-undo" class="choice" size="sm" variant="secondary">Undo</Button>
         <Button id="build-redo" class="choice" size="sm" variant="secondary">Redo</Button>

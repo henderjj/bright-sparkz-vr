@@ -1,5 +1,5 @@
 import { settled } from './close-loop.js';
-import { estimateLap } from './driver.js';
+import { estimateLaps } from './driver.js';
 import {
   canBank,
   checkLayout,
@@ -265,28 +265,85 @@ export function bankRun(sections: readonly Section[], id: number): Edit | null {
   return { take: run.map((s) => s.id), put: run.map((s) => ({ ...s, bank })) };
 }
 
+/** One lane of a finished loop: how long a lap of it is, m, and a good driver's time for one, s (NaN if it can't be driven round). */
+export interface LaneReport {
+  length: number;
+  seconds: number;
+}
+
 /** What the wall board says about the track being built. */
 export interface Report {
   problems: Problem[];
   /** Of the finished loop, m and s; zero until it is one. */
   lap: number;
   seconds: number;
-  /** How much longer one lane is than the other, m. */
-  difference: number;
+  /** Each lane from the start line, the one on the right of the way the cars go first; null until it is a loop. */
+  lanes: readonly [LaneReport, LaneReport] | null;
+  /** Which lane is on the outside, or null where neither is all the way round: the track turns as much one way as the other, or has a swap. */
+  outside: 0 | 1 | null;
+  /** A swap has every car drive both lanes in turn. */
+  shared: boolean;
 }
+
+export const NO_REPORT: Report = { problems: [], lap: 0, seconds: 0, lanes: null, outside: null, shared: false };
 
 export function reportOn(sections: readonly Section[]): Report {
   const problems = checkLayout(sections);
-  const report: Report = { problems, lap: 0, seconds: 0, difference: 0 };
-  if (problems.length > 0) return report;
+  if (problems.length > 0) return { ...NO_REPORT, problems };
   const [chain] = chainsOf(sections);
   const track = new Track(chain.runs, chain.closed);
-  report.lap = track.lap;
-  report.difference = Math.abs(track.lanes[0].length - track.lanes[1].length);
-  // A swap has every car drive both lanes in turn.
-  if (sections.filter((s) => s.kind === 'swap').length % 2 === 1) report.difference = 0;
-  report.seconds = estimateLap(track, HYPERCAR, 'standard');
-  return report;
+  const [right, left] = track.lanes;
+  const times = estimateLaps(track, HYPERCAR, 'standard');
+  const swaps = chain.runs.some((r) => r.kind === 'swap');
+  const turned = chain.runs.reduce((sum, r) => sum + r.turn * r.angle, 0);
+  return {
+    problems,
+    lap: track.lap,
+    seconds: (times[0] + times[1]) / 2,
+    lanes: [
+      { length: right.length, seconds: times[0] },
+      { length: left.length, seconds: times[1] },
+    ],
+    outside: swaps || Math.abs(turned) < Math.PI ? null : turned > 0 ? 0 : 1,
+    shared: right.next?.path === left,
+  };
+}
+
+/** One lane quicker by less than this share of a lap is as good as even; by more than the other, a big advantage. */
+const EVEN = 0.01;
+const BIG = 0.025;
+/** The advantage is given over a race of this many laps. */
+const RACE_LAPS = 10;
+
+/** The two lanes compared, in words: how long each is, and whether either has an advantage. */
+export function compareLanes({ lanes, outside, shared }: Report): { lengths: string; verdict: string; big: boolean } | null {
+  if (!lanes) return null;
+  const names = outside === null ? ['right', 'left'] : outside === 0 ? ['outside', 'inside'] : ['inside', 'outside'];
+  const first = outside ?? 1;
+  const [a, b] = [lanes[first], lanes[1 - first]];
+  const cm = Math.round(Math.abs(a.length - b.length) * 100);
+  const name = names[first];
+  const lengths =
+    cm === 0
+      ? `Both lanes are ${a.length.toFixed(2)} m`
+      : `${name[0].toUpperCase()}${name.slice(1)} lane ${a.length.toFixed(2)} m, ${names[1 - first]} ${b.length.toFixed(2)} m`;
+  if (shared)
+    return {
+      lengths: `One lap ${a.length.toFixed(2)} m, the next ${b.length.toFixed(2)} m`,
+      verdict: 'Fair: the cars swap lanes every lap',
+      big: false,
+    };
+  const gap = Math.abs(a.seconds - b.seconds);
+  // Only one of them can't be driven round, or neither can.
+  if (Number.isNaN(gap)) return { lengths, verdict: 'No lap time for both lanes to compare', big: false };
+  const quicker = names[lanes[0].seconds < lanes[1].seconds ? 0 : 1];
+  const share = gap / Math.min(a.seconds, b.seconds);
+  const over = (gap * RACE_LAPS).toFixed(1);
+  const gains = `${over} s in ${RACE_LAPS} laps`;
+  if (share < EVEN)
+    return { lengths, verdict: over === '0.0' ? 'Even: neither lane is quicker' : `Close to even: ${quicker} gains ${gains}`, big: false };
+  const big = share >= BIG;
+  return { lengths, verdict: `${big ? 'Big advantage' : 'Small advantage'}: ${quicker} gains ${gains}`, big };
 }
 
 /** Sections as short lists for the network, ids kept. */
