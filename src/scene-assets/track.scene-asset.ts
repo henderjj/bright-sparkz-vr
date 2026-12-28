@@ -222,6 +222,10 @@ export const GANTRY_LAMPS: readonly (readonly [number, number, number])[] = Arra
   0.0085,
 ]);
 
+/** The gantry's posts stand this far either side of the middle of the road, m, and their tops this far above the table. */
+export const GANTRY_REACH = HALF + 0.014;
+export const GANTRY_TOP = 0.138;
+
 /** The start line's chequers and the gantry over it. */
 function gantryParts(track: Track, run: number): Part[] {
   const p = track.centre.at(track.progressAt(run, 0) + LINE_AT, createTrackPoint());
@@ -246,7 +250,7 @@ function gantryParts(track: Track, run: number): Part[] {
       place([square, 0.001, square], x, TRACK_THICKNESS + 0.0002, row * square, (i + row) % 2 ? LINE : SLOT);
     }
   }
-  const reach = HALF + 0.014;
+  const reach = GANTRY_REACH;
   for (const side of [-1, 1]) {
     place([0.03, 0.006, 0.03], side * reach, 0.003, 0, GANTRY);
     place([0.01, 0.12, 0.01], side * reach, 0.06, 0, BRASS);

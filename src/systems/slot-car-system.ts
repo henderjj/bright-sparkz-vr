@@ -56,6 +56,7 @@ import {
   SPIN_OFF,
   throttleFromTrigger,
 } from '../sim/slot-car.js';
+import { SlowLap } from '../sim/slow-lap.js';
 import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
@@ -165,6 +166,8 @@ interface FleetCar extends CarView {
   looseFor: number;
   floorFor: number;
   driver: Driver | null;
+  /** The game driving it round to the start after the chequered flag. */
+  slow: SlowLap;
   /** The opponent's: poses while it is held or loose, and the last packet's time. */
   buffer: ObjectBuffer;
   /** How far the drawn car is from where it should be, shrinking. */
@@ -294,6 +297,7 @@ export class SlotCarSystem extends createSystem({}) {
     this.grabOrLetGo();
     for (const c of this.cars) {
       if (!c.active) continue;
+      this.followFlag(c);
       if (settings.bot && netLink.connected && c.id !== this.me) this.helpOut(c, dt);
       if (!this.ownership.owns(c.id)) this.drawRemote(c, now, dt);
       else if (c.place === 'slot') this.drive(c, now, dt);
@@ -355,6 +359,7 @@ export class SlotCarSystem extends createSystem({}) {
       looseFor: 0,
       floorFor: 0,
       driver: null,
+      slow: new SlowLap(),
       buffer: new ObjectBuffer(),
       blend: new Vector3(),
       heardAt: Number.NaN,
@@ -434,6 +439,7 @@ export class SlotCarSystem extends createSystem({}) {
       change: c.car.change,
       magnet: c.car.magnet,
       crashes: c.crashes,
+      slowLap: c.slow.state,
       lap: c.car.path.length,
       paint: c.paint,
       model: c.look.model,
@@ -623,9 +629,57 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** Side by side behind the line, always in different lanes. They may share one later, by changing lanes. */
   private gridCar(c: FleetCar): void {
-    const lane = c.id ^ (this.swapped ? 1 : 0);
-    const behind = GRID_GAP + (c.car.spec.size.length / 2 - c.car.spec.size.pin);
-    this.intoSlot(c, lane, course.track.lanes[lane].distanceAt(LINE_AT - behind));
+    const lane = this.gridLane(c);
+    this.intoSlot(c, lane, course.track.lanes[lane].distanceAt(this.gridAt(c)));
+  }
+
+  private gridLane(c: FleetCar): number {
+    return c.id ^ (this.swapped ? 1 : 0);
+  }
+
+  /** Where the pin of a car on the grid is, m round the lap. */
+  private gridAt(c: FleetCar): number {
+    const { length, pin } = c.car.spec.size;
+    return LINE_AT - GRID_GAP - (length / 2 - pin);
+  }
+
+  // --- After the chequered flag ---------------------------------------------
+
+  /** Take the car from its driver as the flag comes out for it, and forget the slow lap when the flag is put away. */
+  private followFlag(c: FleetCar): void {
+    const flagged = raceInfo.flagged[c.id];
+    if (!flagged) {
+      if (c.slow.state !== 'off') c.slow.reset();
+    } else if (c.slow.state === 'off') {
+      c.slow.begin();
+      // A tap to say the trigger is no longer theirs.
+      if (c.id === this.me) this.pulse(settings.throttleHand, 0.6, 80);
+    }
+  }
+
+  /** Slowly round to the car's own place on the grid, crossing to its lane if the track allows. */
+  private driveHome(c: FleetCar, now: number, dt: number): void {
+    const { car, slow } = c;
+    let gap = Infinity;
+    let parked = false;
+    for (const other of this.cars) {
+      // A car still racing is let through (see touching).
+      if (other === c || !other.active || !raceInfo.flagged[other.id] || other.place !== 'slot' || other.car.path !== car.path) continue;
+      gap = this.gapTo(c, other);
+      parked = other.car.speed === 0 && slow.state === 'going';
+    }
+    car.change = settings.laneButton && slow.state === 'going' && car.path.id < 2 && car.path.id !== this.gridLane(c);
+    const stays = this.powered(c, now, false) ? slow.drive(car, dt, this.gridAt(c), gap, parked) : car.update(dt, 0);
+    // The driver has it back once it is parked and the trigger let go. A computer driver leaves it there.
+    if (slow.state === 'home' && c.throttle === 0 && !this.isComputer(c.id) && !settings.bot) slow.state = 'free';
+    c.throttle = slow.throttle;
+    if (stays) this.drawInSlot(c);
+    else this.comeOff(c);
+  }
+
+  /** The clear road from car `c` to `other` ahead in the same lane, m. */
+  private gapTo(c: FleetCar, other: FleetCar): number {
+    return c.car.path.wrap(other.car.distance - c.car.distance) - (c.car.spec.size.length + other.car.spec.size.length) / 2;
   }
 
   // --- Driving --------------------------------------------------------------
@@ -663,7 +717,9 @@ export class SlotCarSystem extends createSystem({}) {
     // Behind a slower car in the same lane: hold back, and change lane where the track allows.
     for (const other of this.cars) {
       if (other === c || !other.active || other.place !== 'slot' || other.car.path !== c.car.path) continue;
-      const gap = c.car.path.wrap(other.car.distance - c.car.distance) - (c.car.spec.size.length + other.car.spec.size.length) / 2;
+      // One on its slow lap is driven through (see touching).
+      if (raceInfo.flagged[other.id]) continue;
+      const gap = this.gapTo(c, other);
       if (gap > 0.35 || other.car.speed > c.car.speed + 0.1) continue;
       if (settings.laneButton && course.track.crossings.length > 0 && gap > 0.05) c.car.change = true;
       return gap < 0.05 + 0.12 * (c.car.speed - other.car.speed) ? 0 : Math.min(throttle, 0.5);
@@ -679,6 +735,10 @@ export class SlotCarSystem extends createSystem({}) {
   }
 
   private drive(c: FleetCar, now: number, dt: number): void {
+    if (c.slow.driving) {
+      this.driveHome(c, now, dt);
+      return;
+    }
     const computer = this.isComputer(c.id);
     if (computer) {
       const skill = SKILLS[settings.skill];
@@ -918,6 +978,7 @@ export class SlotCarSystem extends createSystem({}) {
   private intoSlot(c: FleetCar, lane: number, distance: number): void {
     this.freeHand(c);
     c.car.place(course.track.lanes[lane], distance);
+    c.slow.moved();
     c.place = 'slot';
     c.buffer.clear();
     c.sentAt = 0;
@@ -988,6 +1049,8 @@ export class SlotCarSystem extends createSystem({}) {
         const a = cars[i];
         const b = cars[j];
         if (!a.active || !b.active || a.place === 'held' || b.place === 'held') continue;
+        // A car on its slow lap mustn't spoil the race of one still in it: they pass through each other.
+        if (raceInfo.flagged[i] !== raceInfo.flagged[j]) continue;
         // Two loose cars are the physics engine's business.
         if (a.place !== 'slot' && b.place !== 'slot') continue;
         if (!touch(bodies[i], bodies[j], contact)) continue;

@@ -6,6 +6,7 @@ import * as car from '../src/scene-assets/slot-car.scene-asset.js';
 import { createOfferSign, createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
 import { createJumpPins, createPickedPin } from '../src/scene-assets/jump-pin.scene-asset.js';
 import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
+import { FinishFlags } from '../src/scene-assets/finish-flag.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
 import { CAR_MODELS, RACE_STYLES } from '../src/sim/slot-car.js';
@@ -63,6 +64,14 @@ describe('no faces that flicker through each other (z-fighting)', () => {
 
   it.each(READY_TRACKS.map((t, i) => [t.name, i] as const))('on the track and gantry: %s', (_, i) => {
     for (const style of RACE_STYLES) expectNone([createTrackMesh(layReady(i), style)], MINIATURE_GAP, facingDown, 4e-6);
+  });
+
+  it('on the chequered flag as it waves', () => {
+    const flags = new FinishFlags();
+    for (const time of [0, 0.2, 0.45, 1.7]) {
+      flags.wave(time);
+      expectNone([flags.meshes[0]], MINIATURE_GAP);
+    }
   });
 
   it('on the parts rack beside the table', () => {

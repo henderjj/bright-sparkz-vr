@@ -141,6 +141,26 @@ export class Race {
     }
   }
 
+  /** The chequered flag is out for car `id`: it has finished, or the race is over. It goes slowly round to the start. */
+  flagged(id: number): boolean {
+    return this.cars[id].active && (this.phase === 'done' || (this.phase === 'racing' && this.cars[id].finish > 0));
+  }
+
+  /** Every car still in it has one lap to go (Practice). */
+  lastLap(): void {
+    if (this.phase !== 'racing' && this.phase !== 'lights') return;
+    if (this.rules.halves) this.half = 1;
+    for (let i = 0; i < MAX_CARS; i++) {
+      const car = this.cars[i];
+      if (car.finish > 0) continue;
+      const on = (this.rules.laps - 1 - car.laps) * this.lap;
+      car.laps = this.rules.laps - 1;
+      car.distance += on;
+      this.gridAt[i] += on;
+    }
+    this.version++;
+  }
+
   /** How many lights are on. */
   lights(now: number): number {
     if (this.phase !== 'lights' || now >= this.goAt) return 0;
