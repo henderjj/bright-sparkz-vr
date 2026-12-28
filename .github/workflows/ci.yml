@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # By hand (Actions → CI → Run workflow): everything, whatever changed.
+  # By hand (Actions → CI → Run workflow): every test, whatever changed, and
+  # on main the deploys too.
   workflow_dispatch:
 
 permissions:
@@ -281,7 +282,7 @@ jobs:
     # deploys (and so neither does the game, which waits on this job); a
     # repository made from it does.
     if: >-
-      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       !github.event.repository.is_template && needs.check.result == 'success'
     needs: check
     runs-on: ubuntu-latest
@@ -321,8 +322,10 @@ jobs:
         run: |
           # Only the game's own site may join lobbies (lobby/wrangler.jsonc).
           origins="${ORIGINS:-https://${OWNER,,}.github.io}"
+          # pipefail: a failed deploy must stop here with wrangler's own error.
+          set -o pipefail
           npx wrangler deploy --var "ALLOWED_ORIGINS:$origins" | tee "$RUNNER_TEMP/deploy.log"
-          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1)
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1 || true)
           if [ -z "$url" ]; then
             echo "::error::No workers.dev address in the deploy output. Open Workers & Pages in the Cloudflare dashboard once to pick a workers.dev subdomain."
             exit 1
@@ -339,7 +342,7 @@ jobs:
     # Every main-branch build goes to GitHub Pages so a headset can open it by URL.
     # It runs after the lobby job so the build can point at the deployed lobby.
     if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.check.result == 'success' && needs.lobby.result == 'success'
     needs: [check, lobby]
     runs-on: ubuntu-latest

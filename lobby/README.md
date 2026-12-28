@@ -9,7 +9,7 @@ The same room rules (`LobbyRoom` in `src/net/lobby-protocol.ts`) run in two plac
 
 ## Deploying to Cloudflare
 
-CI deploys the lobby. Every push to `main` runs the `lobby` job in `.github/workflows/ci.yml`, which deploys this folder with `wrangler deploy`, stores the TURN key as Worker secrets when it is configured, and hands the Worker's `wss://` address to the GitHub Pages build of the game. Nothing is deployed from a laptop and nobody pastes a token into chat: the credentials live only in GitHub Actions secrets. Until those secrets exist the job leaves a notice and the game is built without a lobby.
+CI deploys the lobby. Every push to `main`, and every run started by hand on `main`, runs the `lobby` job in `.github/workflows/ci.yml`, which deploys this folder with `wrangler deploy`, stores the TURN key as Worker secrets when it is configured, and hands the Worker's `wss://` address to the GitHub Pages build of the game. Nothing is deployed from a laptop and nobody pastes a token into chat: the credentials live only in GitHub Actions secrets. Until those secrets exist the job leaves a notice and the game is built without a lobby.
 
 ### One-time setup (done by hand, by the account owner)
 
@@ -33,7 +33,7 @@ CI deploys the lobby. Every push to `main` runs the `lobby` job in `.github/work
    | `TURN_KEY_ID` | optional, the Turn Token ID from step 5 |
    | `TURN_KEY_API_TOKEN` | optional, the TURN API Token from step 5 |
 
-7. Re-run the latest `CI` run on `main` (Actions tab → CI → the newest run → **Re-run all jobs**), or merge any pull request. The `lobby` job deploys the Worker and the `deploy` job rebuilds the game pointing at it.
+7. Run CI on `main` (Actions tab → CI → **Run workflow**, with `main` as the branch), or merge any pull request. The `lobby` job deploys the Worker and the `deploy` job rebuilds the game pointing at it. If no Worker appears, open the run's `lobby` job: a "Lobby not deployed" notice means a secret is missing or misnamed.
 
 ### What is managed in the repository from then on
 
