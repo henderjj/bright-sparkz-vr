@@ -81,6 +81,30 @@ describe('the race', () => {
     expect(race.cars[0].finish).toBeCloseTo((0.2 + 4 * LAP) / 2, 0);
   });
 
+  it('shows the flag to each car as it finishes, and to everyone once the race is over', () => {
+    const race = started();
+    const at = run(race, [2, 1], 0, (r) => r.cars[0].finish > 0);
+    expect(race.phase).toBe('racing');
+    expect([race.flagged(0), race.flagged(1)]).toEqual([true, false]);
+    // The other never gets home.
+    run(race, [0, 0], at, (r) => r.phase === 'done');
+    expect(race.cars[1].finish).toBe(0);
+    expect([race.flagged(0), race.flagged(1)]).toEqual([true, true]);
+    race.open();
+    expect([race.flagged(0), race.flagged(1)]).toEqual([false, false]);
+  });
+
+  it.each([false, true])('skips to the last lap from the grid (in halves: %s)', (halves) => {
+    const race = started(4, halves);
+    race.lastLap();
+    race.moved(0, 0.05, 3);
+    expect(race.cars[0].jumped).toBe(true);
+    run(race, [2, 1.9], 0, (r) => r.phase === 'done');
+    expect(race.half).toBe(halves ? 1 : 0);
+    expect(race.cars.map((c) => c.laps)).toEqual([4, 4]);
+    expect(race.cars[0].finish).toBeCloseTo((0.05 + LAP) / 2, 1);
+  });
+
   it('times laps with no race on', () => {
     const race = new Race();
     race.setLap(LAP);

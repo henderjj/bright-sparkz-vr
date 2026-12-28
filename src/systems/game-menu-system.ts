@@ -15,7 +15,7 @@ import { buildStep, cancelBuilding, finishBuilding, startBuilding, startNewLayou
 import { building } from './build-state.js';
 import { netLink } from './net-system.js';
 import { clearRecord } from './trial-system.js';
-import { startRace, stopRace } from './race-system.js';
+import { lastLap, startRace, stopRace } from './race-system.js';
 import { knockCarOff, putCarBack } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
 import { TrackPages } from './track-pages.js';
@@ -257,6 +257,10 @@ export class GameMenuSystem extends createSystem({}) {
       this.setOpen(false);
       putCarBack();
     });
+    ui.on('menu-last-lap', () => {
+      this.setOpen(false);
+      lastLap();
+    });
     ui.on('menu-exit', () => {
       this.setOpen(false);
       this.world.exitXR();
@@ -399,6 +403,7 @@ export class GameMenuSystem extends createSystem({}) {
     ui.show('row-halves', racing);
     ui.show('row-skill', settings.rivals > 0 && settings.mode !== 'trial' && !joinedLobby());
     ui.show('menu-stop', racing);
+    ui.show('practice-race', racing);
     ui.setText('menu-restart', racing ? 'Start the race' : 'Back to the grid');
     READY_TRACKS.forEach((_, i) => this.select(`track-${i}`, i === course.ready));
     PLAYER_COLORS.forEach((_, i) => this.select(`coat-${i}`, i === c.color));

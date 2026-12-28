@@ -1008,6 +1008,23 @@ async function raceChecks(host, guest) {
     hF.phase === 'done' && gF.phase === 'done' && hF.news.lines.length === 2 && result(hF.news) === result(gF.news),
     `host ${result(hF.news)}, guest ${result(gF.news)}`,
   );
+  // Both triggers are still held: the game drives each car round to the start all the same, and both pages see them there.
+  const parked = (s) => s.cars.length === 2 && s.cars.every((c) => c.speed === 0 && c.progress > 0.2 && c.progress < 0.3);
+  const home = await waitFor(
+    'both cars back at the start',
+    async () => {
+      const seen = await bothSee(host, guest);
+      return seen.every(parked) && seen;
+    },
+    90000,
+  ).catch(() => bothSee(host, guest));
+  const flags = await Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__race.flags)));
+  const where = (s) => s.cars.map((c) => `${c.lane}:${c.progress.toFixed(2)}`).join(' ');
+  check(
+    'After the finish both see the flags out and both cars stopped back at the start',
+    home.every(parked) && flags.every((f) => f.out && f.cars.every(Boolean)),
+    `host ${where(home[0])}, guest ${where(home[1])}`,
+  );
   await Promise.all([host.page.evaluate(() => window.__car.drive(null)), guest.page.evaluate(() => window.__car.drive(null))]);
   await host.page.evaluate(() => {
     const m = window.__gameMenu;
