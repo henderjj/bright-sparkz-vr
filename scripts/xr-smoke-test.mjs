@@ -981,6 +981,24 @@ async function main() {
   await sleep(1500);
   const beside = car();
   check('Let go beside the track, the car drops onto the table', beside.place === 'loose' && onTable(beside.at), `at ${fmt(beside.at)}`);
+  // Pointed at from further off, it says a squeeze brings it over.
+  iwsdk(['xr', 'set-transform'], { device: 'controller-left', position: toOrigin([beside.at[0] - 0.2, 1.2, beside.at[2] + 0.5]) });
+  iwsdk(['xr', 'look-at'], { device: 'controller-left', target: toOrigin(beside.at) });
+  const fetch = await waitFor(
+    'the label on the car',
+    () => {
+      const p = evalInApp("window.__menuPointer.state('left')");
+      return p.key === 'car:0' && p;
+    },
+    5000,
+    200,
+  ).catch(() => evalInApp("window.__menuPointer.state('left')"));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-fetch.png'], {});
+  check(
+    'A hand pointing at a car lying loose shows a beam to it, and says how to fetch it',
+    fetch.beamShown && fetch.label.startsWith('Your car'),
+    fetch.label.replace(/\n/g, ' / '),
+  );
   iwsdk(['xr', 'set-device-state'], {});
   await menuButtonPress();
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-menu.png'], {});
@@ -1048,8 +1066,25 @@ async function main() {
     "window.__build.sections.find((s) => s.kind === 'straight' && Math.abs(s.middle.x) < 0.7 && s.middle.z > -1.2).middle",
   );
   const height = 0.83;
+  const pointer = (side) => evalInApp(`window.__menuPointer.state('${side}')`);
+  const labelled = (side, words) =>
+    waitFor(
+      `the label "${words}"`,
+      () => {
+        const p = pointer(side);
+        return p.label.includes(words) && p;
+      },
+      5000,
+      200,
+    ).catch(() => pointer(side));
   handAt([straight.x, height, straight.z]);
-  await sleep(900);
+  const inReach = await labelled('right', 'lift it out');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-reach.png'], {});
+  check(
+    'Building, a hand over a section says that a squeeze lifts it out, and draws no beam',
+    inReach.label.startsWith('Straight') && !inReach.beamShown,
+    inReach.label.replace(/\n/g, ' / '),
+  );
   squeeze('controller-right', 1);
   await waitFor('a section in the hand', () => evalInApp("window.__build.held('right')"), 5000, 200).catch(() => null);
   handAt([straight.x, height + 0.25, straight.z + 0.1]);
@@ -1082,11 +1117,13 @@ async function main() {
   const extra = built();
   // Point at one of its open ends from above and pull the trigger.
   const end = evalInApp('window.__build.ends()[0]');
-  iwsdk(['xr', 'set-transform'], { device: 'controller-right', position: toOrigin([end.x, 1.25, end.z + 0.35]) });
-  iwsdk(['xr', 'look-at'], { device: 'controller-right', target: toOrigin([end.x, 0.81, end.z]) });
-  await waitFor('the piece on offer', () => built().hint.includes('trigger adds'), 5000, 200).catch(() => null);
+  const aimAt = (side, from, at) => {
+    iwsdk(['xr', 'set-transform'], { device: `controller-${side}`, position: toOrigin(from) });
+    iwsdk(['xr', 'look-at'], { device: `controller-${side}`, target: toOrigin(at) });
+  };
+  aimAt('right', [end.x, 1.25, end.z + 0.35], [end.x, 0.81, end.z]);
+  const offered = await labelled('right', 'Trigger: add it');
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-quick-add.png'], {});
-  const offeredHint = built().hint;
   trigger(1);
   await sleep(400);
   trigger(0);
@@ -1094,9 +1131,54 @@ async function main() {
   const quick = built();
   check(
     'A section comes off the rack onto the table, and pointing at an open end and pulling the trigger adds another',
-    extra.count === whole.count + 1 && quick.count === whole.count + 2,
-    `${extra.count} then ${quick.count} sections, offered "${offeredHint}"`,
+    extra.count === whole.count + 1 && quick.count === whole.count + 2 && offered.beamShown && offered.reticleShown && offered.length > 0.4,
+    `${extra.count} then ${quick.count} sections, offered "${offered.label.replace(/\n/g, ' / ')}", beam ${offered.length.toFixed(2)} m`,
   );
+  // The throttle hand's lower button takes it back.
+  const lowerButton = (value) => iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: 3, value }] });
+  lowerButton(1);
+  await sleep(400);
+  lowerButton(0);
+  const undone = await waitFor('the undo', () => built().count === quick.count - 1, 5000, 200).catch(() => false);
+  // Both hands point at once, each at its own thing: the left at a plus, changing the piece with its own stick, the right banking a bend.
+  const turnedAt = () => evalInApp('window.__debug.world.player.rotation.y');
+  const facing = turnedAt();
+  const bend = evalInApp(
+    "(() => { const s = window.__build.sections.find((s) => ['r2', 'r3'].includes(s.kind) && !s.bank); return { id: s.id, ...s.middle }; })()",
+  );
+  const plus = evalInApp('window.__build.ends()[0]');
+  aimAt('left', [plus.x - 0.1, 1.2, plus.z + 0.4], [plus.x, 0.81, plus.z]);
+  aimAt('right', [bend.x, 1.25, bend.z + 0.3], [bend.x, 0.81, bend.z]);
+  const leftFirst = await labelled('left', 'Trigger: add it');
+  const rightBend = await labelled('right', 'bank this bend');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-both-hands.png'], {});
+  thumbstick('controller-left', 1, 0);
+  const leftNext = await waitFor('the next piece', () => pointer('left').label !== leftFirst.label && pointer('left'), 5000, 200).catch(
+    () => pointer('left'),
+  );
+  thumbstick('controller-left', 0, 0);
+  trigger(1);
+  await sleep(400);
+  trigger(0);
+  const banked = await waitFor(
+    'the bend to bank',
+    () => evalInApp(`window.__build.sections.find((s) => s.id === ${bend.id})?.bank`),
+    5000,
+    200,
+  ).catch(() => false);
+  check(
+    'Each hand points for itself: one changes the piece at a plus with its own stick while the other banks a bend with its trigger',
+    undone === true &&
+      leftFirst.key.startsWith('end') &&
+      rightBend.key.startsWith('bend') &&
+      leftNext.key.startsWith('end') &&
+      leftNext.label !== leftFirst.label &&
+      Math.abs(turnedAt() - facing) < 1e-6 &&
+      banked === true &&
+      built().count === extra.count,
+    `undo ${undone}, left "${leftFirst.label.split('\n')[0]}" then "${leftNext.label.split('\n')[0]}", right "${rightBend.label.split('\n')[0]}", banked ${banked}`,
+  );
+  aimAt('left', [-0.4, 1.0, 0.2], [-0.4, 1.4, 1]);
   // A jump while a green plus is offered: nothing is added or changed, and a part in the hand comes too.
   handAt([slot.x, slot.y + 0.03, slot.z]);
   await sleep(1000);
@@ -1110,7 +1192,7 @@ async function main() {
   const beyond = { at: walkHead(), held: evalInApp("!!window.__build.held('right')"), count: built().count };
   check(
     'Building, the jump brings the part in the hand and leaves the track alone',
-    carried.spot === 4 && beyond.at[2] < -2.4 && beyond.held && beyond.count === quick.count,
+    carried.spot === 4 && beyond.at[2] < -2.4 && beyond.held && beyond.count === extra.count,
     `head at ${fmt(beyond.at)}, ${beyond.held ? 'still holding' : 'dropped'}, ${beyond.count} sections`,
   );
   home();

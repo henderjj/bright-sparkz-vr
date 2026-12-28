@@ -47,6 +47,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | You | Playing | Detect, Seated, Standing ([below](#sitting-or-standing)) |
 | You | Snap turn, turning stick, stick walking | Angle or off; which hand; speed or off ([moving.md](moving.md)) |
 | You | Character height | − and + in 5 cm steps, Your own |
+| More | Button hints | On, Off: what the buttons do, on the labels over what you point at ([pointing.md](pointing.md)) |
 | More | Perf HUD (X) | On, Off |
 | More | Frame rate (Hz) | 72, 80, 90, 120 |
 | More | Foveation | Off, Half, Full |

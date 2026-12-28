@@ -193,6 +193,15 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     current: (s) => s.sparks,
   },
   {
+    key: 'tips',
+    label: 'Button hints',
+    options: [
+      ['1', 'On'],
+      ['0', 'Off'],
+    ],
+    current: (s) => onOff(s.tips),
+  },
+  {
     key: 'hud',
     label: 'Perf HUD (X)',
     options: [

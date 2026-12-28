@@ -90,7 +90,7 @@ export class RoomWalkSystem extends createSystem({}) {
 
     const across = pads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
     const pushed = Math.abs(across) > TURN_THRESHOLD ? Math.sign(across) : 0;
-    if (building.stick || jumping.aiming) {
+    if (building.sideways[turnHand()] || jumping.aiming) {
       // The course editor or the jump round the table has the stick.
     } else if (pushed !== 0 && pushed !== this.pushed) {
       if (settings.turn > 0) this.turn((-pushed * settings.turn * Math.PI) / 180);
@@ -103,7 +103,8 @@ export class RoomWalkSystem extends createSystem({}) {
     }
 
     const walk = pads[walkHand()]?.getAxesValues(InputComponent.Thumbstick);
-    this.stick.x = walk?.x ?? 0;
+    // Forward and back still walk while sideways belongs to the course editor.
+    this.stick.x = building.sideways[walkHand()] ? 0 : (walk?.x ?? 0);
     this.stick.y = walk?.y ?? 0;
     const tilt = Math.min(1, Math.hypot(this.stick.x, this.stick.y));
     let target = 0;

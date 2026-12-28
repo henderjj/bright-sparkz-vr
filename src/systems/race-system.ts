@@ -440,7 +440,7 @@ export class RaceSystem extends createSystem({}) {
     ctx.font = '600 42px sans-serif';
     if (report.problems.length > 0) {
       ctx.fillStyle = '#ff8a6a';
-      report.problems.slice(0, 4).forEach((p, i) => ctx.fillText(`• ${p.text}`, 44, 150 + i * 62, w - 88));
+      report.problems.slice(0, 3).forEach((p, i) => ctx.fillText(`• ${p.text}`, 44, 150 + i * 62, w - 88));
     } else {
       ctx.fillStyle = '#7fe0a0';
       ctx.fillText('Ready to race', 44, 150);
@@ -451,8 +451,23 @@ export class RaceSystem extends createSystem({}) {
     }
     ctx.fillStyle = '#cfd5dc';
     ctx.font = '500 34px sans-serif';
-    ctx.fillText(`Push the ${turnHand()} stick forward to jump round the table`, 44, 398, w - 88);
-    ctx.fillText(hint || 'Take parts from the rack, or point at a green plus', 44, 448, w - 88);
+    const undo = settings.throttleHand === 'right' ? 'A' : 'X';
+    const help = this.world.session
+      ? [
+          'Point with either hand. Trigger: use what the beam touches',
+          "Grip: pick up. That hand's stick: turn it, or change the piece",
+          `${undo}: undo.  ${turnHand() === 'left' ? 'Left' : 'Right'} stick forward: jump.  Y: menu, to race on it`,
+        ]
+      : [
+          'Tab: pick an open end',
+          'Left and right: change the piece.  Enter: add it',
+          'Backspace: undo.  C: close the loop.  M: menu, to race on it',
+        ];
+    help.forEach((line, i) => ctx.fillText(line, 44, 336 + i * 46, w - 88));
+    if (hint) {
+      ctx.fillStyle = '#ffc23c';
+      ctx.fillText(hint, 44, 474, w - 88);
+    }
     this.board.needsUpdate = true;
   }
 

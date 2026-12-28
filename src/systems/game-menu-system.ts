@@ -331,6 +331,8 @@ export class GameMenuSystem extends createSystem({}) {
     this.open = open;
     if (open) {
       this.trackPages?.reset();
+      // Everything there is to do while building is on that page.
+      if (building.on) this.tab = 'track';
       this.render();
       if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) {
         ui.place(this.player.head, DISTANCE, DROP);

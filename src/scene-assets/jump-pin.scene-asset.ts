@@ -50,15 +50,3 @@ export function createPickedPin(): Mesh {
   mesh.visible = false;
   return mesh;
 }
-
-/** The beam from the hand to it, 1 m long along -Z: scale it to length. */
-export function createJumpBeam(): Mesh {
-  const geometry = mergeParts([
-    { geometry: new CylinderGeometry(0.0025, 0.0025, 1, 6), color: AMBER, position: [0, 0, -0.5], rotation: [Math.PI / 2, 0, 0] },
-  ]);
-  const mesh = new Mesh(geometry, pinMaterial());
-  mesh.name = 'Jump Beam';
-  mesh.frustumCulled = false;
-  mesh.visible = false;
-  return mesh;
-}

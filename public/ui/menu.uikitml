@@ -717,6 +717,15 @@
         <Button id="row-sounds-3" class="choice" size="sm" variant="secondary">Choice</Button>
       </div>
     </div>
+    <div id="row-tips" class="setting">
+      <div id="row-tips-label" class="label">Setting</div>
+      <div id="row-tips-choices" class="choices">
+        <Button id="row-tips-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-tips-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-tips-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-tips-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
     <div id="row-hud" class="setting">
       <div id="row-hud-label" class="label">Setting</div>
       <div id="row-hud-choices" class="choices">

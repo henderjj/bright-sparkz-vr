@@ -9,7 +9,7 @@ import {
   Quaternion,
   Vector3,
 } from '@iwsdk/core';
-import { createJumpBeam, createJumpPins, createPickedPin } from '../scene-assets/jump-pin.scene-asset.js';
+import { createJumpPins, createPickedPin } from '../scene-assets/jump-pin.scene-asset.js';
 import { turnHand } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import {
@@ -28,12 +28,15 @@ import { buzz } from './haptics.js';
 import { jumping } from './jump-state.js';
 import { netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
+import { worldPointer } from './world-pointer.js';
 
 /** The stick pushed this far forward shows the spots, and back inside STICK_BACK it jumps. */
 const STICK_FORWARD = 0.7;
 const STICK_BACK = 0.4;
 /** The arrow's middle, where the beam ends, m. */
 const BEAM_TO = PIN_HEIGHT - 0.15;
+/** What the shared pointer calls each spot. */
+const SPOT_KEYS = JUMP_SPOTS.map((_, i) => `jump:${i}`);
 
 /**
  * Jumping to a preset spot round the table
@@ -46,7 +49,6 @@ const BEAM_TO = PIN_HEIGHT - 0.15;
 export class JumpSystem extends createSystem({}) {
   private pins!: InstancedMesh;
   private picked!: Mesh;
-  private beam!: Mesh;
   private dark!: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** The spot pointed at, or -1. */
   private spot = -1;
@@ -59,15 +61,13 @@ export class JumpSystem extends createSystem({}) {
   private head = new Vector3();
   private from = new Vector3();
   private along = new Vector3();
-  private to = new Vector3();
   private quat = new Quaternion();
   private landing: [number, number, number] = [0, 0, 0];
 
   init(): void {
     this.pins = createJumpPins(JUMP_SPOTS.length);
     this.picked = createPickedPin();
-    this.beam = createJumpBeam();
-    for (const mesh of [this.pins, this.picked, this.beam]) this.world.createTransformEntity(mesh);
+    for (const mesh of [this.pins, this.picked]) this.world.createTransformEntity(mesh);
     this.dark = new Mesh(
       new PlaneGeometry(4, 4),
       new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }),
@@ -136,7 +136,7 @@ export class JumpSystem extends createSystem({}) {
       // Forward is negative; more across than forward is a turn.
       if (this.blink < 0 && -stick.y > STICK_FORWARD && -stick.y > Math.abs(stick.x)) {
         jumping.aiming = true;
-        this.side = side;
+        this.side = jumping.side = side;
       }
       return;
     }
@@ -174,17 +174,19 @@ export class JumpSystem extends createSystem({}) {
     this.pins.count = count;
     this.pins.instanceMatrix.needsUpdate = true;
     this.pins.visible = true;
-    if (spot >= 0 && spot !== this.spot) this.pulse(0.25, 15);
     this.spot = spot;
-    this.picked.visible = this.beam.visible = spot >= 0;
+    this.picked.visible = spot >= 0;
+    // The beam, and the tick on a new spot, are the same as on a menu.
+    const pointer = worldPointer[this.side];
+    pointer.look = spot >= 0 ? 'hit' : 'search';
     if (spot < 0) return;
     const { x, z } = JUMP_SPOTS[spot];
     this.picked.position.set(x, 0, z);
-    this.beam.position.copy(from);
-    this.to.set(x, BEAM_TO, z).sub(from);
-    const length = this.to.length();
-    this.beam.scale.set(1, 1, length);
-    this.beam.quaternion.setFromUnitVectors(along.set(0, 0, -1), this.to.divideScalar(length));
+    pointer.point.set(x, BEAM_TO, z);
+    pointer.key = SPOT_KEYS[spot];
+    pointer.title = 'Jump here';
+    pointer.tip = 'Let the stick go';
+    pointer.labelAt.set(x, PIN_HEIGHT, z);
   }
 
   /** Neither where the player already is nor where the opponent stands. */
@@ -198,7 +200,7 @@ export class JumpSystem extends createSystem({}) {
   private stopAiming(): void {
     jumping.aiming = false;
     this.spot = -1;
-    this.pins.visible = this.picked.visible = this.beam.visible = false;
+    this.pins.visible = this.picked.visible = false;
   }
 
   /** The view goes dark, the player moves, and it comes back. */

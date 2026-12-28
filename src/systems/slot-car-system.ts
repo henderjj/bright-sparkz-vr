@@ -64,6 +64,7 @@ import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
 import { raceInfo } from './race-info.js';
 import { course } from './track-system.js';
+import { worldPointer } from './world-pointer.js';
 
 const SIDES = ['left', 'right'] as const;
 type Side = (typeof SIDES)[number];
@@ -77,6 +78,10 @@ const GRAB_REACH = 0.12;
 /** Pointing within this angle of a car lying further off, and gripping, fetches it to the hand, radians, up to this far, m. */
 const FETCH_ANGLE = 0.16;
 const FETCH_REACH = 4;
+/** Pointed at for this long, it gets a beam and a label: not one that flies past the hand as it crashes, s. */
+const FETCH_SHOWN_AFTER = 0.3;
+/** What the shared pointer calls each car. */
+const CAR_KEYS = Array.from({ length: MAX_CARS }, (_, i) => `car:${i}`);
 /** A fetched car comes to this near the grip, m, with this time constant, s. */
 const FETCHED = 0.07;
 const FETCH_TIME = 0.09;
@@ -112,6 +117,8 @@ const COMPUTER_NUMBER = 27;
 const BOT_SHARE = 0.8;
 /** It puts the player's car back after this long, s. */
 const BOT_HELPS_AFTER = 9;
+
+const isLoose = (c: { active: boolean; place: CarPlace }): boolean => c.active && c.place === 'loose';
 
 let active: SlotCarSystem | null = null;
 
@@ -207,6 +214,8 @@ export class SlotCarSystem extends createSystem({}) {
   private session = '';
   private point = createTrackPoint();
   private handPos = new Vector3();
+  /** How long each hand has pointed at a loose car, s. */
+  private pointedFor: Record<Side, number> = { left: 0, right: 0 };
   private handQuat = new Quaternion();
   private inverse = new Quaternion();
   private forward = new Vector3();
@@ -292,6 +301,7 @@ export class SlotCarSystem extends createSystem({}) {
     this.readThrottle(mine);
     netLink.throttle = mine.throttle;
     this.grabOrLetGo();
+    this.offerFetch(delta);
     for (const c of this.cars) {
       if (!c.active) continue;
       if (settings.bot && netLink.connected && c.id !== this.me) this.helpOut(c, dt);
@@ -811,6 +821,24 @@ export class SlotCarSystem extends createSystem({}) {
       }
     }
     return best;
+  }
+
+  /** Show which hand points at a car lying loose, and that a squeeze brings it over (docs/pointing.md). */
+  private offerFetch(dt: number): void {
+    const loose = this.cars.some(isLoose);
+    for (const side of SIDES) {
+      const pointer = worldPointer[side];
+      const free = loose && this.world.session && !anyPanelShown() && !handUse[side] && pointer.look === 'off';
+      const c = free && this.readHand(side) && !this.within(side) ? this.pointedAt(side) : null;
+      this.pointedFor[side] = c ? this.pointedFor[side] + dt : 0;
+      if (!c || this.pointedFor[side] < FETCH_SHOWN_AFTER) continue;
+      pointer.look = 'hit';
+      pointer.point.copy(c.mesh.position);
+      pointer.labelAt.copy(c.mesh.position);
+      pointer.key = CAR_KEYS[c.id];
+      pointer.title = c.id === this.me ? 'Your car' : this.isComputer(c.id) ? "The computer's car" : "Your opponent's car";
+      pointer.tip = 'Squeeze the grip: bring it here';
+    }
   }
 
   private pickUp(c: FleetCar, side: Side): void {

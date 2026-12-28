@@ -15,7 +15,7 @@ The menu's You page sets the sticks up:
 | Choice | Options |
 | --- | --- |
 | Snap turn | Off, 30°, **45°**, 90° |
-| Turning stick | **Free hand** (the one without the throttle), Left, Right. The other stick walks, and the course editor turns pieces with the turning one |
+| Turning stick | **Free hand** (the one without the throttle), Left, Right. The other stick walks. While building, either stick pushed sideways turns the piece that hand holds, or changes the one it points at ([pointing.md](pointing.md)) |
 | Stick walking | Off, Slow (0.75 m/s), **Normal** (1.5), Fast (2.5) |
 
 Pulling yourself along with the grips works whatever these say.
@@ -24,7 +24,7 @@ Your height never changes, and your head stops 20 cm from the table and 30 cm fr
 
 ## Jumping round the table
 
-Push the turning stick forward and a blue arrow stands at each of eight spots round the table: three along each long side, one at each end. Point at one, it turns amber, and let the stick go. The view blinks dark for a quarter of a second and you are there, facing the table. Pointing up, or away from them all, jumps nowhere.
+Push the turning stick forward and a blue arrow stands at each of eight spots round the table: three along each long side, one at each end. Point at one with the same hand: a beam runs to it and it turns amber. Let the stick go. The view blinks dark for a quarter of a second and you are there, facing the table. Pointing up, or away from them all, jumps nowhere.
 
 - It works the same while racing and building. It uses no trigger or grip, so the throttle, the green pluses and pulling are left alone, and a car or a section in your hand comes with you.
 - While the stick is forward it neither turns you nor changes the piece on offer. The spots don't show while the menu is open.
