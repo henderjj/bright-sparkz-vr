@@ -16,16 +16,16 @@ All the game's sounds are made in code, so there is nothing to download. Each co
 
 ## How a car's sound is made
 
-`CarVoice` in `src/systems/car-voice.ts` builds it to match measurements of a recording of two cars on a 1980s home set. The recording isn't in the game or this repository; only what it measured is.
+`CarVoice` in `src/systems/car-voice.ts` builds it to match measurements of two recordings: two cars on a 1980s home set, for the rattle, and two on a big modern track, for the motor. The recordings aren't in the game or this repository; only what they measured is.
 
-A real car is mostly rattle. The recording is about as noise-like as plain static, with no steady motor note standing out, so the parts are, loudest first:
+A real car is mostly rattle, about as noise-like as plain static. The parts are:
 
 - **Rattle:** a light plastic car shaken along: rough noise full of small knocks. It has a dip near 1 kHz, a broad hump from 1.6 to 3 kHz, a smaller one at 6.5 kHz and little above 9 kHz. Speed makes it louder, quicker and brighter.
 - **Rumble:** the hollow track booming, strongest from 60 to 125 Hz.
 - **Taps:** the guide and then the back wheels over each joint in the track. Some joints tap harder than others, and are the same every lap.
-- **Motor:** a thread of it, at the notes a small three-pole motor of [18,000 rpm geared 9 to 27 teeth](https://blog.jadlamracingmodels.com/?p=2601) would make, louder with the throttle.
+- **Whine:** the pinion's teeth meeting the gear's, on a small three-pole motor of [18,000 rpm geared 9 to 27 teeth](https://blog.jadlamracingmodels.com/?p=2601), with its second and fourth harmonics: about 1.0 to 1.6 kHz, 2 to 3 kHz and 4 to 6 kHz on a lap. Each is a very narrow band of noise, not an oscillator's tone. In the recording the whine is three fuzzy ridges that glide with the car's speed, wander, and fade in and out of the rattle; an oscillator's harmonics stay perfectly in step, which sounds like a synthesiser.
 
-Measured the same way, a rendered lap is within about 5 dB of the recording in every third of an octave from 63 Hz to 12.5 kHz at middling and high speed, with a similar rate of loud taps and a level nearly as uneven.
+Measured the same way, a rendered lap's whine stands as far out of the noise around it as the recording's, within about 2 dB in each of four bands from 700 Hz to 6.2 kHz.
 
 The menu's More page sets **Sounds** to full, quiet or off. The opponent's voice is separate and always as loud as it was.
 
@@ -34,5 +34,5 @@ The menu's More page sets **Sounds** to full, quiet or off. The opponent's voice
 ## Headset check
 
 1. Shut your eyes while a computer car laps. You should be able to point at it.
-2. Say whether a car sounds like a real one: too much rattle, or too little motor? Is it pleasant for ten minutes, and can you hear your own car lift and pull?
+2. Say whether a car sounds like a real one: too much rattle, or too little motor? Does the whine still sound electronic? Is it pleasant for ten minutes, and can you hear your own car lift and pull?
 3. The loudness of the sounds against the other player's voice.

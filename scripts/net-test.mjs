@@ -485,7 +485,7 @@ function checkThrows(label, r, maxSlide) {
   check(
     `The thrower sees the block in the catcher's hand (${label})`,
     r.host.heldChecks > 0 && r.guest.heldChecks > 0 && heldError < 0.15,
-    `largest gap ${(heldError * 100).toFixed(1)} cm`,
+    `largest gap ${(heldError * 100).toFixed(1)} cm: ${JSON.stringify((r.host.maxHeldError > r.guest.maxHeldError ? r.host : r.guest).worstHeld)}`,
   );
   // When the catch reaches the thrower, their view of the block slides from
   // its own flight to the catcher's hand; it should be a nudge, not a jump.

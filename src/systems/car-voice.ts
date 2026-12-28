@@ -5,7 +5,7 @@ import { rng } from '../sim/random.js';
  * rattle: measured from a home set, its motor hardly shows above the noise of
  * a light plastic car, its tyres, guide and braids chattering along hollow
  * plastic track. So the rattle leads here, with a low rumble under it, taps
- * over the joints, and only a thread of motor. All of it quickens and
+ * over the joints, and the whine of the gears coming and going in it. All of it quickens and
  * brightens with speed.
  *
  * Works on any audio context, so a lap can be rendered to a file. Nothing is
@@ -17,23 +17,21 @@ export const TURNS = 1 / (Math.PI * 0.0216);
 /** Motor turns for each turn of the wheels, and the teeth on its pinion. */
 export const GEARING = 27 / 9;
 const PINION = 9;
-/** Brush contacts a turn: a three-pole motor's commutator has three segments and two brushes. */
-const CONTACTS = 6;
-
-/** How strong each harmonic of the motor's turning is: the gears' teeth and the brushes, with weaker notes either side from being a little out of true. */
-const WHINE: Readonly<Record<number, number>> = {
-  [CONTACTS - 1]: 0.12,
-  [CONTACTS]: 0.4,
-  [CONTACTS + 1]: 0.14,
-  [PINION - 1]: 0.2,
-  [PINION]: 0.5,
-  [PINION + 1]: 0.22,
-  [CONTACTS * 2]: 0.25,
-  [PINION * 2 - 1]: 0.16,
-  [PINION * 2]: 0.35,
-  [PINION * 2 + 1]: 0.14,
-  [PINION * 3]: 0.2,
-};
+/**
+ * The whine: the pinion's teeth meeting the gear's, and its second and fourth
+ * harmonics, which is what stands out of a recording. Each is a band of noise
+ * so narrow that it sings: it swells, fades and wanders by itself, as loose
+ * plastic gears do. (An oscillator, however it is shaken, holds its harmonics
+ * in step, and sounds like a synthesiser.)
+ */
+const WHINE: readonly (readonly [harmonic: number, loud: number])[] = [
+  [1, 0.45],
+  [2, 0.9],
+  [4, 1],
+];
+/** Width of each band, Hz, and the noise's gain that makes up for how little passes. */
+const SING = 24;
+const MAKE_UP = 20;
 
 /**
  * The rattle's tone, as filters one after another: a dip near 1 kHz, a broad
@@ -42,7 +40,7 @@ const WHINE: Readonly<Record<number, number>> = {
  */
 const RATTLE: readonly (readonly [type: BiquadFilterType, hz: number, q: number, gain: number])[] = [
   ['highpass', 180, 0.6, 0],
-  ['peaking', 1000, 1.6, -7],
+  ['peaking', 1000, 1.6, -2],
   ['peaking', 2400, 0.9, 5],
   ['peaking', 4600, 2, -4],
   ['peaking', 6500, 2, 3],
@@ -74,7 +72,8 @@ const SCRUB_FULL = 0.35;
 const FOLLOW = 0.03;
 
 export class CarVoice {
-  private readonly whine: OscillatorNode;
+  /** Two filters one after the other for each harmonic. */
+  private readonly teeth: BiquadFilterNode[] = [];
   private readonly whineGain: GainNode;
   private readonly chatters: readonly [AudioBufferSourceNode, AudioBufferSourceNode];
   private readonly rattleGain: GainNode;
@@ -126,24 +125,21 @@ export class CarVoice {
     const body = gain(0.26);
     chain(this.chatters[1], filter('lowpass', 520, 0.5), body, this.rumbleGain);
 
-    // A thread of motor, shaken about by loose gears.
-    const top = Math.max(...Object.keys(WHINE).map(Number)) + 1;
-    const real = new Float32Array(top);
-    const imag = new Float32Array(top);
-    const random = rng(27);
-    for (const [k, loud] of Object.entries(WHINE)) {
-      const phase = random() * Math.PI * 2;
-      real[Number(k)] = Math.cos(phase) * loud;
-      imag[Number(k)] = Math.sin(phase) * loud;
-    }
-    this.whine = ctx.createOscillator();
-    this.whine.setPeriodicWave(ctx.createPeriodicWave(real, imag, { disableNormalization: true }));
-    this.whine.detune.value = cents;
-    const shake = gain(700);
-    chain(loop(loops.hiss, 1.3, 0.02), filter('lowpass', 70, 0.5), shake);
-    shake.connect(this.whine.detune);
+    // The gears' whine.
     this.whineGain = gain();
-    chain(this.whine, this.whineGain, shell);
+    this.whineGain.connect(out);
+    const wander = gain(90);
+    chain(loop(loops.hiss, 1.3, 0.002), filter('lowpass', 9, 0.5), wander);
+    WHINE.forEach(([, loud], i) => {
+      const first = filter('bandpass', 100, 10);
+      const second = filter('bandpass', 100, 10);
+      chain(loop(loops.hiss, 0.23 + 0.61 * i + offset / 7), first, second, gain(loud * MAKE_UP), this.whineGain);
+      for (const f of [first, second]) {
+        f.detune.value = cents;
+        wander.connect(f.detune);
+        this.teeth.push(f);
+      }
+    });
 
     // Rubber scrubbing sideways.
     this.scrubTone = filter('bandpass', 1300, 3.5);
@@ -152,8 +148,6 @@ export class CarVoice {
     // Taps over the joints.
     this.tapGain = gain();
     chain(loop(loops.hiss, 1.5), this.tapGain, shell);
-
-    this.whine.start();
   }
 
   /** Follow the car, from `t` on the context's clock. Null when it isn't running in a slot. */
@@ -167,15 +161,20 @@ export class CarVoice {
     const set = (param: AudioParam, value: number, follow = FOLLOW) => void param.setTargetAtTime(value, t, follow);
     const fast = Math.min(1, speed / 5);
     // A stalled motor under power still hums.
-    set(this.whine.frequency, speed * TURNS * GEARING + 6 * throttle);
-    set(this.whineGain.gain, silent ? 0 : 0.02 + (0.04 + 0.065 * throttle) * Math.sqrt(fast));
+    const mesh = Math.max(40, speed * TURNS * GEARING * PINION + 50 * throttle);
+    for (let i = 0; i < this.teeth.length; i++) {
+      const hz = mesh * WHINE[i >> 1][0];
+      set(this.teeth[i].frequency, hz);
+      set(this.teeth[i].Q, hz / SING);
+    }
+    set(this.whineGain.gain, silent ? 0 : 0.01 + (0.05 + 0.08 * throttle) * fast);
     // The faster, the quicker the knocks and the brighter the rattle.
     const rate = 0.55 + 0.75 * fast;
     set(this.chatters[0].playbackRate, rate);
     set(this.chatters[1].playbackRate, rate * 1.13);
     set(this.rattleTilt.gain, -9 + 11 * fast);
     set(this.rattleGain.gain, (0.75 + 0.25 * throttle) * fast ** 1.1);
-    set(this.rumbleGain.gain, 4.6 * fast ** 0.8);
+    set(this.rumbleGain.gain, 3 * fast ** 0.8);
     const scrub = Math.min(1, Math.max(0, ((car ? Math.abs(car.slide) : 0) - SCRUB_FROM) / SCRUB_FULL));
     set(this.scrubTone.frequency, 1000 + 700 * scrub);
     set(this.scrubGain.gain, silent ? 0 : 0.6 * Math.sqrt(scrub) * Math.min(1, speed / 2));
@@ -201,9 +200,9 @@ export class CarVoice {
     gain.setTargetAtTime(0, t + 0.0025, 0.0075);
   }
 
-  /** The motor's turns a second and the loudness of the rattle as they are now, for tests. */
+  /** The whine's pitch and the loudness of the rattle as they are now, for tests. */
   get hz(): number {
-    return this.whine.frequency.value;
+    return this.teeth[0].frequency.value;
   }
   get loudness(): number {
     return this.rattleGain.gain.value;
