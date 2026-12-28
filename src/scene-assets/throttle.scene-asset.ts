@@ -33,17 +33,22 @@ const mm = 0.001;
 /**
  * Where the controller lies in a right hand, in the wrist's frame: the
  * handle's middle, m, and how far it points down from the back of the hand,
- * leans and rolls, rad. The fingers are posed for exactly this place
- * (`ROUND_CONTROLLER` in hand.scene-asset.ts).
+ * leans and rolls, rad. It points where the real VR controller does, and its
+ * handle lies along the real one as nearly as the hand allows. The fingers
+ * are posed for exactly this place (`ROUND_CONTROLLER` in
+ * hand.scene-asset.ts).
  */
-const IN_HAND = { middle: new Vector3(-0.004, -0.04, -0.082), down: 0.713, lean: 0.134, roll: 0.2 } as const;
+const IN_HAND = { middle: new Vector3(-0.009, -0.043, -0.084), down: 0.129, lean: 0.127, roll: 0.105 } as const;
 
 /** The trigger's pivot, m, and how far it swings when pulled right in, rad. */
 const PIVOT = new Vector3(0, 0.046, -0.03);
 const SWING = 0.62;
 
+/** How far the handle slopes back from square to the barrel, rad: towards the slope of a VR controller's. */
+const RAKE = 0.436;
+
 /** Where the lead leaves the handle, m. */
-export const LEAD_FROM = new Vector3(0, -0.058, 0.008);
+export const LEAD_FROM = new Vector3(0, -0.058, 0.0462);
 
 /** A flat outline of [forward, up] points in mm, `thick` mm across with edges rounded by `round` mm. */
 export interface SlabShape {
@@ -54,11 +59,11 @@ export interface SlabShape {
 /** Handle and housing in one moulding, like a stubby pistol. */
 export const BODY_SHAPE: SlabShape = {
   outline: [
-    [-13, -52],
-    [10, -56],
-    [15, -48],
-    [14, -20],
-    [17, 6],
+    [-48.4, -52],
+    [-27.3, -56],
+    [-18.6, -48],
+    [-6.5, -20],
+    [8.6, 6],
     [20, 30],
     [40, 36],
     [52, 40],
@@ -68,8 +73,8 @@ export const BODY_SHAPE: SlabShape = {
     [-20, 58],
     [-22, 42],
     [-15, 24],
-    [-13, 0],
-    [-15, -30],
+    [-24.2, 0],
+    [-40.2, -30],
   ],
   thick: 25,
   round: 6,
@@ -118,7 +123,7 @@ function bodyParts(color: number): Part[] {
     },
     // The seam where its two halves meet, and the vents over the resistor that gets hot.
     { geometry: new BoxGeometry(0.0012, 0.0016, 0.052), color: shade(color, 0.6), position: [0, 0.0664, -0.02] },
-    { geometry: new CylinderGeometry(0.0042, 0.0055, 0.014, 10), color: RIB, position: [0, -0.06, 0.003] },
+    { geometry: new CylinderGeometry(0.0042, 0.0055, 0.014, 10).rotateX(-RAKE), color: RIB, position: [0, -0.06, 0.0422] },
   ];
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
@@ -228,7 +233,7 @@ export class Throttle {
     const reach = from.distanceTo(to);
     const sag = Math.sqrt(Math.max(0.0004, (LEAD_LENGTH * LEAD_LENGTH - reach * reach) * 0.375)) * 0.62;
     // It leaves the handle the way the handle points, and bends down from there.
-    along.set(0, -1, 0).applyQuaternion(this.mesh.quaternion).multiplyScalar(0.16);
+    along.set(0, -Math.cos(RAKE), Math.sin(RAKE)).applyQuaternion(this.mesh.quaternion).multiplyScalar(0.16);
     const position = this.lead.geometry.getAttribute('position') as BufferAttribute;
     const normal = this.lead.geometry.getAttribute('normal') as BufferAttribute;
     across.set(to.z - from.z, 0, from.x - to.x);
