@@ -96,6 +96,23 @@ describe('the slow lap after the flag', () => {
     expect(goHome(track, car).missed).toBeLessThan(0.01);
   });
 
+  it('keeps the car once it is home, and takes it there again if it is moved', () => {
+    const track = readyTrack(0);
+    const lane = track.lanes[0];
+    const car = new SlotCar(lane, HYPERCAR);
+    car.place(lane, lane.distanceAt(LINE_AT));
+    const { slow } = goHome(track, car);
+    for (let i = 0; i < 100; i++) slow.drive(car, 0.1, SPOT, Infinity, false);
+    expect([slow.driving, car.speed]).toEqual([true, 0]);
+    car.place(lane, lane.distanceAt(SPOT - 1));
+    slow.moved();
+    for (let t = 0; t < 10; t += 1 / 90) slow.drive(car, 1 / 90, SPOT, Infinity, false);
+    expect(slow.state).toBe('home');
+    expect(Math.abs(track.ahead(SPOT, car.progress))).toBeLessThan(0.01);
+    slow.reset();
+    expect(slow.driving).toBe(false);
+  });
+
   it('queues behind a car parked in the same lane', () => {
     const track = readyTrack(0);
     const lane = track.lanes[0];

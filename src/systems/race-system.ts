@@ -577,6 +577,13 @@ export class RaceSystem extends createSystem({}) {
     ctx.font = '600 30px sans-serif';
     const columns = [560, 700, 850, w - 44];
     ['Laps', 'Last', 'Best', trial.on ? 'Record' : news.phase === 'open' ? '' : 'Gap'].forEach((t, i) => ctx.fillText(t, columns[i], 124));
+    if (news.phase === 'done') {
+      // The parked cars don't answer the trigger: say how to get going again.
+      ctx.textAlign = 'left';
+      ctx.font = '500 32px sans-serif';
+      ctx.fillText('In the menu: Start the race again, or Stop the race to drive freely', 44, 352, w - 88);
+      ctx.textAlign = 'right';
+    }
     const lines = [...news.lines].sort((a, b) => a.place - b.place || a.id - b.id);
     lines.forEach((line, row) => {
       const y = 188 + row * 84;
