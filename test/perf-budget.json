@@ -42,7 +42,7 @@
       "objects": 1017
     },
     "build": {
-      "drawCalls": 14,
+      "drawCalls": 17,
       "triangles": 22354,
       "sceneTriangles": 22386,
       "visibleMeshes": 30,

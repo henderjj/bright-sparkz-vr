@@ -1,5 +1,5 @@
 import { TABLE, LIP } from './play-area.js';
-import { angleDifference, type Run, RADIUS, STRAIGHT, TRACK_WIDTH } from './track.js';
+import { type Run, RADIUS, STRAIGHT, TRACK_WIDTH } from './track.js';
 
 /**
  * A track as the course editor sees it, engine-free (docs/track-sections.md):
@@ -42,7 +42,7 @@ export interface SectionShape {
 const straight = (label: string, length: number): SectionShape => ({ label, length, radius: 0, sweep: 0 });
 const bend = (label: string, radius: number, sweep: number): SectionShape => ({ label, length: 0, radius, sweep });
 
-/** Every section, in the order of the rack and of the share code (add new ones at the end). */
+/** Every section, in the order of the share code (add new ones at the end). The rack has its own order. */
 export const SECTIONS: Record<SectionKind, SectionShape> = {
   straight: straight('Straight', STRAIGHT),
   half: straight('Half straight', STRAIGHT / 2),
@@ -109,6 +109,8 @@ export interface Problem {
   text: string;
   /** The sections it is about. */
   sections: number[];
+  /** The loop is whole, but too little of it is straight at the gantry. */
+  grid?: boolean;
 }
 
 export const sixteenth = Math.PI / 8;
@@ -193,6 +195,34 @@ function joints(sections: readonly Section[]): Map<string, End> {
   return out;
 }
 
+/** A road with two open ends, as a finger would trace it from one to the other. */
+export interface Road {
+  a: End;
+  b: End;
+  /** The end each section on the way is entered by, `a` first. */
+  through: End[];
+}
+
+/** Every road that isn't a loop. */
+export function openRoads(sections: readonly Section[]): Road[] {
+  const joined = joints(sections);
+  const seen = new Set<string>();
+  const roads: Road[] = [];
+  for (const a of sections.flatMap(endsOf)) {
+    const key = `${a.section.id}:${a.port}`;
+    if (joined.has(key) || seen.has(key)) continue;
+    const through: End[] = [];
+    let b = a;
+    for (let at: End | undefined = a; at; at = joined.get(`${b.section.id}:${b.port}`)) {
+      through.push(at);
+      b = endsOf(at.section)[PARTNER[at.port]];
+    }
+    seen.add(`${b.section.id}:${b.port}`);
+    roads.push({ a, b, through });
+  }
+  return roads;
+}
+
 /** The ends with nothing joined to them. */
 export function openEnds(sections: readonly Section[]): End[] {
   const joined = joints(sections);
@@ -265,6 +295,9 @@ function runOf(end: End): Run {
     second: end.port > 1,
   };
 }
+
+/** Sections whose entries are this far apart (m, squared) can't touch. */
+const FAR = 1.6;
 
 interface Slab {
   corners: [number, number][];
@@ -363,6 +396,28 @@ export function onTable(s: Section): boolean {
   return slabsOf(s).every((slab) => slab.corners.every(([x, z]) => Math.abs(x - TABLE.x) <= halfX && Math.abs(z - TABLE.z) <= halfZ));
 }
 
+/** The ground some sections cover, for asking of one new section after another whether it is free. */
+export class Ground {
+  private readonly slabs: { x: number; z: number; slabs: Slab[] }[];
+
+  constructor(sections: readonly Section[]) {
+    this.slabs = sections.map((s) => ({ x: s.x, z: s.z, slabs: slabsOf(s) }));
+  }
+
+  /** Whether `s` would lie wholly on the table and on nothing else. */
+  free(s: Section): boolean {
+    if (!onTable(s)) return false;
+    const mine = slabsOf(s);
+    for (const other of this.slabs) {
+      const dx = s.x - other.x;
+      const dz = s.z - other.z;
+      if (dx * dx + dz * dz > FAR) continue;
+      if (mine.some((a) => other.slabs.some((b) => overlap(a, b)))) return false;
+    }
+    return true;
+  }
+}
+
 /** Pairs of sections that lie on one another. */
 export function overlaps(sections: readonly Section[]): [number, number][] {
   const slabs = sections.map(slabsOf);
@@ -371,7 +426,7 @@ export function overlaps(sections: readonly Section[]): [number, number][] {
     for (let j = i + 1; j < sections.length; j++) {
       const dx = sections[i].x - sections[j].x;
       const dz = sections[i].z - sections[j].z;
-      if (dx * dx + dz * dz > 1.6) continue;
+      if (dx * dx + dz * dz > FAR) continue;
       if (slabs[i].some((a) => slabs[j].some((b) => overlap(a, b)))) out.push([sections[i].id, sections[j].id]);
     }
   }
@@ -404,7 +459,7 @@ export function checkLayout(sections: readonly Section[]): Problem[] {
     let ahead = 0;
     for (let i = 1; i < runs.length && plain(runs[i].kind); i++) ahead += runs[i].length;
     if (behind < GRID_BEHIND || behind + ahead + STRAIGHT < GRID_STRAIGHT - 1e-6) {
-      problems.push({ text: 'The grid needs 700 mm of straight, some of it behind the gantry', sections: [starts[0].id] });
+      problems.push({ text: 'The grid needs 700 mm of straight, some of it behind the gantry', sections: [starts[0].id], grid: true });
     }
   }
   return problems;
@@ -517,57 +572,4 @@ export function decodeLayout(code: string): Section[] | null {
     });
   }
   return sections;
-}
-
-/** The pieces the loop closer may use, commonest first. */
-const CLOSERS: readonly Part[] = (
-  [
-    ['straight', 0],
-    ['half', 0],
-    ['quarter', 0],
-    ['r2', 1],
-    ['r2', -1],
-    ['r3', 1],
-    ['r3', -1],
-    ['r1', 1],
-    ['r1', -1],
-    ['r2half', 1],
-    ['r2half', -1],
-    ['r3half', 1],
-    ['r3half', -1],
-  ] as const
-).map(([kind, turn]) => ({ kind, turn: turn === -1 ? -1 : 1, rise: 0, bank: false }));
-
-/** The most sections the loop closer adds. */
-export const CLOSE_WITH = 5;
-
-/** The fewest flat sections that join `from` to `to` without lying on anything else, or null. */
-export function closeLoop(sections: readonly Section[], from: End, to: End, nextId: number): Section[] | null {
-  if (from.level !== to.level) return null;
-  const longest = 0.42;
-  const goal = turnDir(to.dir + 8);
-  for (let count = 1; count <= CLOSE_WITH; count++) {
-    const chosen: Section[] = [];
-    let tries = 0;
-    const search = (x: number, z: number, dir: number, left: number): boolean => {
-      const gap = Math.sqrt((x - to.x) ** 2 + (z - to.z) ** 2);
-      if (left === 0) {
-        if (gap > JOINT_GAP || dir !== goal) return false;
-        const all = [...sections, ...chosen];
-        const mine = new Set(chosen.map((s) => s.id));
-        return chosen.every(onTable) && !overlaps(all).some(([a, b]) => mine.has(a) || mine.has(b));
-      }
-      const off = Math.abs(angleDifference(dir * sixteenth, goal * sixteenth)) / sixteenth;
-      if (gap > left * longest + JOINT_GAP || off > left * 2 + 0.01 || ++tries > 200_000) return false;
-      for (const part of CLOSERS) {
-        const out = exitOf(part.kind, part.turn, x, z, dir);
-        chosen.push({ id: nextId + chosen.length, ...part, x, z, dir, level: from.level });
-        if (search(out.x, out.z, out.dir, left - 1)) return true;
-        chosen.pop();
-      }
-      return false;
-    };
-    if (search(from.x, from.z, from.dir, count)) return chosen;
-  }
-  return null;
 }

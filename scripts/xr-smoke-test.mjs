@@ -1114,6 +1114,31 @@ async function main() {
     `head at ${fmt(beyond.at)}, ${beyond.held ? 'still holding' : 'dropped'}, ${beyond.count} sections`,
   );
   home();
+  squeeze('controller-right', 0);
+  await sleep(500);
+  // With part of the track gone, a sign offers to finish the loop: point at it and pull the trigger.
+  evalInApp("(window.__build.ask('cancel'), window.__build.ask('start'), true)");
+  await sleep(500);
+  evalInApp('window.__build.remove(window.__build.sections.slice(5, 8).map((s) => s.id))');
+  const offer = await waitFor('the offer to finish the loop', () => evalInApp('window.__build.offer'), 20000, 200).catch(() => null);
+  if (offer) {
+    const [x, y, z] = offer.at;
+    iwsdk(['xr', 'set-transform'], { device: 'controller-right', position: toOrigin([x, 1.2, z + 0.5]) });
+    iwsdk(['xr', 'look-at'], { device: 'controller-right', target: toOrigin([x, y, z]) });
+    await waitFor('the sign to light', () => evalInApp('window.__build.offer?.aimed'), 5000, 200).catch(() => null);
+  }
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-finish-loop.png'], {});
+  const cut = built();
+  trigger(1);
+  await waitFor('the loop finished', () => built().problems.length === 0, 5000, 200).catch(() => null);
+  trigger(0);
+  await sleep(500);
+  const finished = built();
+  check(
+    'Pointing at the sign over a gap and pulling the trigger finishes the loop',
+    offer !== null && cut.problems.length === 1 && finished.problems.length === 0 && finished.count === cut.count + offer.laid - offer.off,
+    `${cut.count} sections ("${cut.hint}"), then ${finished.count} (${finished.problems.join('; ') || 'ready to race'})`,
+  );
   evalInApp("(window.__build.ask('cancel'), true)");
   await sleep(500);
   iwsdk(['xr', 'set-device-state'], {});

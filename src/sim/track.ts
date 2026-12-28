@@ -298,6 +298,12 @@ export class Track {
         const n = c.path.next!;
         if (n.at >= n.path.length - 1e-6) c.path.next = n.path.next;
       }
+    } else if (runs.length > 1) {
+      // Pulled apart after its joints were eased to close it: it still ends where its last section does.
+      const last = runs[runs.length - 1];
+      const end = new Layer(last, runs.length - 1, last.x, last.z, last.yaw).end();
+      this.driftX = end.x - x;
+      this.driftZ = end.z - z;
     }
     this.gap = Math.sqrt(this.driftX ** 2 + this.driftZ ** 2);
   }

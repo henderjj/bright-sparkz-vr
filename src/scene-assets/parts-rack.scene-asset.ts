@@ -6,9 +6,10 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  type Texture,
 } from '@iwsdk/core';
 import { newSection } from '../sim/builder.js';
-import { SECTION_KINDS, type SectionKind } from '../sim/layout.js';
+import type { SectionKind } from '../sim/layout.js';
 import { TABLE } from '../sim/play-area.js';
 import type { RaceStyle } from '../sim/slot-car.js';
 import { mergeParts, type Part } from './lowpoly.js';
@@ -38,11 +39,34 @@ export interface RackSlot {
   side: 1 | -1;
 }
 
+/**
+ * The rack from left to right: straights to the left of the middle and bends to the right,
+ * the ones a track needs most of in the middle and the ones it needs one of, or none, at the ends.
+ */
+export const RACK_ORDER: readonly SectionKind[] = [
+  'swap',
+  'squeeze',
+  'ramp',
+  'change',
+  'start',
+  'quarter',
+  'half',
+  'straight',
+  'r2',
+  'r3',
+  'r1',
+  'r2half',
+  'r3half',
+  'r4',
+  'changeCurve',
+  'cross',
+];
+
 /** Where each section sits on the two racks, left to right as each side sees it. */
 export const RACK_SLOTS: readonly RackSlot[] = ([1, -1] as const).flatMap((side) =>
-  SECTION_KINDS.map((kind, i) => ({
+  RACK_ORDER.map((kind, i) => ({
     kind,
-    x: TABLE.x + side * (i - (SECTION_KINDS.length - 1) / 2) * RACK.spacing,
+    x: TABLE.x + side * (i - (RACK_ORDER.length - 1) / 2) * RACK.spacing,
     z: TABLE.z + side * (TABLE.depth / 2 + RACK.parts),
     side,
   })),
@@ -101,6 +125,22 @@ export function createEndMarkers(count: number): InstancedMesh {
   mesh.frustumCulled = false;
   mesh.count = 0;
   mesh.visible = false;
+  return mesh;
+}
+
+/** The board on a pole that offers to finish the loop: its size, and its middle's height above the road, m. */
+export const OFFER = { width: 0.3, height: 0.1, up: 0.2 } as const;
+
+/** The board, its face on both sides, with the pole as its child. */
+export function createOfferSign(face: Texture): Mesh {
+  const mesh = new Mesh(new BoxGeometry(OFFER.width, OFFER.height, 0.006), new MeshBasicMaterial({ map: face, toneMapped: false }));
+  mesh.name = 'Finish Sign';
+  mesh.visible = false;
+  const length = OFFER.up - OFFER.height / 2;
+  const pole = new Mesh(new CylinderGeometry(0.003, 0.003, length, 8), new MeshBasicMaterial({ color: BRASS, toneMapped: false }));
+  pole.name = 'Finish Sign Pole';
+  pole.position.y = -OFFER.height / 2 - length / 2;
+  mesh.add(pole);
   return mesh;
 }
 
