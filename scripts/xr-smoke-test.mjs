@@ -677,6 +677,22 @@ async function main() {
     Math.abs(snapped.yaw + Math.PI / 4) < 0.01 && Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) < 0.01,
     `yaw ${((snapped.yaw * 180) / Math.PI).toFixed(0)}°, head moved ${(Math.hypot(snapped.head[0] - stopped[0], snapped.head[2] - stopped[2]) * 100).toFixed(1)} cm`,
   );
+  // The You page's choices: turn 90 degrees with the right stick, and no walking.
+  evalInApp("(Object.assign(window.__settings, { turn: 90, turnStick: 'right', walk: 0 }), true)");
+  thumbstick('controller-right', -1, 0);
+  await sleep(300);
+  thumbstick('controller-right', 0, 0);
+  const beforeWalk = walkHead();
+  thumbstick('controller-left', -1, 0);
+  await sleep(800);
+  thumbstick('controller-left', 0, 0);
+  const picked = { head: walkHead(), yaw: evalInApp('window.__debug.world.player.rotation.y') };
+  evalInApp("(Object.assign(window.__settings, { turn: 45, turnStick: 'auto', walk: 1.5 }), true)");
+  check(
+    'Snap turn takes the angle and the stick chosen, and stick walking can be turned off',
+    Math.abs(picked.yaw - Math.PI / 4) < 0.01 && Math.hypot(picked.head[0] - beforeWalk[0], picked.head[2] - beforeWalk[2]) < 0.01,
+    `yaw ${((snapped.yaw * 180) / Math.PI).toFixed(0)}° then ${((picked.yaw * 180) / Math.PI).toFixed(0)}°`,
+  );
   // Back to the start for the checks below, which place hands in room space.
   const home = () =>
     evalInApp('(window.__debug.world.player.position.set(0, 0, 0), window.__debug.world.player.rotation.set(0, 0, 0), true)');

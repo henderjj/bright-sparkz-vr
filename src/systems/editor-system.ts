@@ -32,7 +32,7 @@ import {
 } from '../scene-assets/parts-rack.scene-asset.js';
 import { trackGeometry } from '../scene-assets/track.scene-asset.js';
 import { onSettingChange } from '../live-settings.js';
-import { freeHand, settings } from '../settings.js';
+import { settings, turnHand } from '../settings.js';
 import {
   bankRun,
   Builder,
@@ -692,7 +692,7 @@ export class EditorSystem extends createSystem({}) {
     this.quick.position.y = TABLE.height;
     this.quickFits = fits([section], this.builder.sections);
     (this.quick.material as MeshBasicMaterial).color.setHex(this.quickFits ? FITS : CLASHES);
-    building.hint = this.quickFits ? `${part.label}: trigger adds it, ${freeHand()} stick changes it` : `${part.label} doesn't fit there`;
+    building.hint = this.quickFits ? `${part.label}: trigger adds it, ${turnHand()} stick changes it` : `${part.label} doesn't fit there`;
     this.tellMenu();
   }
 
@@ -723,7 +723,7 @@ export class EditorSystem extends createSystem({}) {
   private readStick(): void {
     const hold = this.holds.right ?? this.holds.left;
     if (hold) building.stick = true;
-    const x = this.input.xr.gamepads[freeHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
+    const x = this.input.xr.gamepads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
     const now = Math.abs(x) > STICK ? Math.sign(x) : 0;
     const pushed = now !== 0 && now !== this.stickWas ? (now as 1 | -1) : 0;
     this.stickWas = now;

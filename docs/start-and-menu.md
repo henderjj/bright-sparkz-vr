@@ -45,6 +45,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
 | You | Your colour, your hands | Eight colours for your car, helmet and controller; five skin tones |
 | You | Playing | Detect, Seated, Standing ([below](#sitting-or-standing)) |
+| You | Snap turn, turning stick, stick walking | Angle or off; which hand; speed or off ([moving.md](moving.md)) |
 | You | Character height | − and + in 5 cm steps, Your own |
 | More | Perf HUD (X) | On, Off |
 | More | Frame rate (Hz) | 72, 80, 90, 120 |

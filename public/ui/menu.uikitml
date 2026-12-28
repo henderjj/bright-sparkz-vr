@@ -677,6 +677,33 @@
         <Button id="height-own" class="own" size="sm" variant="secondary">Your own</Button>
       </div>
     </div>
+    <div id="row-turn" class="setting">
+      <div id="row-turn-label" class="label">Setting</div>
+      <div id="row-turn-choices" class="choices">
+        <Button id="row-turn-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turn-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turn-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turn-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-turnStick" class="setting">
+      <div id="row-turnStick-label" class="label">Setting</div>
+      <div id="row-turnStick-choices" class="choices">
+        <Button id="row-turnStick-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turnStick-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turnStick-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-turnStick-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
+    <div id="row-walk" class="setting">
+      <div id="row-walk-label" class="label">Setting</div>
+      <div id="row-walk-choices" class="choices">
+        <Button id="row-walk-0" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-walk-1" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-walk-2" class="choice" size="sm" variant="secondary">Choice</Button>
+        <Button id="row-walk-3" class="choice" size="sm" variant="secondary">Choice</Button>
+      </div>
+    </div>
   </div>
 
   <div id="page-view" class="section" style="display: none">

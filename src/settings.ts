@@ -1,3 +1,4 @@
+import { WALK_SPEED } from './sim/room-walk.js';
 import { clampCharacterHeight } from './sim/body-height.js';
 import type { Skill } from './sim/driver.js';
 import { CAR_MODELS, carIn, type CarModel, type MagnetKind, RACE_STYLES, type RaceStyle } from './sim/slot-car.js';
@@ -59,6 +60,12 @@ export interface Settings {
   magnet: MagnetKind;
   /** The hand whose trigger is the throttle. */
   throttleHand: 'left' | 'right';
+  /** Which stick snap turns; `auto` is the hand without the throttle. The other walks. */
+  turnStick: 'auto' | 'left' | 'right';
+  /** How far one push of it turns the player, degrees; 0 for not at all. */
+  turn: number;
+  /** Walking speed with the stick pushed right over, m/s; 0 for not at all. */
+  walk: number;
   /** How many sparks, and how bright (src/sim/sparks.ts). */
   sparks: SparkLevel;
   /** A car that came off goes back by itself after five seconds, for anyone who would rather not reach. */
@@ -89,9 +96,15 @@ export interface Settings {
   sounds: SoundLevel;
 }
 
-/** The hand without the throttle: its stick turns the player, and the throttle hand's walks. */
-export function freeHand(): 'left' | 'right' {
+/** The hand whose stick turns the player (and turns and changes pieces while building): the one chosen, or else the one without the throttle. */
+export function turnHand(): 'left' | 'right' {
+  if (settings.turnStick !== 'auto') return settings.turnStick;
   return settings.throttleHand === 'left' ? 'right' : 'left';
+}
+
+/** The hand whose stick walks: the other one. */
+export function walkHand(): 'left' | 'right' {
+  return turnHand() === 'left' ? 'right' : 'left';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -117,6 +130,9 @@ export const DEFAULT_SETTINGS: Settings = {
   seated: null,
   magnet: 'standard',
   throttleHand: 'right',
+  turnStick: 'auto',
+  turn: 45,
+  walk: WALK_SPEED,
   sparks: 'full',
   autoReturn: false,
   track: '1',
@@ -184,6 +200,9 @@ export function parseSettings(search: string): Settings {
     seated: params.has('seated') ? bool(params, 'seated', false) : d.seated,
     magnet: oneOf(params, 'magnet', ['none', 'standard', 'strong'], d.magnet),
     throttleHand: oneOf(params, 'throttleHand', ['left', 'right'], d.throttleHand),
+    turnStick: oneOf(params, 'turnStick', ['auto', 'left', 'right'], d.turnStick),
+    turn: num(params, 'turn', d.turn, 0, 90),
+    walk: num(params, 'walk', d.walk, 0, 3),
     sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
     autoReturn: bool(params, 'autoReturn', d.autoReturn),
     track: (params.get('track') ?? d.track).slice(0, 2000),
