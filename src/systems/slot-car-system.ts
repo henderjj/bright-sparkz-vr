@@ -680,8 +680,6 @@ export class SlotCarSystem extends createSystem({}) {
     }
     car.change = settings.laneButton && slow.state === 'going' && car.path.id < 2 && car.path.id !== this.gridLane(c);
     const stays = this.powered(c, now, false) ? slow.drive(car, dt, this.gridAt(c), gap, parked) : car.update(dt, 0);
-    // The driver has it back once it is parked and the trigger let go. A computer driver leaves it there.
-    if (slow.state === 'home' && c.throttle === 0 && !this.isComputer(c.id) && !settings.bot) slow.state = 'free';
     c.throttle = slow.throttle;
     if (stays) this.drawInSlot(c);
     else this.comeOff(c);
@@ -711,7 +709,13 @@ export class SlotCarSystem extends createSystem({}) {
   /** Ask to cross over at the next lane changer, or think better of it. */
   private toggleChange(): void {
     const mine = this.cars[this.me];
-    if (building.on || !settings.laneButton || mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id))
+    if (
+      building.on ||
+      mine.slow.driving ||
+      !settings.laneButton ||
+      mine.place !== 'slot' ||
+      !course.track.crossings.some((c) => c.from === mine.car.path.id)
+    )
       return;
     mine.car.change = !mine.car.change;
     this.pulse(settings.throttleHand, 0.3, 25);
