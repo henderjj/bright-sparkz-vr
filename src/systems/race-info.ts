@@ -15,6 +15,8 @@ export const raceInfo = {
   magnet: null as MagnetKind | null,
   /** Each car has no power until this time (a jump start). */
   cutUntil: new Float64Array(MAX_CARS),
+  /** The chequered flag is out for each car: the game drives it slowly round to the start. */
+  flagged: Array.from({ length: MAX_CARS }, () => false),
   /** Everything stands still: the opponent stepped away in a race. */
   held: false,
 };

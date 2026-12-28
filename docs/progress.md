@@ -14,6 +14,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound matched to recordings of real sets ([sounds.md](sounds.md)).
 - Help building a track: ends that nearly meet click together, a sign on the table finishes the loop, and the rack has the common parts in the middle ([course-editor.md](course-editor.md#getting-the-ends-to-meet)).
 - Jumping to preset spots round the table by pointing, while racing or building ([moving.md](moving.md#jumping-round-the-table)).
+- A finish to the race: chequered flags on the gantry, and each car drives itself slowly round to the start ([racing.md](racing.md#the-slow-lap)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 

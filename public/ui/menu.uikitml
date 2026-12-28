@@ -395,6 +395,12 @@
         <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
       </div>
     </div>
+    <div id="practice-race" class="setting">
+      <div class="label">The race</div>
+      <div class="choices">
+        <Button id="menu-last-lap" class="choice" size="sm" variant="secondary">Skip to the last lap</Button>
+      </div>
+    </div>
   </div>
 
   <div id="page-build" class="section" style="display: none">

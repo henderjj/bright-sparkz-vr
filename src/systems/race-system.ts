@@ -9,11 +9,14 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
+  Vector3,
+  VisibilityState,
 } from '@iwsdk/core';
 import { adoptSettings, onSettingChange } from '../live-settings.js';
 import { opponentPresence } from '../net/opponent-presence.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
-import { GANTRY_LAMPS } from '../scene-assets/track.scene-asset.js';
+import { FinishFlags } from '../scene-assets/finish-flag.scene-asset.js';
+import { GANTRY_LAMPS, GANTRY_REACH, GANTRY_TOP } from '../scene-assets/track.scene-asset.js';
 import { type Settings, settings, turnHand } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { MAX_SECTIONS } from '../sim/layout.js';
@@ -36,6 +39,11 @@ const GO_SECONDS = 1.5;
 /** The board is drawn again at most this often, ms. */
 const BOARD_EVERY = 250;
 const BOARD = [1024, 512] as const;
+/** The chequered band along the foot of the board at the finish: its squares, px, and rows of them. */
+const BAND = 32;
+const BAND_ROWS = 3;
+/** The finish flags take this long to come up, s. */
+const FLAGS_UP = 0.4;
 
 /** One car's line on the board, as the host sends it. */
 interface Line {
@@ -84,6 +92,10 @@ let active: RaceSystem | null = null;
 export function startRace(): void {
   active?.ask('start');
 }
+/** One lap to go for every car, starting a race if none is on (Practice). */
+export function lastLap(): void {
+  active?.ask('last');
+}
 /** Give up the race and run free. */
 export function stopRace(): void {
   active?.ask('stop');
@@ -111,6 +123,10 @@ export class RaceSystem extends createSystem({}) {
   private board!: CanvasTexture;
   private ctx!: CanvasRenderingContext2D;
   private drawnAt = 0;
+  private flags = new FinishFlags();
+  /** How long the flags have been out, s; less than 0 while they are away. */
+  private flagsFor = -1;
+  private eye = new Vector3();
   private stale = true;
   private point = createTrackPoint();
   private host = true;
@@ -130,6 +146,10 @@ export class RaceSystem extends createSystem({}) {
     for (let i = 0; i < LIGHTS; i++) this.lamps.setColorAt(i, LAMP_OFF);
     this.world.createTransformEntity(this.lamps);
     this.createBoards();
+    for (const flag of this.flags.meshes) {
+      flag.visible = false;
+      this.world.createTransformEntity(flag);
+    }
 
     const onCourse = () => {
       this.race.setLap(course.track.lap);
@@ -150,7 +170,7 @@ export class RaceSystem extends createSystem({}) {
     trial.changed.add(onBuild);
     netLink.events.set('race', (e) => this.onNews(e));
     netLink.events.set('race-ask', (e) => {
-      if (netLink.isHost) this.ask(e.what === 'stop' ? 'stop' : 'start');
+      if (netLink.isHost) this.ask(e.what === 'stop' || e.what === 'last' ? e.what : 'start');
     });
     netLink.events.set('race-rules', (e) => {
       // Either player may set the race up. The host's settings are the ones used, and the guest's menu shows them.
@@ -196,7 +216,12 @@ export class RaceSystem extends createSystem({}) {
       },
       /** Milliseconds until the lights go out (negative: since). */
       goIn: () => raceInfo.goAt - performance.now(),
+      /** The chequered flags are out, and which cars they are out for. */
+      get flags() {
+        return { out: self.flags.meshes[0].visible, cars: [...raceInfo.flagged] };
+      },
       start: startRace,
+      lastLap,
       stop: stopRace,
     };
   }
@@ -222,6 +247,7 @@ export class RaceSystem extends createSystem({}) {
     raceInfo.held = opponentPresence.paused && raceInfo.phase !== 'open';
     if (netLink.isHost) this.judge(now, delta);
     this.drawLamps(now);
+    this.drawFlags(delta);
     if (this.stale && now - this.drawnAt > BOARD_EVERY) {
       this.stale = false;
       this.drawnAt = now;
@@ -229,12 +255,18 @@ export class RaceSystem extends createSystem({}) {
     }
   }
 
-  ask(what: 'start' | 'stop'): void {
+  ask(what: 'start' | 'stop' | 'last'): void {
     if (netLink.connected && !netLink.isHost) {
       netLink.sendEvent({ t: 'race-ask', what } as { t: string });
       return;
     }
     if (building.on) return;
+    if (what === 'last') {
+      if (settings.mode !== 'race') return;
+      if (this.race.phase === 'open' || this.race.phase === 'done') this.ask('start');
+      this.race.lastLap();
+      return;
+    }
     if (what === 'stop' || settings.mode !== 'race') this.race.open();
     this.fleet?.grid(false);
     if (what === 'start' && settings.mode === 'race') this.beginRace();
@@ -302,6 +334,7 @@ export class RaceSystem extends createSystem({}) {
     raceInfo.goAt = race.goAt * 1000;
     raceInfo.lightsFrom = race.lightsFrom * 1000;
     for (let i = 0; i < MAX_CARS; i++) raceInfo.cutUntil[i] = race.cars[i].cutUntil * 1000;
+    for (let i = 0; i < MAX_CARS; i++) raceInfo.flagged[i] = race.flagged(i);
     if (race.version === this.seenVersion && !(netLink.connected && now - this.toldAt > 2000)) return;
     this.seenVersion = race.version;
     this.tell(now);
@@ -353,6 +386,7 @@ export class RaceSystem extends createSystem({}) {
     for (let i = 0; i < MAX_CARS; i++) {
       const cut = Number(e.cut[i]);
       raceInfo.cutUntil[i] = cut > 0 ? netLink.toLocal(cut) : 0;
+      raceInfo.flagged[i] = news.phase === 'done' || (news.phase === 'racing' && news.lines.some((l) => l.id === i && l.finish > 0));
     }
     this.stale = true;
   }
@@ -376,6 +410,41 @@ export class RaceSystem extends createSystem({}) {
     this.lit = lit;
     for (let i = 0; i < LIGHTS; i++) this.lamps.setColorAt(i, lit > LIGHTS ? LAMP_GO : i < lit ? LAMP_ON : LAMP_OFF);
     this.lamps.instanceColor!.needsUpdate = true;
+  }
+
+  /** The chequered flags fly on the gantry's posts from the winner's finish until the next start. */
+  private drawFlags(delta: number): void {
+    let out = false;
+    for (let i = 0; i < MAX_CARS; i++) out ||= raceInfo.flagged[i];
+    out &&= !building.on;
+    const { meshes } = this.flags;
+    if (out !== meshes[0].visible) {
+      for (const flag of meshes) flag.visible = out;
+      this.flagsFor = 0;
+      this.stale = true;
+      if (out) this.placeFlags();
+    }
+    if (!out) return;
+    this.flagsFor += delta;
+    const up = Math.min(1, this.flagsFor / FLAGS_UP);
+    for (const flag of meshes) flag.scale.setScalar(Math.max(0.01, up * (2 - up)));
+    this.flags.wave(this.flagsFor);
+  }
+
+  /** One on each post, streaming outwards and turned broadside to where the player is as they come up. */
+  private placeFlags(): void {
+    const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    (immersive ? this.player.head : this.camera).getWorldPosition(this.eye);
+    const p = course.track.centre.at(LINE_AT, this.point);
+    const facing = Math.atan2(this.eye.x - p.x, this.eye.z - p.z);
+    // The post on the player's right streams to their right (across the track is (cos yaw, -sin yaw), and their right (cos facing, -sin facing)).
+    const across = Math.cos(p.yaw - facing) < 0 ? -1 : 1;
+    this.flags.meshes.forEach((flag, i) => {
+      const side = i === 0 ? -1 : 1;
+      const post = side * across * GANTRY_REACH;
+      flag.position.set(p.x + Math.cos(p.yaw) * post, TABLE.height + p.y + GANTRY_TOP - 0.02, p.z - Math.sin(p.yaw) * post);
+      flag.rotation.y = side > 0 ? facing : facing + Math.PI;
+    });
   }
 
   private placeLamps(): void {
@@ -456,6 +525,18 @@ export class RaceSystem extends createSystem({}) {
     this.board.needsUpdate = true;
   }
 
+  private drawBand(): void {
+    const { ctx } = this;
+    const [w, h] = BOARD;
+    const across = Math.floor((w - 32) / BAND);
+    for (let row = 0; row < BAND_ROWS; row++) {
+      for (let i = 0; i < across; i++) {
+        ctx.fillStyle = (row + i) % 2 ? '#f2efe6' : '#050608';
+        ctx.fillRect(16 + i * BAND, h - 16 - (row + 1) * BAND, BAND, BAND);
+      }
+    }
+  }
+
   private drawBoard(): void {
     const { ctx, news } = this;
     const [w, h] = BOARD;
@@ -469,6 +550,7 @@ export class RaceSystem extends createSystem({}) {
       this.drawBuilding();
       return;
     }
+    if (this.flags.meshes[0].visible) this.drawBand();
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffb43c';
     ctx.font = '800 54px sans-serif';
