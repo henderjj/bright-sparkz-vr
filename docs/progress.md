@@ -24,6 +24,9 @@ The first headset test (28 December 2026, the simple loop with one car) found th
 ### Ideas for later
 
 - **Night mode:** the room lights go down and the Le Mans style cars' headlamps light up the track ahead of them, with glowing tail lamps. It needs a cheap way to light the track from two moving cars, such as a patch of light drawn on the track ahead of each car as the sparks' glow is, to hold the frame rate.
+- **A bigger room, with you in the middle of the table:** the table goes all round you, so every part of the track is within reach by turning rather than walking. It needs a table with a hole to stand in, a larger room, and a second look at the jump spots, the parts rack and where the opponent stands.
+- **Large four-lane courses for four players:** two cars race at most today. It needs four-lane track parts and lane changers between them, a lobby and voice for four (it connects two players now), a colour and place at the table for each, and new limits for the frame rate.
+- **Barriers on track sections:** crash barriers to add to the edge of any piece while building, saved and shared with the track. Decide whether they are only for looks or also keep a sliding car on the table.
 
 ### How the first release was built
 
