@@ -48,9 +48,9 @@ export function chooseTrack(index: number): void {
   active?.ask(String(index + 1));
 }
 
-/** Put the track with this share code on the table; a guest asks the host to. */
-export function chooseCode(code: string, title = ''): void {
-  active?.ask(code, title);
+/** Put the track with this share code on the table; a guest asks the host to. `fresh`: it wasn't made from the one there now. */
+export function chooseCode(code: string, title = '', fresh = false): void {
+  active?.ask(code, title, fresh);
 }
 
 /** The track on the table was saved under this name: tell the opponent too, if it is this page's to say. */
@@ -78,10 +78,10 @@ export class TrackSystem extends createSystem({}) {
     if (!this.use(settings.track, settings.title)) this.use('1');
 
     netLink.events.set('course', (e) => {
-      if (!netLink.isHost && typeof e.track === 'string') this.use(e.track, titleIn(e));
+      if (!netLink.isHost && typeof e.track === 'string') this.use(e.track, titleIn(e), e.fresh === true);
     });
     netLink.events.set('course-ask', (e) => {
-      if (netLink.isHost && typeof e.track === 'string') this.choose(e.track, titleIn(e));
+      if (netLink.isHost && typeof e.track === 'string') this.choose(e.track, titleIn(e), e.fresh === true);
     });
     netLink.events.set('course-name', (e) => {
       if (netLink.isHost || course.ready >= 0) return;
@@ -129,17 +129,17 @@ export class TrackSystem extends createSystem({}) {
     if (this.session && netLink.isHost) this.send();
   }
 
-  ask(track: string, title = ''): void {
-    if (netLink.connected && !netLink.isHost) netLink.sendEvent({ t: 'course-ask', track, title } as { t: string });
-    else this.choose(track, title);
+  ask(track: string, title = '', fresh = false): void {
+    if (netLink.connected && !netLink.isHost) netLink.sendEvent({ t: 'course-ask', track, title, fresh } as { t: string });
+    else this.choose(track, title, fresh);
   }
 
   /** As the host (or alone): use this track, keep it for next time, and tell the guest. */
-  private choose(track: string, title: string): void {
-    if (!this.use(track, title)) return;
+  private choose(track: string, title: string, fresh: boolean): void {
+    if (!this.use(track, title, fresh)) return;
     settings.track = track;
     saveSettings({ track: track === '1' ? null : track, title: course.title || null });
-    this.send();
+    this.send(fresh);
   }
 
   /** The track stays as it is, under another name: the cars drive on. A guest's name for it is their own. */
@@ -157,15 +157,14 @@ export class TrackSystem extends createSystem({}) {
     course.name = course.title || 'Your track';
   }
 
-  private send(): void {
-    if (netLink.connected)
-      netLink.sendEvent({ t: 'course', track: course.ready >= 0 ? String(course.ready + 1) : course.code, title: course.title } as {
-        t: string;
-      });
+  private send(fresh = false): void {
+    if (!netLink.connected) return;
+    const track = course.ready >= 0 ? String(course.ready + 1) : course.code;
+    netLink.sendEvent({ t: 'course', track, title: course.title, fresh } as { t: string });
   }
 
   /** Lay the track named by `wanted` (1 to 6, or a share code). Returns false if it isn't a track that can be raced. */
-  private use(wanted: string, title = ''): boolean {
+  private use(wanted: string, title = '', fresh = false): boolean {
     const index = /^[1-9]$/.test(wanted) ? Number(wanted) - 1 : -1;
     if (index >= READY_TRACKS.length) return false;
     const sections = index >= 0 ? layReady(index) : decodeLayout(wanted);
@@ -178,7 +177,7 @@ export class TrackSystem extends createSystem({}) {
     course.track = track;
     course.code = encodeLayout(sections);
     course.ready = index;
-    course.from = title ? '' : course.title || course.from;
+    course.from = title || fresh ? '' : course.title || course.from;
     this.call(index >= 0 ? '' : title);
     if (index >= 0) {
       course.name = READY_TRACKS[index].name;

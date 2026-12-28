@@ -360,6 +360,8 @@ export class RaceSystem extends createSystem({}) {
   // --- Lights and boards ----------------------------------------------------
 
   private drawLamps(now: number): void {
+    // They hang on the raced track's gantry. While building, that may be moved or gone, and the one being built has unlit lamps of its own.
+    this.lamps.visible = !building.on;
     if (this.lampCourse !== course.version) {
       this.lampCourse = course.version;
       this.placeLamps();

@@ -1116,6 +1116,27 @@ async function main() {
   home();
   squeeze('controller-right', 0);
   await sleep(500);
+  // A new layout starts from an empty table, with nothing of the old track's gantry left, and cancelling brings that back.
+  evalInApp("(window.__build.ask('cancel'), true)");
+  await sleep(500);
+  const lights = () => evalInApp("window.__debug.world.scene.getObjectByName('Start Lights').visible");
+  const litBefore = lights();
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'tab-track'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-track-page.png'], {});
+  await rayClick(elementPosition('menu-panel', 'build-new'));
+  const empty = await waitFor('the empty table', () => evalInApp('window.__build.on') && built().count === 0 && !lights(), 5000, 200).catch(
+    () => false,
+  );
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-new-layout.png'], {});
+  evalInApp("(window.__build.ask('cancel'), true)");
+  await sleep(500);
+  const after = { lights: lights(), sections: evalInApp('window.__track.sections') };
+  check(
+    'New layout starts from an empty table with no start lights left behind, and the old track comes back',
+    litBefore && empty === true && after.lights && after.sections === whole.count,
+    `lights ${litBefore}, empty ${empty}, then ${after.sections} sections, lights ${after.lights}`,
+  );
   // With part of the track gone, a sign offers to finish the loop: point at it and pull the trigger.
   evalInApp("(window.__build.ask('cancel'), window.__build.ask('start'), true)");
   await sleep(500);

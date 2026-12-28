@@ -11,7 +11,7 @@ import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelUi } from './panel-ui.js';
-import { buildStep, cancelBuilding, finishBuilding, startBuilding } from './editor-system.js';
+import { buildStep, cancelBuilding, finishBuilding, startBuilding, startNewLayout } from './editor-system.js';
 import { building } from './build-state.js';
 import { netLink } from './net-system.js';
 import { clearRecord } from './trial-system.js';
@@ -229,6 +229,10 @@ export class GameMenuSystem extends createSystem({}) {
     ui.on('build-start', () => {
       this.setOpen(false);
       startBuilding();
+    });
+    ui.on('build-new', () => {
+      this.setOpen(false);
+      startNewLayout();
     });
     for (const step of ['undo', 'redo', 'close', 'clear'] as const) ui.on(`build-${step}`, () => buildStep(step));
     ui.on('build-finish', () => {

@@ -1088,6 +1088,29 @@ async function buildChecks(host, guest) {
     named !== null && emptied === 'Your tracks' && back !== null,
     `named ${named !== null}, after deleting "${emptied}", after importing "${await count()}"`,
   );
+  // A new layout is a track of its own: neither page offers to save it over the one that was there.
+  const ours = await host.page.evaluate(() => window.__track.code);
+  await host.page.evaluate(() => window.__track.choose('2'));
+  const bowl = (await until('the bowl', (h, g) => h.name === 'Speed Bowl' && g.name === 'Speed Bowl'))?.g.track;
+  await host.page.evaluate((code) => window.__track.choose(code, 'Ours'), ours);
+  await until('ours again', (h, g) => h.name === 'Ours' && g.name === 'Ours');
+  await guest.page.evaluate(() => window.__build.ask('new'));
+  const blank = await until('both on an empty table', (h, g) => h.on && g.on && h.ids === '' && g.ids === '');
+  await guest.page.evaluate((code) => window.__build.lay(code), bowl);
+  await until('the new layout', (h, g) => h.ids !== '' && h.ids === g.ids);
+  await guest.page.evaluate(() => window.__build.ask('finish'));
+  const fresh = await until('the new track', (h, g) => !h.on && !g.on && h.track === bowl && g.track === bowl);
+  const names = [];
+  for (const p of [host, guest]) {
+    await press(p, 'tab-track', 'track-save');
+    names.push(await p.page.evaluate(() => window.__gameMenu.text('name-value')));
+    await press(p, 'name-cancel');
+  }
+  check(
+    'A new layout starts from an empty table for both, and is offered a name of its own',
+    blank !== null && fresh !== null && names.every((n) => n && !n.startsWith('Ours')),
+    `empty ${blank !== null}, raced ${fresh !== null}, names offered ${names.join(', ')}`,
+  );
   for (const p of [host, guest]) await p.page.evaluate(() => window.__gameMenu.toggle(false));
   await host.page.evaluate(() => window.__track.choose('1'));
   await until('the oval', (h, g) => g.name === 'Oval');
