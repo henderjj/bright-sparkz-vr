@@ -275,7 +275,13 @@ function peakVoiceLevel(page, ms) {
   );
 }
 
-/** `fetches`: pick up a block of the other player's that has fallen too (the practice opponent never does, so one missed catch would end the throwing). */
+/**
+ * `fetches`: act more like a person, for the practice opponent, whose throws
+ * leave up to a frame late on a slow page, and can pass between two frames.
+ * Reach for a block once it is flying, as the opponent does (up to REACH m),
+ * and pick up one of theirs that has fallen (the opponent never does, so one
+ * missed catch would end the throwing).
+ */
 const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
   let rnd = seed;
   const random = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
@@ -286,7 +292,10 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const FLIGHT = 0.5,
     SWING_MS = 250,
-    WINDUP_MS = 300;
+    WINDUP_MS = 300,
+    REACH = 0.25,
+    HAND_SPEED = 4;
+  let last = performance.now();
   const endAt = performance.now() + durationMs;
   const s = {
     phase: 'ready',
@@ -344,10 +353,12 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     const o = T.objects()[0];
     const held = o.heldBy === 'right';
     const t = now - s.since;
+    const dt = (now - last) / 1000;
+    last = now;
     if (s.phase === 'ready') {
       if (held) {
         set('holding');
-      } else if (o.remote && o.speed > 1.5 && !o.remoteHeld && dist(o.pos, s.hand) < 0.6) {
+      } else if (o.remote && o.speed > 1.5 && !o.remoteHeld && (fetches || dist(o.pos, s.hand) < 0.6)) {
         s.squeeze = true;
         set('catching');
       } else if (o.owner === me && !o.remote && o.speed < 0.2 && t > 1500 && now < endAt) {
@@ -374,10 +385,15 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
         s.catches++;
         s.pendingCatch = true;
         set('holding');
-      } else if (t > 700) {
+      } else if (t > (fetches ? 1000 : 700)) {
         s.misses++;
         s.squeeze = false;
         set('ready');
+      } else if (fetches) {
+        const step = Math.min(1, (HAND_SPEED * dt) / (dist(o.pos, s.hand) || 1));
+        const to = s.hand.map((v, i) => v + (o.pos[i] - v) * step);
+        const out = Math.max(1, dist(to, mine) / REACH);
+        s.hand = to.map((v, i) => mine[i] + (v - mine[i]) / out);
       }
     } else if (s.phase === 'holding') {
       if (!held) {
