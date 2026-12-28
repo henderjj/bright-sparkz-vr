@@ -138,6 +138,10 @@ let active: EditorSystem | null = null;
 export function startBuilding(): void {
   active?.ask('start');
 }
+/** Start building on an empty table. */
+export function startNewLayout(): void {
+  active?.ask('new');
+}
 /** Race on what has been built, if it can be raced. */
 export function finishBuilding(): void {
   active?.ask('finish');
@@ -150,8 +154,8 @@ export function buildStep(what: 'undo' | 'redo' | 'close' | 'clear'): void {
   active?.ask(what);
 }
 
-type Ask = 'start' | 'finish' | 'cancel' | 'undo' | 'redo' | 'close' | 'clear';
-const ASKS: readonly string[] = ['start', 'finish', 'cancel', 'undo', 'redo', 'close', 'clear'];
+type Ask = 'start' | 'new' | 'finish' | 'cancel' | 'undo' | 'redo' | 'close' | 'clear';
+const ASKS: readonly string[] = ['start', 'new', 'finish', 'cancel', 'undo', 'redo', 'close', 'clear'];
 
 /**
  * Building a track together on the table (docs/course-editor.md). The host's
@@ -182,6 +186,8 @@ export class EditorSystem extends createSystem({}) {
   private heldMeshes!: Record<Side, Mesh>;
   private heldGhosts!: Record<Side, Mesh>;
   private remote!: Record<Side, { mesh: Mesh; buffer: ObjectBuffer }>;
+  /** Begun from an empty table, so what comes of it is a track of its own. */
+  private fresh = false;
   private dirty = false;
   private nextId = 1000;
   private session = '';
@@ -299,9 +305,10 @@ export class EditorSystem extends createSystem({}) {
       netLink.sendEvent({ t: 'build-ask', what } as { t: string });
       return;
     }
-    if (what === 'start') {
+    if (what === 'start' || what === 'new') {
       if (building.on) return;
-      this.builder.start(course.sections);
+      this.fresh = what === 'new';
+      this.builder.start(this.fresh ? [] : course.sections);
       this.setOn(true);
       this.publish();
     } else if (!building.on) return;
@@ -338,7 +345,7 @@ export class EditorSystem extends createSystem({}) {
     this.setOn(false);
     this.publish();
     // Nothing changed after all: it is still the track of that name.
-    chooseCode(code, code === course.code ? course.title : '');
+    chooseCode(code, code === course.code ? course.title : '', this.fresh);
   }
 
   private say(hint: string): void {
@@ -845,7 +852,13 @@ export class EditorSystem extends createSystem({}) {
 
   private addQuick(side: Side): void {
     const end = this.ends[this.end];
-    if (!end) return;
+    if (!end) {
+      // Without a headset no part can be carried from the rack, so an empty table gets its gantry this way.
+      if (this.builder.sections.length === 0) {
+        this.change({ take: [], put: [newSection('start', this.newId(), TABLE.x, TABLE.z + TABLE.depth / 4)] });
+      }
+      return;
+    }
     if (!this.quickFits) {
       this.pulse(side, 1, 120);
       return;

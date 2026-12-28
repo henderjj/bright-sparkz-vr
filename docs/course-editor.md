@@ -1,6 +1,6 @@
 # Building a track
 
-Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table. The parts a track needs most of are in the middle of the rack, straights to the left and bends to the right; the rarer ones are towards the ends.
+Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table. The parts a track needs most of are in the middle of the rack, straights to the left and bends to the right; the rarer ones are towards the ends. **New layout** does the same with an empty table. The track that was there stays as it is: **Put the old track back** returns it, and a new layout is saved under a name of its own.
 
 ## What the player does
 
@@ -21,7 +21,7 @@ Players build on the same table they race on, at real size, both at once. **Chan
 
 A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why. Once the loop is ready to race the boards show its length, a lap time and how much longer one lane is.
 
-Without a headset, Tab picks an open end, left and right change the piece, Enter adds it, Backspace undoes and C closes the loop.
+Without a headset, Tab picks an open end, left and right change the piece, Enter adds it (or lays the start gantry on an empty table), Backspace undoes and C closes the loop.
 
 ## Getting the ends to meet
 
@@ -70,7 +70,7 @@ The practice opponent adds one piece about eight seconds after each change you m
 
 1. Menu, **Track**, **Change it**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack, and whether the parts you want most are in the middle.
 2. Pull a section off and click it back on. Then move the whole track with grip and trigger together.
-3. **Clear the table** and build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
+3. Go back to the menu's **Track** page, press **Put the old track back**, then **New layout**: the table should be empty, with no start lights left hanging. Take a part from the rack, then build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
 4. Bank a bend and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
 5. **Race on it**, then **Save it** under a name.
 6. With a second player, both pull at the same section. One of you should get it.

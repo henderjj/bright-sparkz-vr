@@ -423,6 +423,7 @@
     </div>
     <div class="tabs">
       <Button id="build-start" class="choice" size="sm" variant="primary">Change it</Button>
+      <Button id="build-new" class="choice" size="sm" variant="secondary">New layout</Button>
       <Button id="track-save" class="choice" size="sm" variant="secondary">Save it</Button>
       <Button id="track-link" class="choice" size="sm" variant="secondary">Copy a link</Button>
     </div>
