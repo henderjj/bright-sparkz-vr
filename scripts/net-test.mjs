@@ -1052,6 +1052,13 @@ async function raceChecks(host, guest) {
     home.every(parked) && flags.every((f) => f.out && f.cars.every(Boolean)),
     `host ${where(home[0])}, guest ${where(home[1])}`,
   );
+  // Let go and pull again: still nobody can drive.
+  for (const throttle of [0, 1]) {
+    await Promise.all([host, guest].map((p) => p.page.evaluate((t) => window.__car.drive(t), throttle)));
+    await host.page.waitForTimeout(1500);
+  }
+  const after = await bothSee(host, guest);
+  check('Once the race is over neither trigger drives', after.every(parked), `host ${where(after[0])}, guest ${where(after[1])}`);
   await Promise.all([host.page.evaluate(() => window.__car.drive(null)), guest.page.evaluate(() => window.__car.drive(null))]);
   await host.page.evaluate(() => {
     const m = window.__gameMenu;
