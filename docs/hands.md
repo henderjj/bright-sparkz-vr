@@ -32,7 +32,7 @@ Each hand has three finger groups, each with a curl from 0 (open) to 1 (closed),
 
 - **Index finger:** 0.12 when the trigger is not touched (lifted off, so it points), 0.4 when resting on it, rising to 1 with the trigger's pull. A pulled trigger counts as touched.
 - **Middle, ring and little fingers:** the grip's pull, from a relaxed 0.1 to 1.
-- **Thumb:** down on the controller when the thumbstick, either face button or the thumb rest is touched; lifted and straight when none is.
+- **Thumb:** down on the controller when the thumbstick, either face button or the thumb rest is touched; lifted and straight when none is. Down, it rests beside open fingers and lies across the outside of closed ones, and it lifts a little to let the index fingertip pass under it. `test/hand-pose.test.ts` measures that no pose puts thumb and fingers more than 1 mm into each other.
 
 That gives the named poses for free: a flat hand (nothing held), a fist (grip and trigger pulled, thumb down), pointing (grip pulled, finger off the trigger) and a thumbs-up (grip pulled, thumb lifted). With tracked hands, the same three curls come from the joints: each finger's straightness as `src/sim/hand-grip.ts` measures it for fist grips (spike S9; 0.97 straight to 0.45 curled), and the thumb from its tip's distance to the index knuckle (7 cm lifted to 3.5 cm tucked in), so one hand model serves both.
 
