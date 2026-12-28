@@ -273,6 +273,26 @@ describe('the hand controller', () => {
     expect(reach(0.5, true)).toBeCloseTo(0.5);
   });
 
+  it('lies in the hand as the real VR controller does', () => {
+    // How a Quest 3 controller points in a right hand's grip space (IWER's
+    // measured offset between the two), and its handle, which runs along -Z.
+    const points = new Vector3(-0.122, -0.702, -0.702).normalize();
+    const handle = new Vector3(0, 0, -1);
+    const [, low] = BODY_SHAPE.outline;
+    const high = BODY_SHAPE.outline[4];
+    for (const side of ['left', 'right'] as const) {
+      const mirror = new Vector3(side === 'left' ? -1 : 1, 1, 1);
+      const throttle = new Throttle(0x2f6db3, side);
+      throttle.hold(new Vector3(), new Quaternion(), 0);
+      const drawn = (v: Vector3) => v.normalize().applyQuaternion(throttle.mesh.quaternion);
+      const degrees = (a: Vector3, b: Vector3) => (a.angleTo(b) * 180) / Math.PI;
+      expect(degrees(drawn(new Vector3(0, 0, -1)), points.clone().multiply(mirror))).toBeLessThan(8);
+      expect(degrees(drawn(new Vector3(0, high[1] - low[1], low[0] - high[0])), handle.clone().multiply(mirror))).toBeLessThan(20);
+      // Its middle is in the middle of the real grip.
+      expect(throttle.mesh.position.length()).toBeLessThan(0.02);
+    }
+  });
+
   // Skin gives a little, so it may sink this far into the plastic, m.
   const GIVE = 0.0015;
   const TOUCHING = 0.002;

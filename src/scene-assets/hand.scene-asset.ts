@@ -87,22 +87,22 @@ const THUMB_MAKES_WAY = 0.25;
  * test/hand-pose.test.ts measures the overlap.
  */
 const ROUND_CONTROLLER: readonly Vec3[] = [
-  [-0.977, 0.12, 0],
-  [-1.341, 0, 0],
-  [-0.652, 0, 0],
-  [-0.96, 0.04, 0],
-  [-1.264, 0, 0],
-  [-0.68, 0, 0],
-  [-0.658, 0.09, 0],
-  [-1.21, 0, 0],
-  [-0.692, 0, 0],
-  [0.08, 0.25, 0.553],
-  [-0.48, 0, 0],
-  [-0.191, 0, 0],
+  [-1.199, 0.12, 0],
+  [-1.275, 0, 0],
+  [-0.893, 0, 0],
+  [-1.337, 0.069, 0],
+  [-1.111, 0, 0],
+  [-0.844, 0, 0],
+  [-1.383, 0.175, 0],
+  [-0.921, 0, 0],
+  [-0.781, 0, 0],
+  [0.451, 0.174, 0.212],
+  [-0.628, 0, 0],
+  [-0.7, 0, 0],
 ];
 /** The index finger's bends on the trigger: lifted clear of it, resting on it and pulled right in, rad. */
-const ON_TRIGGER = { lifted: [-0.3, -0.35, -0.2], resting: [-0.605, -0.595, -0.369], pulled: [-0.51, -1.076, -0.649] } as const;
-const INDEX_GATHER = -0.041;
+const ON_TRIGGER = { lifted: [-0.3, -0.35, -0.2], resting: [-0.059, -1.034, -0.56], pulled: [-0.128, -1.388, -0.727] } as const;
+const INDEX_GATHER = 0.037;
 
 /**
  * Where a right wrist sits in its controller's grip space, from IWSDK's
