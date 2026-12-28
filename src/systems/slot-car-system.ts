@@ -63,7 +63,7 @@ import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
 import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
-import { raceInfo } from './race-info.js';
+import { gridWait, raceInfo } from './race-info.js';
 import { course } from './track-system.js';
 import { worldPointer } from './world-pointer.js';
 
@@ -711,7 +711,13 @@ export class SlotCarSystem extends createSystem({}) {
   /** Ask to cross over at the next lane changer, or think better of it. */
   private toggleChange(): void {
     const mine = this.cars[this.me];
-    if (building.on || !settings.laneButton || mine.place !== 'slot' || !course.track.crossings.some((c) => c.from === mine.car.path.id))
+    if (
+      building.on ||
+      gridWait(performance.now()) ||
+      !settings.laneButton ||
+      mine.place !== 'slot' ||
+      !course.track.crossings.some((c) => c.from === mine.car.path.id)
+    )
       return;
     mine.car.change = !mine.car.change;
     this.pulse(settings.throttleHand, 0.3, 25);
@@ -737,9 +743,9 @@ export class SlotCarSystem extends createSystem({}) {
     return throttle;
   }
 
-  /** The race's say: no power on the grid for a computer car, after a jump start, or while the opponent is away. */
+  /** The race's say: no power before the first light, on the grid for a computer car, after a jump start, or while the opponent is away. */
   private powered(c: FleetCar, now: number, computer: boolean): boolean {
-    if (raceInfo.held || now < raceInfo.cutUntil[c.id]) return false;
+    if (raceInfo.held || gridWait(now) || now < raceInfo.cutUntil[c.id]) return false;
     // A computer driver takes a moment to react.
     return !(computer && raceInfo.phase !== 'open' && now < raceInfo.goAt + 230);
   }

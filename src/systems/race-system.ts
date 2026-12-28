@@ -25,8 +25,9 @@ import { ROOM, TABLE } from '../sim/play-area.js';
 import { lapTime, LIGHTS, MAX_CARS, Race, type RacePhase } from '../sim/race.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS } from '../sim/track.js';
 import { building } from './build-state.js';
+import { drawSignBackground } from './floating-sign.js';
 import { playerLook, netLink } from './net-system.js';
-import { raceInfo } from './race-info.js';
+import { gridWait, raceInfo } from './race-info.js';
 import { SlotCarSystem } from './slot-car-system.js';
 import { trial } from './trial-system.js';
 import { course } from './track-system.js';
@@ -44,6 +45,10 @@ const BAND = 32;
 const BAND_ROWS = 3;
 /** The finish flags take this long to come up, s. */
 const FLAGS_UP = 0.4;
+/** The sign over the gantry before the first light, px and m, and its lower edge above the gantry's top, m. */
+const READY = [512, 192] as const;
+const READY_WIDTH = 0.32;
+const READY_ABOVE = 0.03;
 
 /** One car's line on the board, as the host sends it. */
 interface Line {
@@ -123,6 +128,9 @@ export class RaceSystem extends createSystem({}) {
   private board!: CanvasTexture;
   private ctx!: CanvasRenderingContext2D;
   private drawnAt = 0;
+  private ready!: Mesh;
+  private readyCtx!: CanvasRenderingContext2D;
+  private readyMap!: CanvasTexture;
   private flags = new FinishFlags();
   /** How long the flags have been out, s; less than 0 while they are away. */
   private flagsFor = -1;
@@ -146,6 +154,7 @@ export class RaceSystem extends createSystem({}) {
     for (let i = 0; i < LIGHTS; i++) this.lamps.setColorAt(i, LAMP_OFF);
     this.world.createTransformEntity(this.lamps);
     this.createBoards();
+    this.createReady();
     for (const flag of this.flags.meshes) {
       flag.visible = false;
       this.world.createTransformEntity(flag);
@@ -216,6 +225,10 @@ export class RaceSystem extends createSystem({}) {
       },
       /** Milliseconds until the lights go out (negative: since). */
       goIn: () => raceInfo.goAt - performance.now(),
+      /** On the grid with no power, the sign up and the first light still to come. */
+      get waiting() {
+        return self.ready.visible && gridWait(performance.now());
+      },
       /** The chequered flags are out, and which cars they are out for. */
       get flags() {
         return { out: self.flags.meshes[0].visible, cars: [...raceInfo.flagged] };
@@ -247,6 +260,7 @@ export class RaceSystem extends createSystem({}) {
     raceInfo.held = opponentPresence.paused && raceInfo.phase !== 'open';
     if (netLink.isHost) this.judge(now, delta);
     this.drawLamps(now);
+    this.drawReady(now);
     this.drawFlags(delta);
     if (this.stale && now - this.drawnAt > BOARD_EVERY) {
       this.stale = false;
@@ -293,8 +307,12 @@ export class RaceSystem extends createSystem({}) {
     race.rules.halves = settings.halves && settings.laps % 2 === 0;
     race.open();
     this.onGrid();
-    race.start(performance.now() / 1000);
-    console.info(`[Race] ${settings.laps} laps, lights on`);
+    const now = performance.now();
+    race.start(now / 1000);
+    // At once, here and to the guest: a frame later, a car would have had power for that frame and roll off the grid.
+    this.publish();
+    this.tell(now);
+    console.info(`[Race] ${settings.laps} laps, get ready`);
   }
 
   /** Every car has just been put on the grid: count from there. */
@@ -330,14 +348,20 @@ export class RaceSystem extends createSystem({}) {
       this.onGrid();
       race.start(s);
     }
+    this.publish();
+    if (race.version === this.seenVersion && !(netLink.connected && now - this.toldAt > 2000)) return;
+    this.seenVersion = race.version;
+    this.tell(now);
+  }
+
+  /** What the race allows each car, for the systems that drive them. */
+  private publish(): void {
+    const { race } = this;
     raceInfo.phase = race.phase;
     raceInfo.goAt = race.goAt * 1000;
     raceInfo.lightsFrom = race.lightsFrom * 1000;
     for (let i = 0; i < MAX_CARS; i++) raceInfo.cutUntil[i] = race.cars[i].cutUntil * 1000;
     for (let i = 0; i < MAX_CARS; i++) raceInfo.flagged[i] = race.flagged(i);
-    if (race.version === this.seenVersion && !(netLink.connected && now - this.toldAt > 2000)) return;
-    this.seenVersion = race.version;
-    this.tell(now);
   }
 
   private tell(now: number): void {
@@ -412,6 +436,53 @@ export class RaceSystem extends createSystem({}) {
     this.lamps.instanceColor!.needsUpdate = true;
   }
 
+  private createReady(): void {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = READY;
+    this.readyCtx = canvas.getContext('2d')!;
+    this.readyMap = new CanvasTexture(canvas);
+    this.readyMap.colorSpace = SRGBColorSpace;
+    const height = (READY_WIDTH * READY[1]) / READY[0];
+    this.ready = new Mesh(
+      new PlaneGeometry(READY_WIDTH, height).translate(0, height / 2, 0),
+      new MeshBasicMaterial({ map: this.readyMap, toneMapped: false }),
+    );
+    this.ready.name = 'Get Ready Sign';
+    this.ready.visible = false;
+    this.world.createTransformEntity(this.ready);
+  }
+
+  /** "Get ready" stands over the gantry, facing the player, until the first light comes on. */
+  private drawReady(now: number): void {
+    const show = gridWait(now) && !building.on;
+    if (show === this.ready.visible) return;
+    this.ready.visible = show;
+    this.stale = true;
+    if (!show) return;
+    const p = course.track.centre.at(LINE_AT, this.point);
+    this.ready.position.set(p.x, TABLE.height + p.y + GANTRY_TOP + READY_ABOVE, p.z);
+    this.ready.rotation.y = this.facing(p.x, p.z);
+    const { news, readyCtx: ctx } = this;
+    const [w, h] = READY;
+    drawSignBackground(ctx, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffb43c';
+    ctx.font = '800 84px sans-serif';
+    ctx.fillText('Get ready', w / 2, 74, w - 40);
+    ctx.fillStyle = '#f2efe6';
+    ctx.font = '600 46px sans-serif';
+    ctx.fillText(news.half ? 'Second half, lanes swapped' : `Race: ${news.laps} laps`, w / 2, 146, w - 40);
+    this.readyMap.needsUpdate = true;
+  }
+
+  /** The turn that faces something at `x`, `z` towards where the player is now. */
+  private facing(x: number, z: number): number {
+    const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    (immersive ? this.player.head : this.camera).getWorldPosition(this.eye);
+    return Math.atan2(this.eye.x - x, this.eye.z - z);
+  }
+
   /** The chequered flags fly on the gantry's posts from the winner's finish until the next start. */
   private drawFlags(delta: number): void {
     let out = false;
@@ -433,10 +504,8 @@ export class RaceSystem extends createSystem({}) {
 
   /** One on each post, streaming outwards and turned broadside to where the player is as they come up. */
   private placeFlags(): void {
-    const immersive = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
-    (immersive ? this.player.head : this.camera).getWorldPosition(this.eye);
     const p = course.track.centre.at(LINE_AT, this.point);
-    const facing = Math.atan2(this.eye.x - p.x, this.eye.z - p.z);
+    const facing = this.facing(p.x, p.z);
     // The post on the player's right streams to their right (across the track is (cos yaw, -sin yaw), and their right (cos facing, -sin facing)).
     const across = Math.cos(p.yaw - facing) < 0 ? -1 : 1;
     this.flags.meshes.forEach((flag, i) => {
@@ -483,6 +552,7 @@ export class RaceSystem extends createSystem({}) {
     if (trial.on) return 'Time trial';
     if (news.phase === 'open') return course.name;
     const laps = `${news.laps} laps`;
+    if (this.ready.visible) return `Get ready: ${laps}`;
     if (news.phase === 'done') return `Finished: ${laps}`;
     return news.halves ? `${laps}, half ${news.half + 1} of 2` : laps;
   }

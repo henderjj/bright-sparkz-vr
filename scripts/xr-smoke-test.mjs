@@ -1272,7 +1272,36 @@ async function main() {
   ).catch(() => evalInApp('window.__car.all()'));
   // With the ray, so the menu shows the race's own rows.
   await rayClick(elementPosition('menu-panel', 'row-mode-1'));
-  evalInApp('(window.__race.start(), true)');
+  // The page watches the wait before the lights itself, with the trigger pulled for its first second, so a slow reply can't miss it.
+  evalInApp(`(() => {
+    const seen = (window.__early = { looks: 0, moved: 0, done: false });
+    window.__race.start();
+    const places = () => window.__car.all().map((c) => c.distance);
+    const from = places();
+    window.__car.drive(0.5);
+    let until = Infinity;
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (window.__race.waiting) {
+        if (until === Infinity) until = now + 1000;
+        seen.looks++;
+        seen.moved = Math.max(seen.moved, ...places().map((d, i) => Math.abs(d - from[i])));
+      } else if (until !== Infinity) until = 0;
+      if (now < until) return;
+      clearInterval(timer);
+      window.__car.drive(null);
+      seen.done = true;
+    }, 30);
+    return true;
+  })()`);
+  const early = await waitFor('the wait before the lights', () => evalInApp('window.__early.done && window.__early'), 10000).catch(() =>
+    evalInApp('window.__early'),
+  );
+  check(
+    'Before the first light of a race the trigger does nothing and no car moves',
+    early.looks > 0 && early.moved === 0,
+    JSON.stringify(early),
+  );
   await waitFor('the race', () => evalInApp('window.__race.phase') === 'racing', 15000).catch(() => null);
   const setOff = await waitFor('the computer car to set off', () => evalInApp('window.__car.all()[1]?.speed') > 0.2, 8000).catch(
     () => false,

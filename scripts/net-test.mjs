@@ -983,9 +983,36 @@ async function raceChecks(host, guest) {
   await host.page.evaluate(() => {
     window.__settings.laps = 2;
   });
+  // Each page watches for the wait before the lights itself and pulls its trigger then, so a slow page can't be read too late.
+  const triggers = Promise.all(
+    [host, guest].map((p) =>
+      p.page.evaluate(async () => {
+        const seen = { looks: 0, moved: 0 };
+        const pause = () => new Promise((r) => setTimeout(r, 30));
+        const give = performance.now() + 15000;
+        while (!window.__race.waiting && performance.now() < give) await pause();
+        const from = window.__car.state().distance;
+        const until = performance.now() + 1200;
+        window.__car.drive(0.5);
+        while (performance.now() < until) {
+          await pause();
+          if (!window.__race.waiting) break;
+          seen.looks++;
+          seen.moved = Math.max(seen.moved, Math.abs(window.__car.state().distance - from));
+        }
+        window.__car.drive(null);
+        return seen;
+      }),
+    ),
+  );
   await guest.page.evaluate(() => window.__race.start());
   await waitFor('the lights', async () => (await bothSee(host, guest))[1].phase === 'lights', 5000).catch(() => null);
-  await host.page.waitForTimeout(1200);
+  const early = await triggers;
+  check(
+    'Before the first light the trigger does nothing on either page',
+    early.every((e) => e.looks > 0 && e.moved === 0),
+    JSON.stringify(early),
+  );
   const [hL, gL] = await bothSee(host, guest);
   check(
     'The guest sets up a race, both start in different lanes, and the lights go out together',

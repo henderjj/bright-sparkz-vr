@@ -1,5 +1,5 @@
 import type { MagnetKind } from '../sim/slot-car.js';
-import { MAX_CARS, type RacePhase } from '../sim/race.js';
+import { LIGHT_EVERY, MAX_CARS, type RacePhase } from '../sim/race.js';
 
 /**
  * What the race allows each car this frame, kept by RaceSystem for the
@@ -9,7 +9,7 @@ export const raceInfo = {
   phase: 'open' as RacePhase,
   /** When the lights go (or went) out. */
   goAt: 0,
-  /** When the first light's second began. */
+  /** One light's time before the first comes on. */
   lightsFrom: 0,
   /** The magnet every car must have, or null for each player's own choice. */
   magnet: null as MagnetKind | null,
@@ -20,3 +20,8 @@ export const raceInfo = {
   /** Everything stands still: the opponent stepped away in a race. */
   held: false,
 };
+
+/** Everyone is on the grid and the first light is still to come: no car has power yet. */
+export function gridWait(now: number): boolean {
+  return raceInfo.phase === 'lights' && now < raceInfo.lightsFrom + LIGHT_EVERY * 1000;
+}
