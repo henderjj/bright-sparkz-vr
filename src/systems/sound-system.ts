@@ -6,32 +6,31 @@ import { createTrackPoint, LINE_AT } from '../sim/track.js';
 import { TABLE } from '../sim/play-area.js';
 import { audible, audioBus, moveListener, movePanner, placed, setSoundLevel, wakeAudio } from './audio-bus.js';
 import { raceInfo } from './race-info.js';
+import { CarVoice, noiseBuffer } from './car-voice.js';
 import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
 import { course } from './track-system.js';
 import { trial } from './trial-system.js';
 
-/** A motor's whine: Hz standing still under power, and more for each m/s. */
-const HUM = 85;
-const HZ_PER_SPEED = 135;
-const MOTOR_LOUDNESS = 0.055;
+/** How loud a car is beside the other sounds. */
+const CAR_LOUDNESS = 0.3;
 
 interface Motor {
-  high: OscillatorNode;
-  low: OscillatorNode;
-  tone: BiquadFilterNode;
-  gain: GainNode;
+  voice: CarVoice;
   panner: PannerNode;
+  /** The section of track its guide was on last. */
+  run: number;
 }
 
 /**
  * The race's sounds, all made here rather than loaded (docs/sounds.md): each
- * car's motor, wheels sliding, a clatter as a car comes off or two touch, the
+ * car running along (CarVoice), a clatter as a car comes off or two touch, the
  * click of a car going into a slot, the start lights, and a chime for a best
  * lap. The sparks' crackle is Crackle's.
  */
 export class SoundSystem extends createSystem({}) {
   private fleet: SlotCarSystem | undefined;
   private motors: Motor[] = [];
+  private running = { speed: 0, throttle: 0, slide: 0 };
   private noise: AudioBuffer | null = null;
   private crashes = new Int32Array(MAX_CARS);
   private slotted = new Uint8Array(MAX_CARS).fill(1);
@@ -66,7 +65,7 @@ export class SoundSystem extends createSystem({}) {
     );
     (window as unknown as { __sounds: unknown }).__sounds = {
       played: this.played,
-      motors: () => this.motors.map((m) => ({ hz: m.high.frequency.value, gain: m.gain.gain.value })),
+      motors: () => this.motors.map((m) => ({ hz: m.voice.hz, gain: m.voice.loudness })),
     };
   }
 
@@ -113,14 +112,22 @@ export class SoundSystem extends createSystem({}) {
     const motor = this.motors[id];
     if (!motor || !heard) return;
     const running = car.active && car.place === 'slot';
-    const speed = running ? car.car.speed : 0;
-    const hz = HUM + HZ_PER_SPEED * speed + 60 * car.throttle;
-    motor.high.frequency.setTargetAtTime(hz, t, 0.03);
-    motor.low.frequency.setTargetAtTime(hz * 0.502, t, 0.03);
-    motor.tone.frequency.setTargetAtTime(500 + 500 * speed + 1200 * car.throttle, t, 0.04);
-    const loud = running && (speed > 0.02 || car.throttle > 0) ? 0.25 + 0.45 * car.throttle + 0.08 * speed : 0;
-    motor.gain.gain.setTargetAtTime(Math.min(1, loud) * MOTOR_LOUDNESS, t, 0.03);
-    if (loud > 0) movePanner(motor.panner, car.pickup, t);
+    const { voice } = motor;
+    if (!running) {
+      voice.update(null, t);
+      return;
+    }
+    const slot = car.car;
+    this.running.speed = slot.speed;
+    this.running.throttle = car.throttle;
+    this.running.slide = slot.slide;
+    voice.update(this.running, t);
+    const run = slot.path.runAt(slot.distance);
+    if (run !== motor.run) {
+      if (motor.run >= 0) voice.joint(slot.speed, slot.spec.size.axle, t);
+      motor.run = run;
+    }
+    if (slot.speed > 0.02 || car.throttle > 0) movePanner(motor.panner, car.pickup, t);
   }
 
   /** A pip as each light comes on, and a longer, higher note as they go out. */
@@ -193,28 +200,14 @@ export class SoundSystem extends createSystem({}) {
 
   private build(bus: { ctx: AudioContext; out: GainNode }): void {
     const { ctx } = bus;
-    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = this.noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.noise = noiseBuffer(ctx);
     for (let id = 0; id < MAX_CARS; id++) {
-      const high = ctx.createOscillator();
-      high.type = 'sawtooth';
-      const low = ctx.createOscillator();
-      low.type = 'square';
-      const tone = ctx.createBiquadFilter();
-      tone.type = 'lowpass';
-      tone.Q.value = 2;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
       const panner = placed(bus);
-      high.connect(tone);
-      low.connect(tone);
-      tone.connect(gain).connect(panner);
+      const level = ctx.createGain();
+      level.gain.value = CAR_LOUDNESS;
+      level.connect(panner);
       // Each motor a little out of tune with the next, so two cars are heard as two.
-      high.detune.value = low.detune.value = id * 35;
-      high.start();
-      low.start();
-      this.motors.push({ high, low, tone, gain, panner });
+      this.motors.push({ voice: new CarVoice(ctx, this.noise, level, id * 35), panner, run: -1 });
     }
   }
 }

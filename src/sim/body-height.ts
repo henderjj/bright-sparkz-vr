@@ -8,7 +8,10 @@
  * Crouching still crouches, and the opponent sees the character's height
  * because poses are sent in scene space, offset included.
  *
- * - Your own height, standing (the default): no change, so the floor is where
+ * Whether they sit or stand is told by how high their eyes are as they start
+ * (`Posture`), taken as seated until measured, unless they have chosen.
+ *
+ * - Your own height, standing: no change, so the floor is where
  *   the player's real floor is. Only a floor set far too low (eyes measured
  *   above `MAX_OWN_EYE`) is pulled down to that.
  * - A chosen height: eyes at that height less `EYES_BELOW_TOP`, whatever the
@@ -46,10 +49,32 @@ const SMOOTH_SECONDS = 0.5;
 const MIN_HEAD = 0.6;
 const MAX_HEAD = 2.6;
 
-/** What the player chose: a character height in metres (0 for their own) and whether they sit. */
+/**
+ * Eyes above this stand, and below the other sit, m; between them, whichever
+ * was last so. A tall player on a chair is at about 1.35 m, and an adult whose
+ * standing eyes are lower than 1.4 m is taken as seated, which only lifts
+ * them the few centimetres to `SEATED_EYE`.
+ */
+export const STANDING_EYE = 1.4;
+export const SITTING_EYE = 1.3;
+
+/** What the player chose: a character height in metres (0 for their own) and whether they sit (null to go by how they start). */
 export interface BodyChoice {
   height: number;
-  seated: boolean;
+  seated: boolean | null;
+}
+
+/** Tells whether the player sits or stands, from their head's height. Seated until shown otherwise. */
+export class Posture {
+  seated = true;
+
+  /** Judge again by the smoothed head height `eye`, m. Returns true if they have just sat down or stood up. */
+  judge(eye: number): boolean {
+    const seated = eye > STANDING_EYE ? false : eye < SITTING_EYE ? true : this.seated;
+    if (seated === this.seated) return false;
+    this.seated = seated;
+    return true;
+  }
 }
 
 /** A choice's height kept in range; 0 (their own) stays 0. */
@@ -78,6 +103,11 @@ export class UprightEye {
     this.seconds = 0;
   }
 
+  /** Take the head's height now as upright, still counting the time since `reset`. */
+  restart(): void {
+    this.upright = this.smoothed;
+  }
+
   /** Add a head height (m, above the play-space floor) seen `dt` seconds after the last. */
   push(headY: number, dt: number): void {
     if (!(headY > MIN_HEAD && headY < MAX_HEAD)) {
@@ -92,7 +122,7 @@ export class UprightEye {
 }
 
 /** The eye height a choice asks for when upright, m, or null for "as measured" (own height, standing). */
-export function targetEyeHeight(choice: BodyChoice): number | null {
+export function targetEyeHeight(choice: { height: number; seated: boolean }): number | null {
   const height = clampCharacterHeight(choice.height);
   if (height > 0) {
     return height - EYES_BELOW_TOP;

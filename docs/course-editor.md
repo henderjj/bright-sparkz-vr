@@ -10,9 +10,9 @@ Players build on the same table they race on, at real size, both at once. **Chan
 | Join it on | Hold it near an open end. A green ghost shows how it will click on; let go |
 | Move a section | Squeeze the grip on it and pull it off. The rest stays put |
 | Move everything joined to it | The same, with the trigger held as well |
-| Turn it | Turn your hand, or push the right stick. A bend flips from left to right, a ramp from up to down |
+| Turn it | Turn your hand, or push the stick that snap turns you (the left, unless your throttle is on that hand). A bend flips from left to right, a ramp from up to down |
 | Throw it away | Let go anywhere off the table |
-| Add quickly | Point at a green plus. The right stick changes the piece, the trigger adds it |
+| Add quickly | Point at a green plus. The same stick changes the piece, the trigger adds it |
 | Bank a bend | Point at an R2 or R3 bend and press A (X on the left) |
 | Close the loop, undo, redo, clear | Buttons on the menu's Track page |
 | Finish | **Race on it**, or **Put the old track back** |

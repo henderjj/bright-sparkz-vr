@@ -11,12 +11,17 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Traditional and modern styles, with true-size sixties cars and a computer car of the player's own type ([cars-and-magnets.md](cars-and-magnets.md)); realistic hands, a trigger controller and racing helmets ([hands.md](hands.md)).
 - Any number of saved tracks, with names, layout pictures, links and backup files ([saved-tracks.md](saved-tracks.md)).
 - Two cars race at most, starting in different lanes. The first plan had four, with two computer cars.
+- After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound built from a real one's motor, gears and track noise ([sounds.md](sounds.md)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 
 ## Next
 
-A headset playtest of the first release, working through the lists under "Waiting on a headset check", then tuning from the notes. Holding 90 frames a second on a Quest 3 with two cars can only be measured there. After that the design's second and later stages.
+The first headset test (28 December 2026, the simple loop with one car) found the trigger, pulling yourself about, and the sparks' look and sound good, and a solid 90 and 120 frames a second. Two cars, the bigger tracks and racing an opponent are still to be tried: work through the lists under "Waiting on a headset check", then tune from the notes. Holding 90 frames a second on a Quest 3 with two cars can only be measured there. After that the design's second and later stages.
+
+### Ideas for later
+
+- **Night mode:** the room lights go down and the Le Mans style cars' headlamps light up the track ahead of them, with glowing tail lamps. It needs a cheap way to light the track from two moving cars, such as a patch of light drawn on the track ahead of each car as the sparks' glow is, to hold the frame rate.
 
 ### How the first release was built
 

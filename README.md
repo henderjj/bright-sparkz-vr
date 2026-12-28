@@ -49,7 +49,7 @@ To play two-player locally, run `npm run lobby` next to `npm run dev`, then open
 - **Changing lane:** press A before a blue section (X if the throttle is on the left).
 - **The car:** squeeze a grip near it to pick it up; over a slot near its ring, let go to drop it in.
 - **Building:** the menu's Track page, then see [docs/course-editor.md](docs/course-editor.md).
-- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The left thumbstick walks and the right snap turns 45°.
+- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The thumbstick on the hand without the throttle (the left, unless you swap) snap turns 45°, and the throttle hand's walks.
 - **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens it in front of you; Y or B closes it. On a PC page, M or the Game menu button. Nothing pauses while it is open.
 - **Perf HUD:** on the left wrist in VR, toggled with X; on a PC page, the box at the bottom right, toggled with H. It shows frame rate against the refresh rate, a frame-time graph, main-thread time, draw calls, triangles, network round trip, both players' browsers and headsets, and what each controller's sensors report. After leaving VR, CSV in the desktop HUD downloads one row per second.
 - **When the opponent can't play** (headset off, Meta button, headset asleep, network down, tab closed), a sign in front of you says why. A dropped connection reconnects by itself.
@@ -83,7 +83,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `halves` | 0 | `1` swaps lanes halfway |
 | `rivals` | 0 | Computer car when you are alone: 0 none, 1 one |
 | `skill` | medium | `easy`, `medium` or `hard` computer drivers |
-| `seated` | 0 | `1` plays seated (eyes raised to a standing height) |
+| `seated` | detect | `1` plays seated (eyes raised to a little under standing height), `0` standing; left out, the game goes by how high your eyes are as you start |
 | `height` | 0 | Character height in metres; 0 is your own |
 | `room` | | Lobby code to join on load, e.g. `room=KXQT` |
 | `lobby` | | Lobby URL (`wss://...`); defaults to the build's `VITE_LOBBY_URL`, else the page's own server |

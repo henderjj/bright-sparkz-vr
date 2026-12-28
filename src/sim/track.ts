@@ -196,10 +196,14 @@ export class Path {
     return s.u0 + ((distance - s.start) / s.length) * (s.u1 - s.u0);
   }
 
+  /** The number of the section at `distance`, from the start line's. */
+  runAt(distance: number): number {
+    return this.segments[this.segmentAt(this.wrap(distance))].run;
+  }
+
   /** The kind of section at `distance`. */
   kindAt(distance: number): SectionKind {
-    const d = this.wrap(distance);
-    return this.track.runs[this.segments[this.segmentAt(d)].run].kind;
+    return this.track.runs[this.runAt(distance)].kind;
   }
 }
 
