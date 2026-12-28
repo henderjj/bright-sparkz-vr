@@ -1207,7 +1207,7 @@ async function main() {
   evalInApp('(window.__car.drive(0.3), true)');
   const flagged = await waitFor('the chequered flags', () => evalInApp('window.__race.flags.out'), 60000).catch(() => false);
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-finish.png'], {});
-  const home = await waitFor(
+  const parkedCars = await waitFor(
     'both cars back at the start',
     () => {
       const all = evalInApp('window.__car.all()');
@@ -1217,8 +1217,8 @@ async function main() {
   ).catch(() => evalInApp('window.__car.all()'));
   check(
     'At the finish the flags come out and each car drives itself slowly back to the start',
-    flagged && home.every((c) => c.slowLap === 'home' && c.speed === 0 && c.progress > 0.2 && c.progress < 0.3),
-    home.map((c) => `${c.slowLap} at ${c.progress.toFixed(2)} m, lane ${c.lane}`).join(', '),
+    flagged && parkedCars.every((c) => c.slowLap === 'home' && c.speed === 0 && c.progress > 0.2 && c.progress < 0.3),
+    parkedCars.map((c) => `${c.slowLap} at ${c.progress.toFixed(2)} m, lane ${c.lane}`).join(', '),
   );
   evalInApp('(window.__car.drive(0), true)');
   const freed = await waitFor('the trigger to work again', () => evalInApp('window.__car.state().slowLap') === 'free', 5000).catch(
