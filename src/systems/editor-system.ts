@@ -983,6 +983,8 @@ export class EditorSystem extends createSystem({}) {
       const { x, z } = middleOf(section);
       p.labelAt.set(x, TABLE.height + (section.level + section.rise / 2) * LEVEL, z);
       if (p.kind === 'bend') {
+        // Clear of the dot, which may be anywhere on the bend.
+        p.labelAt.y += 0.04;
         const put = bankRun(sections, p.which)?.put ?? [];
         this.reshape(mark, put, 0, 0);
         p.title = SECTIONS[section.kind].label;
@@ -1003,8 +1005,10 @@ export class EditorSystem extends createSystem({}) {
     this.tellMenu();
   }
 
-  /** The offer to finish the loop lights up while a hand points at it, and stands back while one points at an end. */
+  /** The offer to finish the loop lights up while a hand points at it, and stands back while one points at an end or holds a section to put there. */
   private showAim(): void {
+    const free = !this.holds.left && !this.holds.right;
+    this.sign.visible = this.plan !== null && free;
     if (this.sign.visible) {
       // Its face stays turned to whoever is looking, wherever round the table they are.
       this.world.camera.getWorldPosition(this.to);
@@ -1015,7 +1019,7 @@ export class EditorSystem extends createSystem({}) {
     const aimed = left.kind === 'sign' || right.kind === 'sign';
     if (aimed !== this.offerAimed) this.lightOffer(aimed);
     // The piece on offer at an end would be lost among the ones that finish the loop.
-    if (!aimed) this.offer.visible = left.kind !== 'end' && right.kind !== 'end' && this.plan.off.length === 0;
+    if (!aimed) this.offer.visible = free && left.kind !== 'end' && right.kind !== 'end' && this.plan.off.length === 0;
   }
 
   /** The trigger does what the beam points at, for the hand that points. */

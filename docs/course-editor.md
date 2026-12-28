@@ -31,7 +31,7 @@ Without a headset, Tab picks an open end, left and right change the piece, Enter
 Two things help, both without opening the menu:
 
 - **Ends that nearly meet click together.** Each joint gives up to 4 mm, as plastic track's do, so the ends of a road of ten sections or more are eased together from up to 40 mm apart, if they face each other at the same level. It happens as the last section goes down, and undoing that section undoes it.
-- **A sign on the table offers to finish the loop.** From four sections on, the missing ones show faintly in gold with the sign above them. It turns to face you. Point at it to see them clearly, and pull the trigger to lay them. **Close the loop** in the menu does the same.
+- **A sign on the table offers to finish the loop.** From four sections on, the missing ones show faintly in gold with the sign above them. It turns to face you, and steps aside while you hold a section. Point at it to see them clearly, and pull the trigger to lay them. **Close the loop** in the menu does the same.
 
 The search uses straights and R1 to R3 bends, and ramps when the ends are at different heights. It prefers few and plain sections. When nothing fits between the ends, it takes up to four sections off each end first, and those show red while you point at the sign. It never takes off the gantry or a crossroads. A track with no gantry gets one, and a gantry without enough straight for the grid changes places with a straight that has enough, if there is one. With a track in two halves the sign says **Join these ends** first.
 
