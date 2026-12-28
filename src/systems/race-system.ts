@@ -14,7 +14,7 @@ import { adoptSettings, onSettingChange } from '../live-settings.js';
 import { opponentPresence } from '../net/opponent-presence.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { GANTRY_LAMPS } from '../scene-assets/track.scene-asset.js';
-import { type Settings, settings } from '../settings.js';
+import { type Settings, settings, turnHand } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { MAX_SECTIONS } from '../sim/layout.js';
 import { MAGNETS, type MagnetKind } from '../sim/slot-car.js';
@@ -449,6 +449,7 @@ export class RaceSystem extends createSystem({}) {
     }
     ctx.fillStyle = '#cfd5dc';
     ctx.font = '500 34px sans-serif';
+    ctx.fillText(`Push the ${turnHand()} stick forward to jump round the table`, 44, 398, w - 88);
     ctx.fillText(hint || 'Take parts from the rack, or point at a green plus', 44, 448, w - 88);
     this.board.needsUpdate = true;
   }

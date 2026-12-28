@@ -11,7 +11,7 @@
  *     (flat, fist, point, thumbs-up);
  *  1b. walks with the thumbstick from off the room's centre and checks the
  *     head stops at the table and the wall, then snap turns about the head,
- *     and pulls the player along by the grip;
+ *     pulls the player along by the grip, and jumps across the table;
  *  1c. picks a character height and seated play and checks the eyes and
  *     hands are raised to it;
  *  2. checks the 90 Hz request ran and the platform report (spike S8);
@@ -722,6 +722,62 @@ async function main() {
   await sleep(500);
   home();
 
+  // Jumping: the turning stick forward shows the spots, pointing picks the one across the table, and letting go jumps.
+  const jump = () => evalInApp('({ aiming: window.__jump.aiming, spot: window.__jump.spot, shown: window.__jump.shown })');
+  const pushAndPoint = async (at, want) => {
+    iwsdk(['xr', 'set-transform'], { device: 'controller-left', position: toOrigin([walkHead()[0] - 0.2, 1.2, walkHead()[2]]) });
+    iwsdk(['xr', 'look-at'], { device: 'controller-left', target: toOrigin(at) });
+    thumbstick('controller-left', 0, -1);
+    return waitFor(
+      'the spot pointed at',
+      () => {
+        const j = jump();
+        return j.aiming && j.spot === want && j;
+      },
+      8000,
+    ).catch(jump);
+  };
+  await sleep(300);
+  const across = evalInApp('window.__jump.spots[4]');
+  const aimed = await pushAndPoint([across.x, 1, across.z], 4);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-jump.png'], {});
+  thumbstick('controller-left', 0, 0);
+  const landed = await waitFor(
+    'the jump',
+    () => {
+      const p = walkHead();
+      return Math.hypot(p[0] - across.x, p[2] - across.z) < 0.02 && !evalInApp('window.__jump.blinking') && p;
+    },
+    8000,
+  ).catch(() => walkHead());
+  // Which way the head looks: along +Z, back at the table.
+  const looks = evalInApp(
+    '(() => { const e = window.__debug.world.player.head.matrixWorld.elements; return [-e[8], -e[10]].map((v) => v / Math.hypot(e[8], e[10])); })()',
+  );
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-jumped.png'], {});
+  check(
+    'The turning stick forward shows the spots round the table, and letting go jumps to the one pointed at, facing the table',
+    aimed.spot === 4 &&
+      aimed.shown === 7 &&
+      Math.hypot(landed[0] - across.x, landed[2] - across.z) < 0.02 &&
+      Math.abs(landed[1] - pulled[1]) < 0.01 &&
+      looks[1] > 0.99,
+    `spot ${aimed.spot} of ${aimed.shown}, head at ${fmt(landed)}, looking ${looks.map((v) => v.toFixed(2)).join(', ')}`,
+  );
+  home();
+  await sleep(300);
+  // Pointed at the ceiling, no spot is picked and letting go stays put.
+  const none = await pushAndPoint([-0.2, 4, 0.05], -1);
+  thumbstick('controller-left', 0, 0);
+  await waitFor('the spots to go', () => !jump().aiming, 5000).catch(() => null);
+  await sleep(500);
+  const stayed = walkHead();
+  check(
+    'Letting go while pointing away from every spot jumps nowhere',
+    none.aiming && none.spot === -1 && Math.hypot(stayed[0], stayed[2]) < 0.02,
+    `spot ${none.spot}, head at ${fmt(stayed)}`,
+  );
+
   // 1c. Character height and seated play: a chosen height puts the eyes at
   //     it, seated play lifts a seated player to standing eye height, and
   //     back at their own height nothing moves. The rig carries the hands.
@@ -1041,6 +1097,25 @@ async function main() {
     extra.count === whole.count + 1 && quick.count === whole.count + 2,
     `${extra.count} then ${quick.count} sections, offered "${offeredHint}"`,
   );
+  // A jump while a green plus is offered: nothing is added or changed, and a part in the hand comes too.
+  handAt([slot.x, slot.y + 0.03, slot.z]);
+  await sleep(1000);
+  squeeze('controller-right', 1);
+  await waitFor('a part in the hand', () => evalInApp("window.__build.held('right')"), 5000, 200).catch(() => null);
+  const carried = await pushAndPoint([across.x, 1, across.z], 4);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-jump.png'], {});
+  thumbstick('controller-left', 0, 0);
+  await waitFor('the jump', () => walkHead()[2] < -2.4, 8000).catch(() => null);
+  await sleep(500);
+  const beyond = { at: walkHead(), held: evalInApp("!!window.__build.held('right')"), count: built().count };
+  check(
+    'Building, the jump brings the part in the hand and leaves the track alone',
+    carried.spot === 4 && beyond.at[2] < -2.4 && beyond.held && beyond.count === quick.count,
+    `head at ${fmt(beyond.at)}, ${beyond.held ? 'still holding' : 'dropped'}, ${beyond.count} sections`,
+  );
+  home();
+  squeeze('controller-right', 0);
+  await sleep(500);
   // With part of the track gone, a sign offers to finish the loop: point at it and pull the trigger.
   evalInApp("(window.__build.ask('cancel'), window.__build.ask('start'), true)");
   await sleep(500);

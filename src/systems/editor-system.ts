@@ -75,6 +75,7 @@ import { TRACK_THICKNESS } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
+import { jumping } from './jump-state.js';
 import { netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
 import { chooseCode, course, TrackSystem } from './track-system.js';
@@ -871,7 +872,7 @@ export class EditorSystem extends createSystem({}) {
     if (hold) building.stick = true;
     const x = this.input.xr.gamepads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
     const now = Math.abs(x) > STICK ? Math.sign(x) : 0;
-    const pushed = now !== 0 && now !== this.stickWas ? (now as 1 | -1) : 0;
+    const pushed = now !== 0 && now !== this.stickWas && !jumping.aiming ? (now as 1 | -1) : 0;
     this.stickWas = now;
     if (hold) {
       const side = hold === this.holds.right ? 'right' : 'left';

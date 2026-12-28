@@ -4,6 +4,7 @@ import * as avatar from '../src/scene-assets/avatar.scene-asset.js';
 import * as room from '../src/scene-assets/race-room.scene-asset.js';
 import * as car from '../src/scene-assets/slot-car.scene-asset.js';
 import { createOfferSign, createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
+import { createJumpPins, createPickedPin } from '../src/scene-assets/jump-pin.scene-asset.js';
 import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
@@ -78,6 +79,11 @@ describe('no faces that flicker through each other (z-fighting)', () => {
 
   it('in each prop that moves about', () => {
     for (const prop of [room.createBlock(0), room.createBlock(1)]) expectNone([prop], DECK_GAP);
+  });
+
+  it('on the pins that mark where to jump to', () => {
+    expectNone([mesh(createJumpPins(1).geometry, 'pin')], DECK_GAP, facingDown);
+    expectNone([createPickedPin()], DECK_GAP, facingDown);
   });
 
   it('on a driver: the helmet and the hand controller', () => {
