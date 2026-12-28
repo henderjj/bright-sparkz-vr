@@ -275,7 +275,8 @@ function peakVoiceLevel(page, ms) {
   );
 }
 
-const throwLoop = ([mine, other, seed, first, durationMs]) => {
+/** `fetches`: pick up a block of the other player's that has fallen too (the practice opponent never does, so one missed catch would end the throwing). */
+const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
   let rnd = seed;
   const random = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
   const jitter = (p, r) => p.map((v) => v + (random() * 2 - 1) * r);
@@ -354,7 +355,20 @@ const throwLoop = ([mine, other, seed, first, durationMs]) => {
         s.pickups++;
         T.place(0, ...s.hand);
         s.squeeze = true;
+      } else if (fetches && o.remote && !o.remoteHeld && o.speed < 0.2 && t > 1500 && now < endAt) {
+        // Theirs, and it fell: reach for it, and squeeze once the hand is there.
+        s.pickups++;
+        s.hand = o.pos.slice();
+        set('fetching');
       }
+    } else if (s.phase === 'fetching') {
+      if (held) {
+        set('holding');
+      } else if (t > 2000) {
+        s.squeeze = false;
+        s.hand = jitter(mine, 0.1);
+        set('ready');
+      } else if (t > 500) s.squeeze = true;
     } else if (s.phase === 'catching') {
       if (held) {
         s.catches++;
@@ -1170,7 +1184,7 @@ async function botChecks(browser) {
   const dz = botHead[2] - HEAD[2];
   const flat = Math.hypot(dx, dz);
   const chest = [HEAD[0] + (dx / flat) * 0.3, HEAD[1] - 0.45, HEAD[2] + (dz / flat) * 0.3];
-  await me.page.evaluate(throwLoop, [chest, botHand ?? [0.45, 1.2, 0.05], 777, true, 20000]);
+  await me.page.evaluate(throwLoop, [chest, botHand ?? [0.45, 1.2, 0.05], 777, true, 20000, true]);
   await waitFor('the throwing to finish', () => me.page.evaluate(() => window.__throwScript.done), 35000);
   const thrown = await me.page.evaluate(() => {
     const { throws, catches, misses, pickups } = window.__throwScript;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bankRun,
   Builder,
+  compareLanes,
   fits,
   flipped,
   groupOf,
@@ -15,7 +16,8 @@ import {
   snapped,
   unpacked,
 } from '../src/sim/builder.js';
-import { attach, checkLayout, openEnds } from '../src/sim/layout.js';
+import { attach, checkLayout, layChain, openEnds } from '../src/sim/layout.js';
+import { SLOT_SPACING } from '../src/sim/track.js';
 import { layReady } from '../src/sim/tracks.js';
 
 const oval = () => layReady(0);
@@ -100,8 +102,46 @@ describe('building a track', () => {
     const report = reportOn(all);
     expect(report.lap).toBeGreaterThan(4);
     expect(report.seconds).toBeGreaterThan(1.5);
-    expect(report.difference).toBeCloseTo(0.49, 1);
     expect(reportOn(cut).problems.length).toBeGreaterThan(0);
+    expect(compareLanes(reportOn(cut))).toBeNull();
+  });
+
+  it('compares the lanes of a finished loop', () => {
+    // Any loop that never crosses itself: a slot's spacing further out, all the way round.
+    const further = 2 * Math.PI * SLOT_SPACING;
+    const oval = reportOn(layReady(0));
+    expect(oval.outside).toBe(0);
+    expect(oval.lanes![0].length - oval.lanes![1].length).toBeCloseTo(further, 5);
+    expect(compareLanes(oval)!.lengths).toBe('Outside lane 6.07 m, inside 5.58 m');
+    // The outside lane's wider bends are quicker, which makes up most of it.
+    expect(compareLanes(oval)!.verdict).toMatch(/^Close to even: inside gains 0\.\d s in 10 laps$/);
+
+    // The same the other way round: the inside is on the right.
+    const loop = (bend: string) => {
+      const half = Array.from({ length: 4 }, () => bend);
+      return reportOn(layChain(['start', ...half, 'straight', 'straight', ...half, 'straight'], 12));
+    };
+    const right = loop('r3:R');
+    expect(right.problems).toEqual([]);
+    expect(right.outside).toBe(1);
+    expect(right.lanes![1].length - right.lanes![0].length).toBeCloseTo(further, 5);
+    const left = loop('r3:L');
+    expect(left.lanes![1].seconds).toBeCloseTo(right.lanes![0].seconds, 2);
+    // Nearly all long bends: the inside is well ahead.
+    expect(compareLanes(left)).toMatchObject({ big: true });
+    expect(compareLanes(left)!.verdict).toMatch(/^Big advantage: inside gains/);
+
+    // A figure of eight turns as much each way.
+    const eight = reportOn(layReady(3));
+    expect(eight.outside).toBeNull();
+    expect(compareLanes(eight)!.lengths).toMatch(/^Both lanes are /);
+
+    // One swap, and every car drives both lanes.
+    const peanut = reportOn(layReady(2));
+    expect(peanut.shared).toBe(true);
+    expect(peanut.lanes![0].seconds).toBe(peanut.lanes![1].seconds);
+    expect(compareLanes(peanut)).toMatchObject({ lengths: 'One lap 6.73 m, the next 6.24 m', big: false });
+    expect(compareLanes(peanut)!.verdict).toMatch(/^Fair/);
   });
 
   it('packs sections for the network and refuses nonsense', () => {
