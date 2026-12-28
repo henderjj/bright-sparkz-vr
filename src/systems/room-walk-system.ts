@@ -14,6 +14,7 @@ import {
 import { settings, turnHand, walkHand } from '../settings.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
+import { jumping } from './jump-state.js';
 
 const SIDES = ['left', 'right'] as const;
 type Side = (typeof SIDES)[number];
@@ -89,12 +90,17 @@ export class RoomWalkSystem extends createSystem({}) {
 
     const across = pads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
     const pushed = Math.abs(across) > TURN_THRESHOLD ? Math.sign(across) : 0;
-    if (building.stick) {
-      // The course editor has the stick.
+    if (building.stick || jumping.aiming) {
+      // The course editor or the jump round the table has the stick.
     } else if (pushed !== 0 && pushed !== this.pushed) {
       if (settings.turn > 0) this.turn((-pushed * settings.turn * Math.PI) / 180);
     }
     this.pushed = pushed;
+    if (jumping.landed) {
+      this.letGo('left');
+      this.letGo('right');
+      this.glide[0] = this.glide[1] = 0;
+    }
 
     const walk = pads[walkHand()]?.getAxesValues(InputComponent.Thumbstick);
     this.stick.x = walk?.x ?? 0;
