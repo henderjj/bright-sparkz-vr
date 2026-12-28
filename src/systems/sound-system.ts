@@ -6,13 +6,13 @@ import { createTrackPoint, LINE_AT } from '../sim/track.js';
 import { TABLE } from '../sim/play-area.js';
 import { audible, audioBus, moveListener, movePanner, placed, setSoundLevel, wakeAudio } from './audio-bus.js';
 import { raceInfo } from './race-info.js';
-import { CarVoice, noiseBuffer } from './car-voice.js';
+import { CarVoice, voiceLoops } from './car-voice.js';
 import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
 import { course } from './track-system.js';
 import { trial } from './trial-system.js';
 
 /** How loud a car is beside the other sounds. */
-const CAR_LOUDNESS = 0.3;
+const CAR_LOUDNESS = 0.7;
 
 interface Motor {
   voice: CarVoice;
@@ -124,7 +124,7 @@ export class SoundSystem extends createSystem({}) {
     voice.update(this.running, t);
     const run = slot.path.runAt(slot.distance);
     if (run !== motor.run) {
-      if (motor.run >= 0) voice.joint(slot.speed, slot.spec.size.axle, t);
+      if (motor.run >= 0) voice.joint(run, slot.speed, slot.spec.size.axle, t);
       motor.run = run;
     }
     if (slot.speed > 0.02 || car.throttle > 0) movePanner(motor.panner, car.pickup, t);
@@ -200,14 +200,15 @@ export class SoundSystem extends createSystem({}) {
 
   private build(bus: { ctx: AudioContext; out: GainNode }): void {
     const { ctx } = bus;
-    this.noise = noiseBuffer(ctx);
+    const loops = voiceLoops(ctx);
+    this.noise = loops.hiss;
     for (let id = 0; id < MAX_CARS; id++) {
       const panner = placed(bus);
       const level = ctx.createGain();
       level.gain.value = CAR_LOUDNESS;
       level.connect(panner);
       // Each motor a little out of tune with the next, so two cars are heard as two.
-      this.motors.push({ voice: new CarVoice(ctx, this.noise, level, id * 35), panner, run: -1 });
+      this.motors.push({ voice: new CarVoice(ctx, loops, level, id * 35), panner, run: -1 });
     }
   }
 }
