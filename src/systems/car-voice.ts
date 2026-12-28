@@ -1,12 +1,12 @@
 import { rng } from '../sim/random.js';
 
 /**
- * The sound of one slot car running, made from what makes it in a real one
- * (docs/sounds.md): a small three-pole motor turning a nine-tooth pinion on
- * a 27-tooth gear, tyres and pickup braids running over plastic, the guide
- * and the back wheels clicking over each joint in the track, and tyres
- * scrubbing as the tail slides. Everything turns with the wheels, so the
- * pitch is the car's speed.
+ * The sound of one slot car running (docs/sounds.md). A real one is mostly
+ * rattle: measured from a home set, its motor hardly shows above the noise of
+ * a light plastic car, its tyres, guide and braids chattering along hollow
+ * plastic track. So the rattle leads here, with a low rumble under it, taps
+ * over the joints, and only a thread of motor. All of it quickens and
+ * brightens with speed.
  *
  * Works on any audio context, so a lap can be rendered to a file. Nothing is
  * made while it runs: every sound is a loop turned up and down.
@@ -20,24 +20,34 @@ const PINION = 9;
 /** Brush contacts a turn: a three-pole motor's commutator has three segments and two brushes. */
 const CONTACTS = 6;
 
-/** How strong each harmonic of the motor's turning is. The gears' teeth and the brushes lead, each with weaker notes either side from the motor being a little out of true. */
+/** How strong each harmonic of the motor's turning is: the gears' teeth and the brushes, with weaker notes either side from being a little out of true. */
 const WHINE: Readonly<Record<number, number>> = {
-  1: 0.12,
-  2: 0.12,
-  3: 0.12,
-  [CONTACTS - 1]: 0.09,
-  [CONTACTS]: 0.42,
-  [CONTACTS + 1]: 0.1,
-  [PINION - 1]: 0.14,
-  [PINION]: 0.62,
-  [PINION + 1]: 0.16,
-  [CONTACTS * 2]: 0.2,
-  [PINION * 2 - 1]: 0.1,
-  [PINION * 2]: 0.3,
-  [PINION * 2 + 1]: 0.08,
-  [CONTACTS * 4]: 0.09,
-  [PINION * 3]: 0.13,
+  [CONTACTS - 1]: 0.12,
+  [CONTACTS]: 0.4,
+  [CONTACTS + 1]: 0.14,
+  [PINION - 1]: 0.2,
+  [PINION]: 0.5,
+  [PINION + 1]: 0.22,
+  [CONTACTS * 2]: 0.25,
+  [PINION * 2 - 1]: 0.16,
+  [PINION * 2]: 0.35,
+  [PINION * 2 + 1]: 0.14,
+  [PINION * 3]: 0.2,
 };
+
+/**
+ * The rattle's tone, as filters one after another: a dip near 1 kHz, a broad
+ * hump round 2.4 kHz from the car's shell, a smaller one at 6.5 kHz from the
+ * braids and guide, and little above 9 kHz.
+ */
+const RATTLE: readonly (readonly [type: BiquadFilterType, hz: number, q: number, gain: number])[] = [
+  ['highpass', 180, 0.6, 0],
+  ['peaking', 1000, 1.6, -7],
+  ['peaking', 2400, 0.9, 5],
+  ['peaking', 4600, 2, -4],
+  ['peaking', 6500, 2, 3],
+  ['lowpass', 7600, 0.6, 0],
+];
 
 /** What a car is doing, for its sound. */
 export interface Running {
@@ -49,60 +59,74 @@ export interface Running {
   slide: number;
 }
 
+/** The loops the voices share, made once. */
+export interface VoiceLoops {
+  /** Even noise. */
+  hiss: AudioBuffer;
+  /** A plastic car shaken along: rough noise and small knocks, at uneven times. */
+  chatter: AudioBuffer;
+}
+
 /** Slides less than this are silent, and at this much more the scrub is loudest, radians. */
 const SCRUB_FROM = 0.1;
 const SCRUB_FULL = 0.35;
 /** How quickly the sounds follow the car, s. */
-const FOLLOW = 0.025;
+const FOLLOW = 0.03;
 
 export class CarVoice {
   private readonly whine: OscillatorNode;
-  private readonly brushes: OscillatorNode;
-  private readonly wheel: OscillatorNode;
-  private readonly mesh: OscillatorNode;
-  private readonly raspGain: GainNode;
-  private readonly bright: BiquadFilterNode;
   private readonly whineGain: GainNode;
-  private readonly brushGain: GainNode;
-  private readonly rollTone: BiquadFilterNode;
-  private readonly rollGain: GainNode;
+  private readonly chatters: readonly [AudioBufferSourceNode, AudioBufferSourceNode];
+  private readonly rattleGain: GainNode;
+  private readonly rattleTilt: BiquadFilterNode;
   private readonly rumbleGain: GainNode;
-  private readonly braidGain: GainNode;
   private readonly scrubTone: BiquadFilterNode;
   private readonly scrubGain: GainNode;
-  private readonly clickGain: GainNode;
+  private readonly tapGain: GainNode;
   private quiet = true;
 
-  /** `noise` from `noiseBuffer`; `cents` puts one car a little out of tune with the next, so two are heard as two. */
-  constructor(ctx: BaseAudioContext, noise: AudioBuffer, out: AudioNode, cents = 0) {
+  /** `cents` puts one car a little out of tune with the next, so two are heard as two. */
+  constructor(ctx: BaseAudioContext, loops: VoiceLoops, out: AudioNode, cents = 0) {
     const gain = (value = 0) => {
       const g = ctx.createGain();
       g.gain.value = value;
       return g;
     };
-    const filter = (type: BiquadFilterType, hz: number, q: number) => {
+    const filter = (type: BiquadFilterType, hz: number, q: number, db = 0) => {
       const f = ctx.createBiquadFilter();
       f.type = type;
       f.frequency.value = hz;
       f.Q.value = q;
+      f.gain.value = db;
       return f;
     };
-    const loop = (from: number, rate = 1) => {
+    const loop = (buffer: AudioBuffer, from: number, rate = 1) => {
       const s = ctx.createBufferSource();
-      s.buffer = noise;
+      s.buffer = buffer;
       s.loop = true;
       s.playbackRate.value = rate;
       s.start(0, from);
       return s;
     };
-    /** A light plastic shell on a hollow plastic track rings a little at these, whatever shakes it. */
-    const shell = filter('peaking', 1150, 1.4);
-    shell.gain.value = 5;
-    const deck = filter('peaking', 420, 1.2);
-    deck.gain.value = 4;
-    shell.connect(deck).connect(out);
+    const chain = (...nodes: readonly AudioNode[]) => nodes.reduce((a, b) => a.connect(b));
+    const shell = gain(1);
+    chain(shell, ...RATTLE.map((f) => filter(...f)), out);
 
-    // The motor and gears: one note made of all their turning parts, wavering as the wheel turns.
+    // The rattle: two readings of the same chatter at different speeds, so it never seems to repeat.
+    const offset = (cents % 7) * 0.31;
+    this.chatters = [loop(loops.chatter, offset), loop(loops.chatter, offset + 1.9)];
+    this.rattleTilt = filter('highshelf', 1500, 1, -8);
+    this.rattleGain = gain();
+    for (const c of this.chatters) c.connect(this.rattleTilt);
+    chain(this.rattleTilt, this.rattleGain, shell);
+
+    // The track booming under it: the same shaking, heard through a hollow board.
+    this.rumbleGain = gain();
+    chain(this.chatters[0], filter('lowpass', 150, 0.9), filter('peaking', 92, 1.6, 7), filter('highpass', 55, 0.7), this.rumbleGain, out);
+    const body = gain(0.26);
+    chain(this.chatters[1], filter('lowpass', 520, 0.5), body, this.rumbleGain);
+
+    // A thread of motor, shaken about by loose gears.
     const top = Math.max(...Object.keys(WHINE).map(Number)) + 1;
     const real = new Float32Array(top);
     const imag = new Float32Array(top);
@@ -114,77 +138,22 @@ export class CarVoice {
     }
     this.whine = ctx.createOscillator();
     this.whine.setPeriodicWave(ctx.createPeriodicWave(real, imag, { disableNormalization: true }));
-    this.bright = filter('lowpass', 1500, 0.5);
-    this.whineGain = gain();
-    const waver = gain(0.75);
-    this.whine.connect(this.bright).connect(waver).connect(this.whineGain).connect(shell);
-    // The brushes' dry buzz under load.
-    this.brushes = ctx.createOscillator();
-    this.brushes.type = 'sawtooth';
-    this.brushGain = gain();
-    this.brushes
-      .connect(filter('bandpass', 2600, 0.8))
-      .connect(this.brushGain)
-      .connect(shell);
-    // The back axle is never quite true: louder and softer once a turn, and the pitch with it.
-    this.wheel = ctx.createOscillator();
-    this.wheel.connect(gain(0.22)).connect(waver.gain);
-    const bend = gain(14);
-    this.wheel.connect(bend).connect(this.whine.detune);
-    // Slow, uneven drift: noise played hundreds of times too slowly.
-    const drift = gain(45);
-    loop(0.7, 0.0005).connect(drift);
-    // And a quick shake, from loose gears: without it the motor is a flute, not a toy.
-    const shake = gain(300);
-    loop(1.3, 0.02)
-      .connect(filter('lowpass', 70, 0.5))
-      .connect(shake);
-    for (const wobble of [drift, shake]) {
-      wobble.connect(this.whine.detune);
-      wobble.connect(this.brushes.detune);
-    }
     this.whine.detune.value = cents;
-    this.brushes.detune.value = cents;
+    const shake = gain(700);
+    chain(loop(loops.hiss, 1.3, 0.02), filter('lowpass', 70, 0.5), shake);
+    shake.connect(this.whine.detune);
+    this.whineGain = gain();
+    chain(this.whine, this.whineGain, shell);
 
-    // Teeth rasping past each other: noise that comes and goes with each one.
-    this.mesh = ctx.createOscillator();
-    this.raspGain = gain();
-    const teeth = gain(0.5);
-    this.mesh.connect(gain(0.5)).connect(teeth.gain);
-    loop(0.2)
-      .connect(filter('bandpass', 2900, 0.6))
-      .connect(teeth)
-      .connect(this.raspGain)
-      .connect(shell);
-
-    // Tyres on plastic, the table's hollow rumble, and the braids' fine hiss along the rails.
-    const hiss = loop(0);
-    this.rollTone = filter('bandpass', 700, 0.7);
-    this.rollGain = gain();
-    hiss.connect(this.rollTone).connect(this.rollGain).connect(shell);
-    this.rumbleGain = gain();
-    hiss
-      .connect(filter('lowpass', 260, 0.9))
-      .connect(this.rumbleGain)
-      .connect(deck);
-    this.braidGain = gain();
-    loop(0.4)
-      .connect(filter('bandpass', 5200, 0.9))
-      .connect(this.braidGain)
-      .connect(out);
     // Rubber scrubbing sideways.
     this.scrubTone = filter('bandpass', 1300, 3.5);
     this.scrubGain = gain();
-    loop(1.1).connect(this.scrubTone).connect(this.scrubGain).connect(shell);
-    // Clicks over the joints.
-    this.clickGain = gain();
-    const click = filter('bandpass', 1900, 0.9);
-    loop(1.5).connect(click).connect(this.clickGain).connect(shell);
+    chain(loop(loops.hiss, 1.1), this.scrubTone, this.scrubGain, shell);
+    // Taps over the joints.
+    this.tapGain = gain();
+    chain(loop(loops.hiss, 1.5), this.tapGain, shell);
 
     this.whine.start();
-    this.brushes.start();
-    this.wheel.start();
-    this.mesh.start();
   }
 
   /** Follow the car, from `t` on the context's clock. Null when it isn't running in a slot. */
@@ -196,57 +165,84 @@ export class CarVoice {
     if (silent && this.quiet) return;
     this.quiet = silent;
     const set = (param: AudioParam, value: number, follow = FOLLOW) => void param.setTargetAtTime(value, t, follow);
-    const wheel = speed * TURNS;
-    // A stalled motor under power still hums.
-    const motor = wheel * GEARING + 6 * throttle;
     const fast = Math.min(1, speed / 5);
-    set(this.whine.frequency, motor);
-    set(this.brushes.frequency, motor * CONTACTS);
-    set(this.wheel.frequency, wheel);
-    set(this.mesh.frequency, motor * PINION);
-    // Gears sing under power; off it the motor is a brake, and they run quieter and duller.
-    set(this.bright.frequency, 900 + 2600 * fast + 2200 * throttle);
-    set(this.whineGain.gain, silent ? 0 : 0.03 + (0.07 + 0.11 * throttle) * Math.sqrt(fast));
-    set(this.brushGain.gain, silent ? 0 : throttle * (0.03 + 0.09 * fast));
-    set(this.raspGain.gain, silent ? 0 : (0.25 + 0.55 * throttle) * fast ** 0.8);
-    set(this.rollTone.frequency, 450 + 900 * fast);
-    set(this.rollGain.gain, 0.75 * fast ** 1.2);
-    set(this.rumbleGain.gain, 0.9 * fast ** 1.3);
-    set(this.braidGain.gain, 0.22 * fast);
+    // A stalled motor under power still hums.
+    set(this.whine.frequency, speed * TURNS * GEARING + 6 * throttle);
+    set(this.whineGain.gain, silent ? 0 : 0.02 + (0.04 + 0.065 * throttle) * Math.sqrt(fast));
+    // The faster, the quicker the knocks and the brighter the rattle.
+    const rate = 0.55 + 0.75 * fast;
+    set(this.chatters[0].playbackRate, rate);
+    set(this.chatters[1].playbackRate, rate * 1.13);
+    set(this.rattleTilt.gain, -9 + 11 * fast);
+    set(this.rattleGain.gain, (0.75 + 0.25 * throttle) * fast ** 1.1);
+    set(this.rumbleGain.gain, 4.6 * fast ** 0.8);
     const scrub = Math.min(1, Math.max(0, ((car ? Math.abs(car.slide) : 0) - SCRUB_FROM) / SCRUB_FULL));
     set(this.scrubTone.frequency, 1000 + 700 * scrub);
-    set(this.scrubGain.gain, silent ? 0 : 0.5 * Math.sqrt(scrub) * Math.min(1, speed / 2));
+    set(this.scrubGain.gain, silent ? 0 : 0.6 * Math.sqrt(scrub) * Math.min(1, speed / 2));
   }
 
-  /** The guide crosses a joint at `t`, and the back wheels, `axle` m behind it, just after. */
-  joint(speed: number, axle: number, t: number): void {
+  /**
+   * The guide crosses the joint into section `run` at `t`, and the back
+   * wheels, `axle` m behind it, just after. Some joints fit better than
+   * others, and are the same every lap.
+   */
+  joint(run: number, speed: number, axle: number, t: number): void {
     if (speed < 0.05) return;
-    const loud = 0.3 + 1.4 * Math.min(1, speed / 5);
-    this.click(t, loud * 0.6);
-    // (Closer together than a click lasts, they are one.)
-    this.click(t + Math.max(0.012, axle / speed), loud);
+    const step = (run * 0.618) % 1;
+    const loud = (0.1 + 0.9 * Math.min(1, speed / 5)) * (0.2 + 0.8 * step * step * step);
+    this.tap(t, loud * 0.7);
+    // (Closer together than a tap lasts, they are one.)
+    this.tap(t + Math.max(0.018, axle / speed), loud);
   }
 
-  private click(t: number, loud: number): void {
-    const { gain } = this.clickGain;
-    gain.setTargetAtTime(loud, t, 0.0004);
-    gain.setTargetAtTime(0, t + 0.0015, 0.005);
+  private tap(t: number, loud: number): void {
+    const { gain } = this.tapGain;
+    gain.setTargetAtTime(loud, t, 0.0006);
+    gain.setTargetAtTime(0, t + 0.0025, 0.0075);
   }
 
-  /** The motor's turns a second and the loudness of its note as they are now, for tests. */
+  /** The motor's turns a second and the loudness of the rattle as they are now, for tests. */
   get hz(): number {
     return this.whine.frequency.value;
   }
   get loudness(): number {
-    return this.whineGain.gain.value;
+    return this.rattleGain.gain.value;
   }
 }
 
-/** Two seconds of even noise that every rubbing sound is cut from; the same every time. */
-export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
+/** How many small knocks a second the chatter has, and how long they ring, s. */
+const KNOCKS = 130;
+
+/** The loops every car's voice is made from; the same every time. */
+export function voiceLoops(ctx: BaseAudioContext): VoiceLoops {
+  const rate = ctx.sampleRate;
+  const hiss = ctx.createBuffer(1, rate * 2, rate);
+  const even = hiss.getChannelData(0);
   const random = rng(511);
-  for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
-  return buffer;
+  for (let i = 0; i < even.length; i++) even[i] = random() * 2 - 1;
+
+  const chatter = ctx.createBuffer(1, rate * 4, rate);
+  const data = chatter.getChannelData(0);
+  // Noise that swells and fades unevenly, eight to thirty times a second...
+  let from = 0.6;
+  let to = 0.6;
+  let at = 0;
+  let span = 1;
+  for (let i = 0; i < data.length; i++) {
+    if (at >= span) {
+      from = to;
+      to = 0.45 + 0.55 * random();
+      at = 0;
+      span = rate * (0.006 + 0.04 * random());
+    }
+    data[i] = (random() * 2 - 1) * 0.3 * (from + ((to - from) * at++) / span);
+  }
+  // ...and knocks in it, most of them small.
+  for (let k = 0; k < KNOCKS * 4; k++) {
+    const start = Math.floor(random() * data.length);
+    const loud = 0.05 + 0.4 * random() ** 4;
+    const fade = rate * (0.0015 + 0.004 * random());
+    for (let i = 0; i < fade * 5; i++) data[(start + i) % data.length] += (random() * 2 - 1) * loud * Math.exp(-i / fade);
+  }
+  return { hiss, chatter };
 }
