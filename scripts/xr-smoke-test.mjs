@@ -1188,7 +1188,9 @@ async function main() {
     },
     5000,
   ).catch(() => evalInApp('window.__car.all()'));
-  evalInApp("(window.__settings.mode = 'race', window.__race.start(), true)");
+  // With the ray, so the menu shows the race's own rows.
+  await rayClick(elementPosition('menu-panel', 'row-mode-1'));
+  evalInApp('(window.__race.start(), true)');
   await waitFor('the race', () => evalInApp('window.__race.phase') === 'racing', 15000).catch(() => null);
   const setOff = await waitFor('the computer car to set off', () => evalInApp('window.__car.all()[1]?.speed') > 0.2, 8000).catch(
     () => false,
