@@ -142,6 +142,38 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     current: (s) => s.throttleHand,
   },
   {
+    key: 'turn',
+    label: 'Snap turn',
+    options: [
+      ['0', 'Off'],
+      ['30', '30°'],
+      ['45', '45°'],
+      ['90', '90°'],
+    ],
+    current: (s) => String(s.turn),
+  },
+  {
+    key: 'turnStick',
+    label: 'Turning stick',
+    options: [
+      ['auto', 'Free hand'],
+      ['left', 'Left'],
+      ['right', 'Right'],
+    ],
+    current: (s) => s.turnStick,
+  },
+  {
+    key: 'walk',
+    label: 'Stick walking',
+    options: [
+      ['0', 'Off'],
+      ['0.75', 'Slow'],
+      ['1.5', 'Normal'],
+      ['2.5', 'Fast'],
+    ],
+    current: (s) => String(s.walk),
+  },
+  {
     key: 'autoReturn',
     label: 'After a crash',
     options: [

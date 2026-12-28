@@ -10,7 +10,7 @@ export const building = {
   hint: '',
   canUndo: false,
   canRedo: false,
-  /** The turning stick (the hand without the throttle) is choosing a piece or turning one, so it doesn't turn the player. */
+  /** The turning stick (turnHand in src/settings.ts) is choosing a piece or turning one, so it doesn't turn the player. */
   stick: false,
   /** Any of the above changed. */
   changed: new Set<() => void>(),

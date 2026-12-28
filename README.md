@@ -49,7 +49,7 @@ To play two-player locally, run `npm run lobby` next to `npm run dev`, then open
 - **Changing lane:** press A before a blue section (X if the throttle is on the left).
 - **The car:** squeeze a grip near it to pick it up; over a slot near its ring, let go to drop it in.
 - **Building:** the menu's Track page, then see [docs/course-editor.md](docs/course-editor.md).
-- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The thumbstick on the hand without the throttle (the left, unless you swap) snap turns 45°, and the throttle hand's walks.
+- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The thumbstick on the hand without the throttle (the left, unless you swap) snap turns 45°, and the throttle hand's walks. The menu's You page changes the angle, the stick and the walking speed, or turns either off.
 - **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens it in front of you; Y or B closes it. On a PC page, M or the Game menu button. Nothing pauses while it is open.
 - **Perf HUD:** on the left wrist in VR, toggled with X; on a PC page, the box at the bottom right, toggled with H. It shows frame rate against the refresh rate, a frame-time graph, main-thread time, draw calls, triangles, network round trip, both players' browsers and headsets, and what each controller's sensors report. After leaving VR, CSV in the desktop HUD downloads one row per second.
 - **When the opponent can't play** (headset off, Meta button, headset asleep, network down, tab closed), a sign in front of you says why. A dropped connection reconnects by itself.
@@ -68,6 +68,9 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `blocks` | 0 | Loose test blocks on the table (the network test throws them) |
 | `magnet` | standard | `none`, `standard` or `strong` |
 | `throttleHand` | right | `left` puts the throttle on the left trigger |
+| `turn` | 45 | Degrees one push of the turning stick turns you; `0` for not at all |
+| `turnStick` | auto | The stick that turns: `left`, `right`, or `auto` for the hand without the throttle. The other walks |
+| `walk` | 1.5 | Stick walking speed, m/s; `0` for not at all |
 | `sparks` | full | `full`, `reduced` or `off` |
 | `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
 | `track` | 1 | The track on the table: `1` to `6`, or a share code |

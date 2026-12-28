@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIVE_ITEMS, MAX_OPTIONS, withSetting } from '../src/live-settings.js';
 import { MENU_ITEMS, menuQuery } from '../src/settings-menu.js';
-import { DEFAULT_SETTINGS, mergeSettings, parseSettings } from '../src/settings.js';
+import { DEFAULT_SETTINGS, mergeSettings, parseSettings, settings, turnHand, walkHand } from '../src/settings.js';
 
 describe('start-up settings', () => {
   it('saves only the choices that differ from the defaults', () => {
@@ -33,6 +33,27 @@ describe('in-game settings', () => {
       expect(item.options.length).toBeLessThanOrEqual(MAX_OPTIONS);
       expect(item.options.map(([value]) => value)).toContain(item.current(DEFAULT_SETTINGS));
     }
+  });
+
+  it('turn with the hand that has no throttle unless told otherwise, and walk with the other', () => {
+    const { throttleHand, turnStick } = settings;
+    const hands = [];
+    for (const throttle of ['right', 'left'] as const) {
+      for (const stick of ['auto', 'left', 'right'] as const) {
+        settings.throttleHand = throttle;
+        settings.turnStick = stick;
+        hands.push(`${throttle} ${stick}: ${turnHand()} turns, ${walkHand()} walks`);
+      }
+    }
+    Object.assign(settings, { throttleHand, turnStick });
+    expect(hands).toEqual([
+      'right auto: left turns, right walks',
+      'right left: left turns, right walks',
+      'right right: right turns, left walks',
+      'left auto: right turns, left walks',
+      'left left: left turns, right walks',
+      'left right: right turns, left walks',
+    ]);
   });
 
   it('are saved with the others, and dropped when back to the default', () => {

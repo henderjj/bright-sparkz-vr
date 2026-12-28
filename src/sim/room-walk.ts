@@ -20,12 +20,10 @@ export const WALK_HALF_WIDTH = ROOM.width / 2 - WALL_MARGIN;
 export const WALK_HALF_LENGTH = ROOM.length / 2 - WALL_MARGIN;
 const KEEP_OUT_X = TABLE.width / 2 + TABLE_MARGIN;
 const KEEP_OUT_Z = TABLE.depth / 2 + TABLE_MARGIN;
-/** Thumbstick walking speed at full tilt, m/s. */
+/** Thumbstick walking speed at full tilt, m/s, unless the player picks another. */
 export const WALK_SPEED = 1.5;
 /** Thumbstick tilt below this is ignored (stick drift). */
 export const WALK_DEAD_ZONE = 0.15;
-/** Snap turn, radians. */
-export const SNAP_TURN = Math.PI / 4;
 
 /**
  * How far a thumbstick step of `step` along one axis may move a head at `head`

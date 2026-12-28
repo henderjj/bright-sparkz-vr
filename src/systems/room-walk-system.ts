@@ -5,15 +5,13 @@ import {
   GLIDE_MAX,
   glideLeft,
   limitStep,
-  SNAP_TURN,
   turnAboutHead,
   twist,
   WALK_DEAD_ZONE,
   WALK_HALF_LENGTH,
   WALK_HALF_WIDTH,
-  WALK_SPEED,
 } from '../sim/room-walk.js';
-import { freeHand, settings } from '../settings.js';
+import { settings, turnHand, walkHand } from '../settings.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 
@@ -34,8 +32,8 @@ const VIGNETTE_STRENGTH = 0.5;
  * Moving about the race room in VR (docs/moving.md). Squeeze a grip on empty
  * space and pull, and the player slides the other way, as if hauling
  * themselves along the table; both grips together also turn them; letting go
- * with a flick glides on a little. The stick on the hand without the
- * throttle snap turns, and the other walks. Replaces IWSDK's
+ * with a flick glides on a little. One stick snap turns and the other
+ * walks, as the You page of the menu sets. Replaces IWSDK's
  * locomotion, whose collision capsule sits at the play-space origin rather
  * than the head (see src/sim/room-walk.ts). The room and the table are fixed
  * rectangles, so this needs no physics.
@@ -89,21 +87,21 @@ export class RoomWalkSystem extends createSystem({}) {
     const player = this.player;
     player.head.getWorldPosition(this.head);
 
-    const across = pads[freeHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
+    const across = pads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
     const pushed = Math.abs(across) > TURN_THRESHOLD ? Math.sign(across) : 0;
     if (building.stick) {
       // The course editor has the stick.
     } else if (pushed !== 0 && pushed !== this.pushed) {
-      this.turn(-pushed * SNAP_TURN);
+      if (settings.turn > 0) this.turn((-pushed * settings.turn * Math.PI) / 180);
     }
     this.pushed = pushed;
 
-    const walk = pads[settings.throttleHand]?.getAxesValues(InputComponent.Thumbstick);
+    const walk = pads[walkHand()]?.getAxesValues(InputComponent.Thumbstick);
     this.stick.x = walk?.x ?? 0;
     this.stick.y = walk?.y ?? 0;
     const tilt = Math.min(1, Math.hypot(this.stick.x, this.stick.y));
     let target = 0;
-    if (tilt > WALK_DEAD_ZONE) {
+    if (tilt > WALK_DEAD_ZONE && settings.walk > 0) {
       // Stick up (y < 0) walks the way the head faces, flattened onto the floor.
       player.head.getWorldQuaternion(this.headQuat);
       this.forward.set(0, 0, -1).applyQuaternion(this.headQuat);
@@ -115,7 +113,7 @@ export class RoomWalkSystem extends createSystem({}) {
         const along = -this.stick.y / tilt;
         const across = this.stick.x / tilt;
         // Capped as IWSDK did before 1.2.0's own cap moved to frameDelta: a long frame never carries the player far.
-        const step = WALK_SPEED * tilt * Math.min(delta, 0.1);
+        const step = settings.walk * tilt * Math.min(delta, 0.1);
         const dx = (fx * along - fz * across) * step;
         const dz = (fz * along + fx * across) * step;
         this.move(dx, dz);
