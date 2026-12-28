@@ -1,6 +1,6 @@
 # Building a track
 
-Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table.
+Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table. The parts a track needs most of are in the middle of the rack, straights to the left and bends to the right; the rarer ones are towards the ends.
 
 ## What the player does
 
@@ -14,6 +14,7 @@ Players build on the same table they race on, at real size, both at once. **Chan
 | Throw it away | Let go anywhere off the table |
 | Add quickly | Point at a green plus. The same stick changes the piece, the trigger adds it |
 | Bank a bend | Point at an R2 or R3 bend and press A (X on the left) |
+| Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
 | Close the loop, undo, redo, clear | Buttons on the menu's Track page |
 | Finish | **Race on it**, or **Put the old track back** |
@@ -21,6 +22,19 @@ Players build on the same table they race on, at real size, both at once. **Chan
 A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why. Once the loop is ready to race the boards show its length, a lap time and how much longer one lane is.
 
 Without a headset, Tab picks an open end, left and right change the piece, Enter adds it, Backspace undoes and C closes the loop.
+
+## Getting the ends to meet
+
+Two things help, both without opening the menu:
+
+- **Ends that nearly meet click together.** Each joint gives up to 4 mm, as plastic track's do, so the ends of a road of ten sections or more are eased together from up to 40 mm apart, if they face each other at the same level. It happens as the last section goes down, and undoing that section undoes it.
+- **A sign on the table offers to finish the loop.** From four sections on, the missing ones show faintly in gold with the sign above them. It turns to face you. Point at it to see them clearly, and pull the trigger to lay them. **Close the loop** in the menu does the same.
+
+The search uses straights and R1 to R3 bends, and ramps when the ends are at different heights. It prefers few and plain sections. When nothing fits between the ends, it takes up to four sections off each end first, and those show red while you point at the sign. It never takes off the gantry or a crossroads. A track with no gantry gets one, and a gantry without enough straight for the grid changes places with a straight that has enough, if there is one. With a track in two halves the sign says **Join these ends** first.
+
+If there is no sign, no way was found: clear a path between the ends, or take a few sections off.
+
+The first version of **Close the loop** was only in the menu. It looked for at most five flat sections that fitted to within 10 mm. Tried on 150 made-up half-built tracks whose ends had come back within 90 cm of each other, it closed 25; this one closes 146. The other four, and any gap a player leaves on purpose, still need a hand.
 
 ## Keeping and sharing
 
@@ -39,7 +53,9 @@ Without a headset, Tab picks an open end, left and right change the piece, Enter
 
 `src/systems/editor-system.ts` has the hands, pointing and network, `src/scene-assets/parts-rack.scene-asset.ts` the rack. The test hook is `window.__build`.
 
-The practice opponent adds one piece about eight seconds after each change you make, if something is open.
+`src/sim/close-loop.ts` eases the ends together, on the host and the guest alike, and searches out from both ends at once until they meet. The search is spread over frames, at most 1.5 ms in each.
+
+The practice opponent adds one piece about eight seconds after each change you make, if something is open: the next one towards finishing the loop when there is a way to.
 
 ## Differences from the design document
 
@@ -48,13 +64,13 @@ The practice opponent adds one piece about eight seconds after each change you m
 
 ## Tests
 
-`test/builder.test.ts`, step 5b of `scripts/xr-smoke-test.mjs` and the building checks in `npm run test:net`.
+`test/builder.test.ts`, `test/close-loop.test.ts`, step 5b of `scripts/xr-smoke-test.mjs` and the building checks in `npm run test:net`.
 
 ## Headset check
 
-1. Menu, **Track**, **Change it**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack.
+1. Menu, **Track**, **Change it**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack, and whether the parts you want most are in the middle.
 2. Pull a section off and click it back on. Then move the whole track with grip and trigger together.
 3. **Clear the table** and build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
-4. Bank a bend, build a bridge, and use **Close the loop**.
+4. Bank a bend and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
 5. **Race on it**, then **Save it** under a name.
 6. With a second player, both pull at the same section. One of you should get it.

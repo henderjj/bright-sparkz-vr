@@ -23,8 +23,10 @@ import {
 } from '../net/pose-codec.js';
 import {
   createEndMarkers,
+  createOfferSign,
   createPartsRack,
   createTrackGhost,
+  OFFER,
   partsRackGeometry,
   RACK,
   RACK_SCALE,
@@ -36,7 +38,6 @@ import { settings, turnHand } from '../settings.js';
 import {
   bankRun,
   Builder,
-  closing,
   type Edit,
   fits,
   flipped,
@@ -53,6 +54,7 @@ import {
   snapped,
   unpacked,
 } from '../sim/builder.js';
+import { type Closing, closing, closingNow, settled } from '../sim/close-loop.js';
 import {
   attach,
   canBank,
@@ -89,6 +91,16 @@ const AIM = 0.09;
 /** Pointing at a section on the table from this far off its middle line picks it, m. */
 const POINT_REACH = 0.09;
 const MAX_ENDS = 40;
+/** Tracks of fewer sections than this are only just begun: no offer to finish them. */
+const OFFER_FROM = 4;
+/** The search for a way to finish the loop may have this much of each frame, ms. */
+const SEARCH_MS = 1.5;
+/** The offer's own colour, and how solid it is, pointed at and not. */
+const OFFERED = 0xffc23c;
+const SOLID = 0.6;
+const FAINT = 0.22;
+/** The sign's face, pixels. */
+const FACE = [768, 256] as const;
 const STICK = 0.6;
 /** The colours of what would fit and what wouldn't. */
 const FITS = 0x55e08a;
@@ -156,6 +168,15 @@ export class EditorSystem extends createSystem({}) {
   private wrong!: Mesh;
   private aimed!: Mesh;
   private quick!: Mesh;
+  /** The way to finish the loop: the search for it, what it found and for which layout, and how it is shown. */
+  private search: Generator<void, Closing | null> | null = null;
+  private plan: Closing | null = null;
+  private planFor: readonly Section[] | null = null;
+  private sign!: Mesh;
+  private signFace!: CanvasTexture<HTMLCanvasElement>;
+  private offer!: Mesh;
+  private offerOff!: Mesh;
+  private offerAimed = false;
   private ends: End[] = [];
   private holds: Record<Side, Hold | null> = { left: null, right: null };
   private heldMeshes!: Record<Side, Mesh>;
@@ -195,6 +216,14 @@ export class EditorSystem extends createSystem({}) {
     this.wrong = make(createTrackGhost('Track Problems', CLASHES, 0.4));
     this.aimed = make(createTrackGhost('Pointed Bend', 0xffc23c, 0.35));
     this.quick = make(createTrackGhost('Quick Piece', FITS, 0.5));
+    this.offer = make(createTrackGhost('Finishing Sections', OFFERED, FAINT));
+    this.offerOff = make(createTrackGhost('Sections To Take Off', CLASHES, 0.45));
+    const face = document.createElement('canvas');
+    [face.width, face.height] = FACE;
+    this.signFace = new CanvasTexture(face);
+    this.signFace.colorSpace = SRGBColorSpace;
+    this.signFace.anisotropy = 4;
+    this.sign = make(createOfferSign(this.signFace));
     const track = this.world.scene.getObjectByName('Track') as Mesh;
     const held = (name: string) => {
       const mesh = new Mesh(trackGeometry([]), track.material);
@@ -249,6 +278,7 @@ export class EditorSystem extends createSystem({}) {
     building.stick = false;
     if (!building.on) return;
     if (this.dirty) this.redraw();
+    if (this.search) this.searchOn();
     for (const side of SIDES) {
       const hold = this.holds[side];
       if (hold && !grip[side].pressed) this.letGo(side, hold);
@@ -285,10 +315,17 @@ export class EditorSystem extends createSystem({}) {
       this.builder.edit({ take: this.builder.sections.map((s) => s.id), put: [] });
       this.publish();
     } else {
-      const put = closing(this.builder.sections, this.newId(5));
-      if (put) this.change({ take: [], put });
-      else this.say('Nothing on the rack closes that gap: move the ends nearer');
+      const { sections } = this.builder;
+      const plan = this.planFor === sections ? this.plan : closingNow(sections);
+      if (plan) this.finishLoop(plan);
+      else if (openEnds(sections).length === 0) this.say('There are no open ends to join');
+      else this.say('No way to join these ends: clear a path between them, or take a few sections off');
     }
+  }
+
+  private finishLoop({ take, put }: Closing): boolean {
+    const id = this.newId(put.length);
+    return this.change({ take, put: put.map((s, i) => ({ ...s, id: id + i })) });
   }
 
   private finish(): void {
@@ -329,6 +366,7 @@ export class EditorSystem extends createSystem({}) {
     } else {
       this.dropAll();
       this.wrong.visible = this.aimed.visible = this.quick.visible = false;
+      this.dropOffer();
       for (const side of SIDES) this.remote[side].mesh.visible = false;
       this.tracks?.show(course.sections);
       console.info('[Build] done');
@@ -462,7 +500,97 @@ export class EditorSystem extends createSystem({}) {
     this.wrong.visible = bad.size > 0;
     this.quickKey = '';
     this.bendAimed = -1;
+    this.dropOffer();
+    if (sections.length >= OFFER_FROM && this.ends.length > 1) this.search = closing(sections);
     this.tellMenu();
+  }
+
+  // --- The offer to finish the loop -----------------------------------------
+
+  private dropOffer(): void {
+    this.search = this.plan = this.planFor = null;
+    this.offerAimed = false;
+    this.sign.visible = this.offer.visible = this.offerOff.visible = false;
+  }
+
+  /** A little more of the search each frame, so that a long one never drops any. */
+  private searchOn(): void {
+    const until = performance.now() + SEARCH_MS;
+    while (this.search && performance.now() < until) {
+      const { done, value } = this.search.next();
+      if (!done) continue;
+      this.search = null;
+      this.plan = value;
+      this.planFor = this.builder.sections;
+      if (value) this.showOffer(value);
+    }
+  }
+
+  /** The sign stands over the middle of the missing sections, which show faintly on the table. */
+  private showOffer({ take, put, off, laid }: Closing): void {
+    const { sections } = this.builder;
+    const ids = new Set(put.map((s) => s.id));
+    const after = settled([...sections.filter((s) => !take.includes(s.id)), ...put]).filter((s) => ids.has(s.id));
+    this.reshape(this.offer, after, 0, 0);
+    this.reshape(
+      this.offerOff,
+      sections.filter((s) => off.includes(s.id)),
+      0,
+      0,
+    );
+    this.offer.position.y = this.offerOff.position.y = TABLE.height;
+    const middle = after[laid >> 1];
+    const { x, z } = middleOf(middle);
+    this.sign.position.set(x, TABLE.height + TRACK_THICKNESS + (middle.level + middle.rise / 2) * LEVEL + OFFER.up, z);
+    this.sign.visible = true;
+    this.lightOffer(false);
+  }
+
+  private lightOffer(aimed: boolean): void {
+    this.offerAimed = aimed;
+    if (!this.plan) return;
+    const { off, laid, gantry, loop } = this.plan;
+    (this.offer.material as MeshBasicMaterial).opacity = aimed ? SOLID : FAINT;
+    // Sections that would come off are only marked once it is pointed at.
+    this.offer.visible = aimed || off.length === 0;
+    this.offerOff.visible = aimed && off.length > 0;
+    const pieces = (n: number) => `${n} section${n === 1 ? '' : 's'}`;
+    const lays = off.length > 0 ? `Takes off ${off.length}, lays ${pieces(laid)}` : `Lays ${pieces(laid)}`;
+    const what = gantry ? `${lays}, moves the gantry` : lays;
+    const how = this.world.session ? 'Point here, pull the trigger' : 'Press C';
+    const [w, h] = FACE;
+    const ctx = this.signFace.image.getContext('2d')!;
+    ctx.fillStyle = aimed ? '#ffc23c' : '#2b1d12';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c89b3c';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, w - 14, h - 14);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = aimed ? '#2b1d12' : '#ffc23c';
+    ctx.font = '800 84px sans-serif';
+    ctx.fillText(loop ? 'Finish the loop' : 'Join these ends', w / 2, 92, w - 60);
+    ctx.fillStyle = aimed ? '#2b1d12' : '#f2efe6';
+    ctx.font = '600 50px sans-serif';
+    ctx.fillText(aimed ? what : how, w / 2, 184, w - 60);
+    this.signFace.needsUpdate = true;
+    building.hint = aimed ? `${what} to ${loop ? 'close the loop' : 'join these ends'}: pull the trigger` : '';
+    this.tellMenu();
+  }
+
+  /** Whether the ray from `from` along `along` meets the sign's board. */
+  private onSign(): boolean {
+    const { position: p, rotation } = this.sign;
+    const nx = Math.sin(rotation.y);
+    const nz = Math.cos(rotation.y);
+    const facing = this.along.x * nx + this.along.z * nz;
+    if (Math.abs(facing) < 0.05) return false;
+    const t = ((p.x - this.from.x) * nx + (p.z - this.from.z) * nz) / facing;
+    if (t <= 0) return false;
+    const across = (this.from.x + this.along.x * t - p.x) * nz - (this.from.z + this.along.z * t - p.z) * nx;
+    const up = this.from.y + this.along.y * t - p.y;
+    // A little past its edges counts, as hands shake.
+    return Math.abs(across) < OFFER.width / 2 + 0.02 && Math.abs(up) < OFFER.height / 2 + 0.02;
   }
 
   /** Give `mesh` the shape of `sections`, about (px, pz) on the table top. */
@@ -604,6 +732,12 @@ export class EditorSystem extends createSystem({}) {
   /** Which open end or bend a hand points at, the piece that would go on it, and the buttons that act on them. */
   private aim(): void {
     const blocked = anyPanelShown();
+    let sign: Side | null = null;
+    if (this.sign.visible) {
+      // Its face stays turned to whoever is looking, wherever round the table they are.
+      this.world.camera.getWorldPosition(this.to);
+      this.sign.rotation.y = Math.atan2(this.to.x - this.sign.position.x, this.to.z - this.sign.position.z);
+    }
     let end = -1;
     let hand: Side = 'right';
     let best = AIM;
@@ -615,6 +749,10 @@ export class EditorSystem extends createSystem({}) {
       ray.getWorldPosition(this.from);
       ray.getWorldQuaternion(this.turn);
       this.along.set(0, 0, -1).applyQuaternion(this.turn);
+      if (this.sign.visible && this.onSign()) {
+        sign = side;
+        continue;
+      }
       for (let i = 0; i < this.ends.length; i++) {
         const e = this.ends[i];
         this.to.set(e.x, TABLE.height + e.level * LEVEL + 0.01, e.z).sub(this.from);
@@ -635,8 +773,16 @@ export class EditorSystem extends createSystem({}) {
     }
     // On a page without a headset the keys pick the end.
     if (!this.world.session) end = Math.min(this.end, this.ends.length - 1);
+    if (sign) end = bend = -1;
     this.end = end;
     this.showQuick();
+    if (this.plan && (sign !== null) !== this.offerAimed) this.lightOffer(sign !== null);
+    // The piece on offer at an end would be lost among the ones that finish the loop.
+    if (this.plan && !this.offerAimed) this.offer.visible = end < 0 && this.plan.off.length === 0;
+    if (sign && this.plan && this.input.xr.gamepads[sign]?.getButtonDown(InputComponent.Trigger)) {
+      if (this.finishLoop(this.plan)) this.pulse(sign, 0.8, 60);
+      return;
+    }
     if (end >= 0) {
       building.stick = true;
       if (this.world.session && this.input.xr.gamepads[hand]?.getButtonDown(InputComponent.Trigger)) this.addQuick(hand);
@@ -816,11 +962,17 @@ export class EditorSystem extends createSystem({}) {
     }
   }
 
-  /** The practice opponent adds the first piece that fits, one for each change the player makes. */
+  /** The practice opponent adds one piece for each change the player makes. */
   private playBot(delta: number): void {
     this.botIn -= delta;
     if (this.botIn > 0) return;
     this.botIn = Infinity;
+    // The next section towards finishing the loop, if there is a way to.
+    if (this.plan?.take.length === 0 && this.planFor === this.builder.sections) {
+      this.botEcho = true;
+      this.change({ take: [], put: [{ ...this.plan.put[0], id: this.newId() }] });
+      return;
+    }
     for (const end of this.ends) {
       for (const part of QUICK) {
         const put = attach(part, end, -1);
@@ -887,6 +1039,11 @@ export class EditorSystem extends createSystem({}) {
       },
       get sections() {
         return self.builder.sections.map((s) => ({ ...s, middle: middleOf(s) }));
+      },
+      /** The offer to finish the loop, once found: where its sign is and what it would do. */
+      get offer() {
+        const { plan, sign } = self;
+        return plan && { at: sign.position.toArray(), off: plan.off.length, laid: plan.laid, aimed: self.offerAimed };
       },
       ends: () => this.ends.map((e) => ({ x: e.x, z: e.z, dir: e.dir, level: e.level })),
       held: (side: Side) => {

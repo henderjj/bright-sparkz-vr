@@ -1,9 +1,9 @@
+import { settled } from './close-loop.js';
 import { estimateLap } from './driver.js';
 import {
   canBank,
   checkLayout,
   chainsOf,
-  closeLoop,
   type End,
   endsOf,
   isBend,
@@ -73,7 +73,8 @@ export class Builder {
       if (this.past.length > HISTORY) this.past.shift();
       this.future.length = 0;
     }
-    this.sections = [...left, ...e.put];
+    // Ends that now nearly meet are eased together, on the host and the guest alike.
+    this.sections = settled([...left, ...e.put]);
     return true;
   }
 
@@ -262,24 +263,6 @@ export function bankRun(sections: readonly Section[], id: number): Edit | null {
   );
   const bank = run.some((s) => !s.bank);
   return { take: run.map((s) => s.id), put: run.map((s) => ({ ...s, bank })) };
-}
-
-/** The sections that would close the loop, or null: the two open ends, or with more the nearest pair that can be joined. */
-export function closing(sections: readonly Section[], nextId: number): Section[] | null {
-  const ends = openEnds(sections);
-  const pairs: { a: End; b: End; d: number }[] = [];
-  for (let i = 0; i < ends.length; i++) {
-    for (let j = i + 1; j < ends.length; j++) {
-      if (ends[i].level !== ends[j].level) continue;
-      pairs.push({ a: ends[i], b: ends[j], d: (ends[i].x - ends[j].x) ** 2 + (ends[i].z - ends[j].z) ** 2 });
-    }
-  }
-  pairs.sort((p, q) => p.d - q.d);
-  for (const { a, b } of pairs.slice(0, 3)) {
-    const found = closeLoop(sections, a, b, nextId);
-    if (found) return found;
-  }
-  return null;
 }
 
 /** What the wall board says about the track being built. */

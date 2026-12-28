@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   bankRun,
   Builder,
-  closing,
   fits,
   flipped,
   groupOf,
@@ -89,14 +88,6 @@ describe('building a track', () => {
     b.edit(bankRun(b.sections, bend.id)!);
     expect(b.sections.some((s) => s.bank)).toBe(false);
     expect(bankRun(b.sections, b.sections.find((s) => s.kind === 'straight')!.id)).toBeNull();
-  });
-
-  it('closes a loop with two sections missing', () => {
-    const all = oval();
-    const cut = all.filter((_, i) => i !== 3 && i !== 4);
-    const found = closing(cut, 100)!;
-    expect(found).not.toBeNull();
-    expect(checkLayout([...cut, ...found])).toEqual([]);
   });
 
   it('says what fits, and reports the lap of a finished loop', () => {

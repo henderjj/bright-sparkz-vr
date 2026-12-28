@@ -3,7 +3,6 @@ import {
   attach,
   chainsOf,
   checkLayout,
-  closeLoop,
   decodeLayout,
   encodeLayout,
   endsOf,
@@ -17,7 +16,7 @@ import {
 } from '../src/sim/layout.js';
 import { TABLE } from '../src/sim/play-area.js';
 import { angleDifference, createTrackPoint, type Path } from '../src/sim/track.js';
-import { layReady, READY_TRACKS, readyTrack, trackOf } from '../src/sim/tracks.js';
+import { layReady, READY_TRACKS, readyTrack } from '../src/sim/tracks.js';
 
 const part = (kind: Part['kind'], turn: 1 | -1 = 1): Part => ({ kind, turn, rise: 0, bank: false });
 
@@ -133,17 +132,5 @@ describe('a layout', () => {
     expect(overlaps([a, { ...across, level: 2 }]).length).toBe(1);
     expect(overlaps([a, { ...across, level: 3 }]).length).toBe(0);
     expect(onTable(a)).toBe(true);
-  });
-
-  it('finds the pieces that close a loop', () => {
-    const oval = layReady(0);
-    const cut = oval.filter((s) => s.id < 13 || s.id > 14);
-    const ends = openEnds(cut);
-    expect(ends.length).toBe(2);
-    const started = performance.now();
-    const found = closeLoop(cut, ends[0], ends[1], 100)!;
-    expect(performance.now() - started).toBeLessThan(1500);
-    expect(checkLayout([...cut, ...found])).toEqual([]);
-    expect(trackOf([...cut, ...found])).not.toBeNull();
   });
 });
