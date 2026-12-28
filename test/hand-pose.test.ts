@@ -1,4 +1,4 @@
-import { type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from '@iwsdk/core';
+import { Box3, type Mesh, type MeshStandardMaterial, Quaternion, Triangle, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import { lerpAvatar } from '../src/net/pose-buffer.js';
 import { createAvatarPose, decodePose, encodePose, POSE_PACKET_BYTES, POSE_PACKET_MIN_BYTES } from '../src/net/pose-codec.js';
@@ -232,6 +232,28 @@ describe('the posed hand model', () => {
     expect(l.z).toBeCloseTo(r.z, 5);
   });
 
+  it.each(['left', 'right'] as const)('never passes the thumb through the fingers, however it closes (%s)', (side) => {
+    const hand = new PosedHand(side, 1);
+    let worst = { depth: 0, pose: '' };
+    const all = side === 'right';
+    for (const thumb of all ? [0.5, 0.8, 1] : [1]) {
+      for (const grip of all ? [0.1, 0.4, 0.6, 1] : [1]) {
+        for (const index of all ? [0.12, 0.4, 0.5, 0.6, 0.8, 0.95, 1] : [0.12, 1]) {
+          hand.pose(createFingerCurls(index, grip, thumb));
+          const depth = thumbOverlap(hand).depth;
+          if (depth > worst.depth) worst = { depth, pose: `index ${index}, grip ${grip}, thumb ${thumb}` };
+        }
+      }
+    }
+    expect(worst.depth, worst.pose).toBeLessThan(0.001);
+  });
+
+  it('lays the thumb on the fingers in a fist', () => {
+    const hand = new PosedHand('right', 1);
+    hand.pose(createFingerCurls(1, 1, 1));
+    expect(thumbOverlap(hand).gap).toBeLessThan(0.001);
+  });
+
   it('changes skin tone, lighter to darker', () => {
     const hand = new PosedHand('right', 0);
     const skin = hand.mesh.material as MeshStandardMaterial;
@@ -277,6 +299,82 @@ describe('the hand controller', () => {
     });
   }
 });
+
+/**
+ * How the thumb's outer two joints lie against the rest of the hand, m: how
+ * deep the skin of one is inside the other, and the smallest gap between them.
+ */
+function thumbOverlap(hand: PosedHand): { depth: number; gap: number } {
+  const THUMB = 14;
+  hand.mesh.updateMatrixWorld(true);
+  const { position, skinIndex, skinWeight } = hand.mesh.geometry.attributes;
+  const index = hand.mesh.geometry.getIndex()!;
+  const at = Array.from({ length: position.count }, (_, i) => hand.mesh.getVertexPosition(i, new Vector3()));
+  const bone = at.map((_, i) => {
+    let most = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, most)) most = k;
+    return skinIndex.getComponent(i, most);
+  });
+  const outward = at.map(() => new Vector3());
+  const faces = Array.from({ length: index.count / 3 }, (_, t) => [0, 1, 2].map((k) => index.getX(t * 3 + k)));
+  for (const [a, b, c] of faces) {
+    const normal = at[b].clone().sub(at[a]).cross(at[c].clone().sub(at[a]));
+    for (const i of [a, b, c]) outward[i].add(normal);
+  }
+  const thumbFaces = faces.filter((f) => f.every((i) => bone[i] >= THUMB));
+  const handFaces = faces.filter((f) => !f.every((i) => bone[i] >= THUMB));
+  // Skin joins the thumb's root (bone 13) to its outer joints, so that isn't measured.
+  const others = handFaces.filter((f) => f.every((i) => bone[i] < THUMB - 1));
+  const out = { depth: 0, gap: Number.POSITIVE_INFINITY };
+  const p = new Vector3();
+  const nearest = new Vector3();
+  const triangle = new Triangle();
+  /** `skin` against the surface `near`, which with `shell` makes the whole of the other part. */
+  const measure = (skin: number[], near: number[][], shell: number[][]) => {
+    const box = new Box3().setFromPoints(near.flat().map((i) => at[i])).expandByScalar(0.002);
+    for (const i of skin) {
+      if (!box.containsPoint(at[i])) continue;
+      let gap = Number.POSITIVE_INFINITY;
+      for (const [a, b, c] of near) {
+        if (at[a].distanceTo(at[i]) > gap + 0.015) continue;
+        gap = Math.min(gap, triangle.set(at[a], at[b], at[c]).closestPointToPoint(at[i], nearest).distanceTo(at[i]));
+      }
+      out.gap = Math.min(out.gap, gap);
+      if (gap <= out.depth) continue;
+      p.copy(outward[i]).setLength(1e-5).add(at[i]);
+      if (turnsRound(p, shell, at) > 0.5) out.depth = gap;
+    }
+  };
+  const vertices = at.map((_, i) => i);
+  measure(
+    vertices.filter((i) => bone[i] >= THUMB),
+    others,
+    handFaces,
+  );
+  measure(
+    vertices.filter((i) => bone[i] > 0 && bone[i] < THUMB - 1),
+    thumbFaces,
+    thumbFaces,
+  );
+  return out;
+}
+
+/** How many times a surface wraps round a point (its winding number): about 1 inside it and 0 outside. */
+function turnsRound(p: Vector3, faces: number[][], at: Vector3[]): number {
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  const n = new Vector3();
+  let angle = 0;
+  for (const [i, j, k] of faces) {
+    a.subVectors(at[i], p);
+    b.subVectors(at[j], p);
+    c.subVectors(at[k], p);
+    const [la, lb, lc] = [a.length(), b.length(), c.length()];
+    angle += 2 * Math.atan2(a.dot(n.crossVectors(b, c)), la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb);
+  }
+  return Math.abs(angle) / (4 * Math.PI);
+}
 
 /** The smallest gap between each bone's skin and a slab of the controller, m; negative is inside it. */
 function gaps(hand: PosedHand, part: Mesh, shape: SlabShape): number[] {

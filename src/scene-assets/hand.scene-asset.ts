@@ -51,17 +51,30 @@ const FINGER_GATHER = [-0.04, 0.02, 0.1, 0.17] as const;
 /** The open hand is never quite flat: each finger's rest bend at each joint, rad. */
 const FINGER_REST = [0.1, 0.13, 0.16, 0.2] as const;
 
-/** The thumb's three joints lifted (out beside the palm) and down (over the curled fingers), as turns about each bone's X, Y and Z, rad. */
+/**
+ * The thumb's three joints lifted (out beside the palm), resting (beside open
+ * fingers) and closed (across the outside of the curled fingers), as turns
+ * about each bone's X, Y and Z, rad. The closed one was found by fitting the
+ * thumb to the fist so that it lies on the fingers without passing through
+ * them; test/hand-pose.test.ts measures the overlap.
+ */
 const THUMB_LIFTED: readonly Vec3[] = [
   [0.04, 0.1, 0],
   [-0.05, 0, 0],
   [-0.08, 0, 0],
 ];
-const THUMB_DOWN: readonly Vec3[] = [
-  [-0.3, -0.42, -0.35],
-  [-0.55, 0, 0],
-  [-0.75, 0, 0],
+const THUMB_RESTING: readonly Vec3[] = [
+  [-0.25, -0.25, -0.25],
+  [-0.5, 0, 0],
+  [-0.6, 0, 0],
 ];
+const THUMB_CLOSED: readonly Vec3[] = [
+  [0.093, 0.488, 0.42],
+  [-0.743, 0, 0],
+  [-0.931, 0, 0],
+];
+/** How far the thumb lifts, of its whole way, to let the index fingertip pass under it. */
+const THUMB_MAKES_WAY = 0.25;
 
 /**
  * The hand round the hand controller, as turns about each bone's X, Y and Z,
@@ -171,12 +184,26 @@ function poseBones(bones: readonly PosableBone[], curls: FingerCurls): void {
       turn(bones[1 + f * 3 + s], -curl * most[s] - rest, s === 0 ? curl * FINGER_GATHER[f] : 0, 0);
     }
   }
-  const t = curls.thumb;
+  // The thumb goes over the fingers as they close, and gives way while the
+  // index fingertip sweeps past it.
+  const { index } = curls;
+  const over = Math.max(smooth(curls.grip, 0.2, 0.6), smooth(index, 0.4, 0.6));
+  const t = curls.thumb * (1 - THUMB_MAKES_WAY * smooth(index, 0.4, 0.6) * (1 - smooth(index, 0.9, 1)));
   for (let s = 0; s < 3; s++) {
-    const a = THUMB_LIFTED[s];
-    const b = THUMB_DOWN[s];
-    turn(bones[THUMB_BONE + s], a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+    turn(bones[THUMB_BONE + s], thumbTurn(s, 0, over, t), thumbTurn(s, 1, over, t), thumbTurn(s, 2, over, t));
   }
+}
+
+/** 0 up to `from`, 1 from `to` on, and smooth between. */
+function smooth(x: number, from: number, to: number): number {
+  const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return k * k * (3 - 2 * k);
+}
+
+/** One turn of a thumb joint: down by `t`, `over` the closed fingers or beside open ones. */
+function thumbTurn(joint: number, about: number, over: number, t: number): number {
+  const down = THUMB_RESTING[joint][about] + (THUMB_CLOSED[joint][about] - THUMB_RESTING[joint][about]) * over;
+  return THUMB_LIFTED[joint][about] + (down - THUMB_LIFTED[joint][about]) * t;
 }
 
 /** Close the bones round the hand controller, with the index finger at `reach` (`triggerFinger`). No allocation. */
