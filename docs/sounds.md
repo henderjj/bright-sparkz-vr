@@ -11,6 +11,7 @@ All the game's sounds are made in code, so there is nothing to download. Each co
 | Clatter | A car comes off | The car |
 | Knock | Two cars touch, louder for a harder hit | Between them |
 | Click | A car goes into a slot | The car |
+| Two low notes | The cars have lined up for a race | The gantry |
 | Pip, then a higher note | Each start light, then lights out | The gantry |
 | Chime | A time trial lap; two notes for a record | The gantry |
 

@@ -63,7 +63,7 @@ import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
 import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
-import { raceInfo } from './race-info.js';
+import { gridWait, raceInfo } from './race-info.js';
 import { course } from './track-system.js';
 import { worldPointer } from './world-pointer.js';
 
@@ -711,6 +711,7 @@ export class SlotCarSystem extends createSystem({}) {
     const mine = this.cars[this.me];
     if (
       building.on ||
+      gridWait(performance.now()) ||
       mine.slow.driving ||
       !settings.laneButton ||
       mine.place !== 'slot' ||
@@ -741,9 +742,9 @@ export class SlotCarSystem extends createSystem({}) {
     return throttle;
   }
 
-  /** The race's say: no power on the grid for a computer car, after a jump start, or while the opponent is away. */
+  /** The race's say: no power before the first light, on the grid for a computer car, after a jump start, or while the opponent is away. */
   private powered(c: FleetCar, now: number, computer: boolean): boolean {
-    if (raceInfo.held || now < raceInfo.cutUntil[c.id]) return false;
+    if (raceInfo.held || gridWait(now) || now < raceInfo.cutUntil[c.id]) return false;
     // A computer driver takes a moment to react.
     return !(computer && raceInfo.phase !== 'open' && now < raceInfo.goAt + 230);
   }

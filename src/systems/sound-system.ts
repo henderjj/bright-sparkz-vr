@@ -5,7 +5,7 @@ import { LIGHTS, MAX_CARS } from '../sim/race.js';
 import { createTrackPoint, LINE_AT } from '../sim/track.js';
 import { TABLE } from '../sim/play-area.js';
 import { audible, audioBus, moveListener, movePanner, placed, setSoundLevel, wakeAudio } from './audio-bus.js';
-import { raceInfo } from './race-info.js';
+import { gridWait, raceInfo } from './race-info.js';
 import { CarVoice, voiceLoops } from './car-voice.js';
 import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
 import { course } from './track-system.js';
@@ -36,6 +36,7 @@ export class SoundSystem extends createSystem({}) {
   private slotted = new Uint8Array(MAX_CARS).fill(1);
   private bumps = 0;
   private lit = 0;
+  private waiting = false;
   private wentAt = 0;
   private bests = 0;
   private laps = 0;
@@ -130,9 +131,15 @@ export class SoundSystem extends createSystem({}) {
     if (slot.speed > 0.02 || car.throttle > 0) movePanner(motor.panner, car.pickup, t);
   }
 
-  /** A pip as each light comes on, and a longer, higher note as they go out. */
+  /** Two low notes as the cars line up for a race, a pip as each light comes on, and a longer, higher note as they go out. */
   private startLights(): void {
     const now = performance.now();
+    const waiting = gridWait(now);
+    if (waiting && !this.waiting) {
+      this.beep('ready', 294, 0.18, 0.12);
+      this.beep('ready', 294, 0.3, 0.12, 0.3);
+    }
+    this.waiting = waiting;
     if (raceInfo.phase === 'lights') {
       const lit = Math.max(0, Math.min(LIGHTS, Math.floor((now - raceInfo.lightsFrom) / 1000)));
       if (lit > this.lit) this.beep('light', 440, 0.14, 0.12);

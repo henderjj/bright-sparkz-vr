@@ -275,7 +275,13 @@ function peakVoiceLevel(page, ms) {
   );
 }
 
-/** `fetches`: pick up a block of the other player's that has fallen too (the practice opponent never does, so one missed catch would end the throwing). */
+/**
+ * `fetches`: act more like a person, for the practice opponent, whose throws
+ * leave up to a frame late on a slow page, and can pass between two frames.
+ * Reach for a block once it is flying, as the opponent does (up to REACH m),
+ * and pick up one of theirs that has fallen (the opponent never does, so one
+ * missed catch would end the throwing).
+ */
 const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
   let rnd = seed;
   const random = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
@@ -286,7 +292,10 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const FLIGHT = 0.5,
     SWING_MS = 250,
-    WINDUP_MS = 300;
+    WINDUP_MS = 300,
+    REACH = 0.25,
+    HAND_SPEED = 4;
+  let last = performance.now();
   const endAt = performance.now() + durationMs;
   const s = {
     phase: 'ready',
@@ -344,10 +353,12 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     const o = T.objects()[0];
     const held = o.heldBy === 'right';
     const t = now - s.since;
+    const dt = (now - last) / 1000;
+    last = now;
     if (s.phase === 'ready') {
       if (held) {
         set('holding');
-      } else if (o.remote && o.speed > 1.5 && !o.remoteHeld && dist(o.pos, s.hand) < 0.6) {
+      } else if (o.remote && o.speed > 1.5 && !o.remoteHeld && (fetches || dist(o.pos, s.hand) < 0.6)) {
         s.squeeze = true;
         set('catching');
       } else if (o.owner === me && !o.remote && o.speed < 0.2 && t > 1500 && now < endAt) {
@@ -374,10 +385,15 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
         s.catches++;
         s.pendingCatch = true;
         set('holding');
-      } else if (t > 700) {
+      } else if (t > (fetches ? 1000 : 700)) {
         s.misses++;
         s.squeeze = false;
         set('ready');
+      } else if (fetches) {
+        const step = Math.min(1, (HAND_SPEED * dt) / (dist(o.pos, s.hand) || 1));
+        const to = s.hand.map((v, i) => v + (o.pos[i] - v) * step);
+        const out = Math.max(1, dist(to, mine) / REACH);
+        s.hand = to.map((v, i) => mine[i] + (v - mine[i]) / out);
       }
     } else if (s.phase === 'holding') {
       if (!held) {
@@ -997,9 +1013,36 @@ async function raceChecks(host, guest) {
   await host.page.evaluate(() => {
     window.__settings.laps = 2;
   });
+  // Each page watches for the wait before the lights itself and pulls its trigger then, so a slow page can't be read too late.
+  const triggers = Promise.all(
+    [host, guest].map((p) =>
+      p.page.evaluate(async () => {
+        const seen = { looks: 0, moved: 0 };
+        const pause = () => new Promise((r) => setTimeout(r, 30));
+        const give = performance.now() + 15000;
+        while (!window.__race.waiting && performance.now() < give) await pause();
+        const from = window.__car.state().distance;
+        const until = performance.now() + 1200;
+        window.__car.drive(0.5);
+        while (performance.now() < until) {
+          await pause();
+          if (!window.__race.waiting) break;
+          seen.looks++;
+          seen.moved = Math.max(seen.moved, Math.abs(window.__car.state().distance - from));
+        }
+        window.__car.drive(null);
+        return seen;
+      }),
+    ),
+  );
   await guest.page.evaluate(() => window.__race.start());
   await waitFor('the lights', async () => (await bothSee(host, guest))[1].phase === 'lights', 5000).catch(() => null);
-  await host.page.waitForTimeout(1200);
+  const early = await triggers;
+  check(
+    'Before the first light the trigger does nothing on either page',
+    early.every((e) => e.looks > 0 && e.moved === 0),
+    JSON.stringify(early),
+  );
   const [hL, gL] = await bothSee(host, guest);
   check(
     'The guest sets up a race, both start in different lanes, and the lights go out together',

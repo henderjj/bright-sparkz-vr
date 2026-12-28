@@ -6,8 +6,8 @@ Two cars on the same track, yours and an opponent's or a computer's, with start 
 
 - **Your car**, its number and its magnet are on the menu's Car page ([cars-and-magnets.md](cars-and-magnets.md)), and its colour on the You page. Two cars race at most, and they always start side by side in different lanes, the host's (or yours, alone) in the outside one. They can share a slot after that, by changing lanes at a crossover.
 - **Free running** (the menu's Race page) counts laps and times with nothing at stake. **Race** adds the lights and a finish. **Time trial** is you against your own record ([time-trial.md](time-trial.md)).
-- **Start the race** puts everyone on the grid. Five red lights come on a second apart and go out after a moment that differs each time. Move early and your power is cut for one second.
-- **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, as slot-car clubs do.
+- **Start the race** puts everyone on the grid. For three seconds no light is on and no car has power, whatever the trigger does: a sign over the gantry says **Get ready** and two low notes sound. Power comes on with the first light. Five red lights come on a second apart and go out after a moment that differs each time. Move once they are coming on but before they go out, and your power is cut for one second.
+- **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, and the same wait before the second, as slot-car clubs do.
 - **The finish:** when a car has done its laps, chequered flags come up on the start gantry and the board gets a chequered band. The throttle hand feels a tap, and the game takes that car: it drives slowly round to its own place at the start and stops, whatever the trigger does ([below](#the-slow-lap)).
 - **Contact:** a car hit from behind is pushed on. A hit on the tail in a bend swings it out, and a hard one knocks the car off.
 - **Crashes:** anyone may put anyone's car back. A computer car goes back by itself after five seconds.
@@ -33,6 +33,7 @@ Easy, medium and hard drive it at 72, 86 and 95 % of what the tyres can take, an
 
 | Thing | Value |
 | --- | --- |
+| Before the first light | 3 s with no power and no lane changes |
 | Lights | Five, a second apart, out 0.6 to 2.4 s after the last |
 | Jump start | Over 2 cm before the lights go out: no power for 1 s from the start |
 | Finish | The race ends when everyone has done their laps, or 20 s after the winner |
@@ -60,7 +61,7 @@ This is the one planned departure from the template's rule that the host decides
 ## Headset check
 
 1. Alone, Race page: **Race**, five laps, **Computer car: On**, **Start the race**. Watch the lights and go when they go out. Say whether Easy, Medium and Hard feel right.
-2. Go early once. Your car should stop for a second and the board should say you jumped.
+2. Squeeze the trigger as soon as you press **Start the race**, and let go before the first light. The car should not move, and you should see the **Get ready** sign and hear two low notes. Say whether three seconds is the right length. Then go early once, with some of the lights on. Your car should stop for a second and the board should say you jumped.
 3. With a second player, race ten laps. The other car should move smoothly, and bumps should look the same to both of you.
 4. Crash, and have the other player put your car back.
 5. Lean back and point at a car across the table and squeeze the grip. It should come to your hand.

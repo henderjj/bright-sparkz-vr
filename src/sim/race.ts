@@ -8,14 +8,16 @@
 export const MAX_CARS = 2;
 export type RaceMode = 'free' | 'race' | 'trial';
 /**
- * open: no race on, laps are timed all the same. lights: on the grid, the
- * five lights coming on. racing. done: the result stands until the next start.
+ * open: no race on, laps are timed all the same. lights: on the grid, first
+ * with no lights and no power, then the five lights coming on. racing. done: the result stands until the next start.
  */
 export type RacePhase = 'open' | 'lights' | 'racing' | 'done';
 
+/** On the grid with no lights on and no power to any car, so everyone sees a race is coming, s. The first light ends it. */
+export const GRID_WAIT = 3;
 /** The lights come on one a second, then all go out after a random wait, s. */
 export const LIGHTS = 5;
-const LIGHT_EVERY = 1;
+export const LIGHT_EVERY = 1;
 const HOLD_LEAST = 0.6;
 const HOLD_MOST = 2.4;
 /** Moving more than this before they go out is a jump start, m, and costs this long without power, s. */
@@ -60,7 +62,7 @@ export class Race {
   readonly cars: Standing[] = Array.from({ length: MAX_CARS }, createStanding);
   /** 0 for the first half, or the whole race; 1 for the second. */
   half = 0;
-  /** When the lights began, and when they go (or went) out. */
+  /** One light's time before the first comes on, and when they go (or went) out. */
   lightsFrom = 0;
   goAt = 0;
   /** Goes up whenever something the board shows changes. */
@@ -113,7 +115,7 @@ export class Race {
     this.lapFrom[id] = -1;
   }
 
-  /** Cars are on the grid: begin the lights. */
+  /** Cars are on the grid: begin the wait, then the lights. */
   start(now: number): void {
     if (this.half === 0) {
       for (const car of this.cars) Object.assign(car, createStanding(), { active: car.active, distance: car.distance });
@@ -121,8 +123,8 @@ export class Race {
     }
     this.wonAt = 0;
     this.phase = 'lights';
-    this.lightsFrom = now;
-    this.goAt = now + LIGHTS * LIGHT_EVERY + HOLD_LEAST + (HOLD_MOST - HOLD_LEAST) * this.random();
+    this.lightsFrom = now + GRID_WAIT - LIGHT_EVERY;
+    this.goAt = this.lightsFrom + LIGHTS * LIGHT_EVERY + HOLD_LEAST + (HOLD_MOST - HOLD_LEAST) * this.random();
     for (const car of this.cars) {
       car.jumped = false;
       car.cutUntil = 0;
@@ -173,7 +175,9 @@ export class Race {
     if (!car.active || car.finish > 0 || by === 0) return;
     car.distance += by;
     if (this.phase === 'lights') {
-      if (!car.jumped && now < this.goAt && car.distance > this.gridAt[id] + JUMP) {
+      // Nobody has power before the first light, so a car nudged or still rolling then hasn't jumped.
+      if (now < this.lightsFrom + LIGHT_EVERY) this.gridAt[id] = car.distance;
+      else if (!car.jumped && now < this.goAt && car.distance > this.gridAt[id] + JUMP) {
         car.jumped = true;
         car.cutUntil = this.goAt + JUMP_CUT;
         this.version++;

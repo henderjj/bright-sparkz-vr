@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HYPERCAR } from '../src/sim/slot-car.js';
 import { createContact, touch, type CarBody } from '../src/sim/contact.js';
-import { lapTime, Race } from '../src/sim/race.js';
+import { GRID_WAIT, lapTime, Race } from '../src/sim/race.js';
 import { rng } from '../src/sim/random.js';
 
 const LAP = 6;
 
-/** A race with cars 0 and 1 on the grid, its lights begun at 0. */
+/** A race with cars 0 and 1 on the grid, the wait before its lights begun at 0. */
 function started(laps = 3, halves = false): Race {
   const race = new Race(rng(1));
   race.setLap(LAP);
@@ -33,16 +33,35 @@ function run(race: Race, speeds: number[], from: number, until: (race: Race) => 
 describe('the race', () => {
   it('lights five lights a second apart, then puts them out together', () => {
     const race = started();
-    expect([0.5, 1.1, 2.1, 3.1, 4.1, 5.1].map((t) => race.lights(t))).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(race.goAt).toBeGreaterThan(5.5);
+    expect([0.5, 1.1, 2.1, 3.1, 4.1, 5.1].map((t) => race.lights(GRID_WAIT - 1 + t))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(race.goAt).toBeGreaterThan(GRID_WAIT + 4.5);
     expect(race.lights(race.goAt)).toBe(0);
     race.update(race.goAt);
     expect(race.phase).toBe('racing');
   });
 
+  it('shows no light for a while first, and nothing that moves then is a jump start', () => {
+    const race = started();
+    expect(race.lights(GRID_WAIT - 0.01)).toBe(0);
+    expect(race.lights(GRID_WAIT)).toBe(1);
+    race.moved(0, 0.05, GRID_WAIT - 0.1);
+    race.moved(0, 0.01, GRID_WAIT + 0.1);
+    expect(race.cars[0].jumped).toBe(false);
+    race.moved(0, 0.02, GRID_WAIT + 0.2);
+    expect(race.cars[0].jumped).toBe(true);
+  });
+
+  it('waits again before the second half', () => {
+    const race = started(4, true);
+    const at = run(race, [2, 1.5], 0, (r) => r.phase === 'done');
+    race.start(at);
+    expect(race.lights(at + GRID_WAIT - 0.01)).toBe(0);
+    expect(race.lights(at + GRID_WAIT + 0.01)).toBe(1);
+  });
+
   it('cuts the power of a car that jumps the start', () => {
     const race = started();
-    race.moved(0, 0.05, 3);
+    race.moved(0, 0.05, GRID_WAIT);
     expect(race.cars[0].jumped).toBe(true);
     expect(race.cars[0].cutUntil).toBeCloseTo(race.goAt + 1, 6);
     expect(race.cars[1].jumped).toBe(false);
@@ -97,7 +116,7 @@ describe('the race', () => {
   it.each([false, true])('skips to the last lap from the grid (in halves: %s)', (halves) => {
     const race = started(4, halves);
     race.lastLap();
-    race.moved(0, 0.05, 3);
+    race.moved(0, 0.05, GRID_WAIT);
     expect(race.cars[0].jumped).toBe(true);
     run(race, [2, 1.9], 0, (r) => r.phase === 'done');
     expect(race.half).toBe(halves ? 1 : 0);
