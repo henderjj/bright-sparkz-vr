@@ -1,9 +1,9 @@
-import { type BufferGeometry, Mesh, MeshLambertMaterial, type Object3D, Vector3 } from '@iwsdk/core';
+import { type BufferGeometry, Mesh, MeshLambertMaterial, type Object3D, Texture, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import * as avatar from '../src/scene-assets/avatar.scene-asset.js';
 import * as room from '../src/scene-assets/race-room.scene-asset.js';
 import * as car from '../src/scene-assets/slot-car.scene-asset.js';
-import { createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
+import { createOfferSign, createPartsRack, RACK_SCALE } from '../src/scene-assets/parts-rack.scene-asset.js';
 import { Throttle } from '../src/scene-assets/throttle.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
@@ -67,6 +67,7 @@ describe('no faces that flicker through each other (z-fighting)', () => {
   it('on the parts rack beside the table', () => {
     // The models are 36% of full size, and so are their gaps.
     expectNone([createPartsRack(), room.createTable()], MINIATURE_GAP * RACK_SCALE, facingDown, 4e-6);
+    expectNone([createOfferSign(new Texture())], MINIATURE_GAP);
   });
 
   it.each(CAR_MODELS)('on the %s', (model) => {
