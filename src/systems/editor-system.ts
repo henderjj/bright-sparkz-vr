@@ -34,7 +34,7 @@ import {
 } from '../scene-assets/parts-rack.scene-asset.js';
 import { trackGeometry } from '../scene-assets/track.scene-asset.js';
 import { onSettingChange } from '../live-settings.js';
-import { settings, turnHand } from '../settings.js';
+import { settings } from '../settings.js';
 import {
   bankRun,
   Builder,
@@ -63,6 +63,7 @@ import {
   type End,
   isBend,
   LEVEL,
+  MAX_LEVEL,
   openEnds,
   type Section,
   SECTIONS,
@@ -71,6 +72,7 @@ import {
 } from '../sim/layout.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { TABLE } from '../sim/play-area.js';
+import { AIM, aimScore, KEEP_NEAR, offRay, sideways } from '../sim/pointing.js';
 import { TRACK_THICKNESS } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
@@ -79,6 +81,7 @@ import { jumping } from './jump-state.js';
 import { netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
 import { chooseCode, course, TrackSystem } from './track-system.js';
+import { worldPointer } from './world-pointer.js';
 
 const SIDES = ['left', 'right'] as const;
 type Side = (typeof SIDES)[number];
@@ -86,8 +89,6 @@ type Side = (typeof SIDES)[number];
 /** How near a hand must be to a section on the table, or a model on the rack, to take it, m. */
 const REACH = 0.12;
 const RACK_REACH = 0.1;
-/** Pointing within this angle of an open end picks it, radians. */
-const AIM = 0.09;
 /** Pointing at a section on the table from this far off its middle line picks it, m. */
 const POINT_REACH = 0.09;
 const MAX_ENDS = 40;
@@ -101,10 +102,15 @@ const SOLID = 0.6;
 const FAINT = 0.22;
 /** The sign's face, pixels. */
 const FACE = [768, 256] as const;
-const STICK = 0.6;
 /** The colours of what would fit and what wouldn't. */
 const FITS = 0x55e08a;
 const CLASHES = 0xff5a3c;
+/** What a hand is at, as the jump's spot and the sign are when pointed at. */
+const POINTED = 0xffc23c;
+/** Where the first section goes on an empty table: the middle of its near side. */
+const START = new Vector3(TABLE.x, TABLE.height + TRACK_THICKNESS * 0.4, TABLE.z + TABLE.depth / 4);
+/** What is held has its label this long, s. */
+const HELD_LABEL_FOR = 3;
 /** The held section's place is worked out again once the hand has moved this far, m. */
 const REPLACE_AFTER = 0.004;
 const SEND_EVERY = 1 / 30;
@@ -130,6 +136,34 @@ interface Hold {
   snaps: boolean;
   /** Where the hand was when that was worked out. */
   at: Vector3;
+  /** Its label, and how long that has shown, s. */
+  title: string;
+  tip: string;
+  shownFor: number;
+}
+
+/** What a hand is at while it holds nothing. */
+interface Pointing {
+  /** In reach: a section on the table or a part on the rack. Pointed at: a plus, a bend that can be banked, or the sign. */
+  kind: 'none' | 'section' | 'part' | 'end' | 'bend' | 'sign';
+  /** Which plus, section (its id) or part (its place on the rack). */
+  which: number;
+  /** The trigger is held too, for everything joined to the section. */
+  all: boolean;
+  /** Which quick piece this hand offers at a plus, and whether it would fit. */
+  choice: number;
+  fits: boolean;
+  /** Where the beam ends, and whether it meets anything. */
+  at: Vector3;
+  hits: boolean;
+  /** The see-through copy over it, and what that was last made for. */
+  mark: Mesh;
+  shown: { kind: string; which: number; all: boolean; choice: number };
+  key: string;
+  title: string;
+  tip: string;
+  labelAt: Vector3;
+  stickWas: number;
 }
 
 let active: EditorSystem | null = null;
@@ -170,8 +204,10 @@ export class EditorSystem extends createSystem({}) {
   private labels: Mesh[] = [];
   private markers!: InstancedMesh;
   private wrong!: Mesh;
-  private aimed!: Mesh;
-  private quick!: Mesh;
+  private pointers!: Record<Side, Pointing>;
+  /** Where the pluses are, and how many: one at each open end, or one alone on an empty table. */
+  private plusAt = Array.from({ length: MAX_ENDS }, () => new Vector3());
+  private pluses = 0;
   /** The way to finish the loop: the search for it, what it found and for which layout, and how it is shown. */
   private search: Generator<void, Closing | null> | null = null;
   private plan: Closing | null = null;
@@ -191,13 +227,8 @@ export class EditorSystem extends createSystem({}) {
   private dirty = false;
   private nextId = 1000;
   private session = '';
-  /** The open end being pointed at, and which quick piece is offered there. */
+  /** The open end the keys have picked, on a page without a headset. */
   private end = -1;
-  private choice = 0;
-  private quickKey = '';
-  private quickFits = false;
-  private bendAimed = -1;
-  private stickWas = 0;
   private botIn = Infinity;
   private botEcho = false;
   private sendIn = 0;
@@ -220,8 +251,23 @@ export class EditorSystem extends createSystem({}) {
     this.rack = make(createPartsRack(settings.style));
     this.markers = make(createEndMarkers(MAX_ENDS));
     this.wrong = make(createTrackGhost('Track Problems', CLASHES, 0.4));
-    this.aimed = make(createTrackGhost('Pointed Bend', 0xffc23c, 0.35));
-    this.quick = make(createTrackGhost('Quick Piece', FITS, 0.5));
+    const pointing = (name: string): Pointing => ({
+      kind: 'none',
+      which: -1,
+      all: false,
+      choice: 0,
+      fits: false,
+      at: new Vector3(),
+      hits: false,
+      mark: make(createTrackGhost(name, FITS, 0.5)),
+      shown: { kind: 'none', which: -1, all: false, choice: 0 },
+      key: '',
+      title: '',
+      tip: '',
+      labelAt: new Vector3(),
+      stickWas: 0,
+    });
+    this.pointers = { left: pointing('Pointed At L'), right: pointing('Pointed At R') };
     this.offer = make(createTrackGhost('Finishing Sections', OFFERED, FAINT));
     this.offerOff = make(createTrackGhost('Sections To Take Off', CLASHES, 0.45));
     const face = document.createElement('canvas');
@@ -281,18 +327,25 @@ export class EditorSystem extends createSystem({}) {
   update(iwsdkDelta: number, time: number): void {
     const delta = frameDelta(iwsdkDelta, time);
     this.checkSession();
-    building.stick = false;
+    building.sideways.left = building.sideways.right = false;
     if (!building.on) return;
     if (this.dirty) this.redraw();
     if (this.search) this.searchOn();
     for (const side of SIDES) {
       const hold = this.holds[side];
       if (hold && !grip[side].pressed) this.letGo(side, hold);
-      else if (hold) this.carry(side, hold);
-      else if (grip[side].down && (!handUse[side] || handUse[side] === 'pull')) this.take(side);
+      else if (hold) {
+        hold.shownFor += delta;
+        this.carry(side, hold);
+      }
+      this.seek(side);
+      if (grip[side].down) this.take(side);
+      this.readControls(side);
+      this.show(side);
+      this.pull(side);
     }
-    this.aim();
-    this.readStick();
+    this.showAim();
+    this.readUndo();
     this.drawRemote();
     if (netLink.connected) this.sendHeld(delta);
     if (settings.bot) this.playBot(delta);
@@ -366,13 +419,14 @@ export class EditorSystem extends createSystem({}) {
     this.rack.visible = this.markers.visible = on;
     for (const label of this.labels) label.visible = on;
     if (on) {
-      this.choice = 0;
+      this.pointers.left.choice = this.pointers.right.choice = 0;
       this.dirty = true;
       this.botIn = Infinity;
       console.info('[Build] building');
     } else {
       this.dropAll();
-      this.wrong.visible = this.aimed.visible = this.quick.visible = false;
+      this.wrong.visible = false;
+      for (const side of SIDES) this.forget(this.pointers[side]);
       this.dropOffer();
       for (const side of SIDES) this.remote[side].mesh.visible = false;
       this.tracks?.show(course.sections);
@@ -470,6 +524,7 @@ export class EditorSystem extends createSystem({}) {
   /** The table as it now stands: the track, the open ends, what is wrong and what the board says. */
   private redraw(): void {
     this.dirty = false;
+    building.hint = '';
     const { sections } = this.builder;
     this.tracks ??= this.world.getSystem(TrackSystem);
     this.tracks?.show(sections);
@@ -478,14 +533,19 @@ export class EditorSystem extends createSystem({}) {
     const m = new Matrix4();
     this.ends.forEach((end, i) => {
       const yaw = end.dir * sixteenth;
-      m.makeTranslation(
+      this.plusAt[i].set(
         end.x - Math.sin(yaw) * 0.045,
         TABLE.height + end.level * LEVEL + TRACK_THICKNESS * 0.4,
         end.z - Math.cos(yaw) * 0.045,
       );
-      this.markers.setMatrixAt(i, m);
     });
-    this.markers.count = this.ends.length;
+    this.pluses = this.ends.length;
+    if (sections.length === 0) {
+      this.plusAt[0].copy(START);
+      this.pluses = 1;
+    }
+    for (let i = 0; i < this.pluses; i++) this.markers.setMatrixAt(i, m.makeTranslation(this.plusAt[i]));
+    this.markers.count = this.pluses;
     this.markers.instanceMatrix.needsUpdate = true;
 
     const report = reportOn(sections);
@@ -505,11 +565,18 @@ export class EditorSystem extends createSystem({}) {
     );
     this.wrong.position.y = TABLE.height;
     this.wrong.visible = bad.size > 0;
-    this.quickKey = '';
-    this.bendAimed = -1;
+    for (const side of SIDES) this.forget(this.pointers[side]);
     this.dropOffer();
     if (sections.length >= OFFER_FROM && this.ends.length > 1) this.search = closing(sections);
     this.tellMenu();
+  }
+
+  /** The table has changed: what the hand was at is looked for and marked afresh. */
+  private forget(p: Pointing): void {
+    p.kind = p.shown.kind = 'none';
+    p.which = p.shown.which = -1;
+    p.mark.visible = false;
+    p.key = p.title = p.tip = '';
   }
 
   // --- The offer to finish the loop -----------------------------------------
@@ -565,6 +632,7 @@ export class EditorSystem extends createSystem({}) {
     const lays = off.length > 0 ? `Takes off ${off.length}, lays ${pieces(laid)}` : `Lays ${pieces(laid)}`;
     const what = gantry ? `${lays}, moves the gantry` : lays;
     const how = this.world.session ? 'Point here, pull the trigger' : 'Press C';
+    const does = this.world.session ? `Trigger: ${what[0].toLowerCase()}${what.slice(1)}` : what;
     const [w, h] = FACE;
     const ctx = this.signFace.image.getContext('2d')!;
     ctx.fillStyle = aimed ? '#ffc23c' : '#2b1d12';
@@ -579,14 +647,12 @@ export class EditorSystem extends createSystem({}) {
     ctx.fillText(loop ? 'Finish the loop' : 'Join these ends', w / 2, 92, w - 60);
     ctx.fillStyle = aimed ? '#2b1d12' : '#f2efe6';
     ctx.font = '600 50px sans-serif';
-    ctx.fillText(aimed ? what : how, w / 2, 184, w - 60);
+    ctx.fillText(aimed ? does : how, w / 2, 184, w - 60);
     this.signFace.needsUpdate = true;
-    building.hint = aimed ? `${what} to ${loop ? 'close the loop' : 'join these ends'}: pull the trigger` : '';
-    this.tellMenu();
   }
 
-  /** Whether the ray from `from` along `along` meets the sign's board. */
-  private onSign(): boolean {
+  /** Whether the ray from `from` along `along` meets the sign's board, or passes within `margin` of it, m: hands shake. Where is left in `at`. */
+  private onSign(margin: number, at: Vector3): boolean {
     const { position: p, rotation } = this.sign;
     const nx = Math.sin(rotation.y);
     const nz = Math.cos(rotation.y);
@@ -594,10 +660,10 @@ export class EditorSystem extends createSystem({}) {
     if (Math.abs(facing) < 0.05) return false;
     const t = ((p.x - this.from.x) * nx + (p.z - this.from.z) * nz) / facing;
     if (t <= 0) return false;
+    at.copy(this.along).multiplyScalar(t).add(this.from);
     const across = (this.from.x + this.along.x * t - p.x) * nz - (this.from.z + this.along.z * t - p.z) * nx;
     const up = this.from.y + this.along.y * t - p.y;
-    // A little past its edges counts, as hands shake.
-    return Math.abs(across) < OFFER.width / 2 + 0.02 && Math.abs(up) < OFFER.height / 2 + 0.02;
+    return Math.abs(across) < OFFER.width / 2 + margin && Math.abs(up) < OFFER.height / 2 + margin;
   }
 
   /** Give `mesh` the shape of `sections`, about (px, pz) on the table top. */
@@ -615,23 +681,18 @@ export class EditorSystem extends createSystem({}) {
     return true;
   }
 
-  /** Take a section from the table (with the trigger too, everything joined to it), or a new one from the rack. */
+  /** Take what the hand is at: a section from the table (with the trigger too, everything joined to it), or a new one from the rack. */
   private take(side: Side): void {
-    if (!this.readHand(side)) return;
-    const h = this.hand;
-    const near = nearestSection(this.builder.sections, h.x, h.z, REACH, h.y - TABLE.height);
-    if (near) {
-      const all = (this.input.xr.gamepads[side]?.getButtonValue(InputComponent.Trigger) ?? 0) > 0.5;
-      const sections = all ? groupOf(this.builder.sections, near.id) : [near];
-      if (this.change({ take: sections.map((s) => s.id), put: [] })) this.hold(side, sections, near, true);
-      return;
-    }
-    for (const slot of RACK_SLOTS) {
-      const d = Math.sqrt((slot.x - h.x) ** 2 + (slot.z - h.z) ** 2 + (RACK.top - h.y) ** 2);
-      if (d > RACK_REACH) continue;
-      const section = newSection(slot.kind, this.newId(), h.x, h.z);
+    const p = this.pointers[side];
+    const { sections } = this.builder;
+    if (p.kind === 'section') {
+      const near = sections.find((s) => s.id === p.which);
+      if (!near) return;
+      const taken = p.all ? groupOf(sections, near.id) : [near];
+      if (this.change({ take: taken.map((s) => s.id), put: [] })) this.hold(side, taken, near, true);
+    } else if (p.kind === 'part') {
+      const section = newSection(RACK_SLOTS[p.which].kind, this.newId(), this.hand.x, this.hand.z);
       this.hold(side, [section], section, false);
-      return;
     }
   }
 
@@ -652,9 +713,13 @@ export class EditorSystem extends createSystem({}) {
       place: null,
       snaps: false,
       at: new Vector3(Infinity, 0, 0),
+      title: sections.length === 1 ? SECTIONS[about.kind].label : `${sections.length} sections`,
+      tip: `${this.turningTip(sections)}\nLet go off the table: put it away`,
+      shownFor: 0,
     };
     this.holds[side] = hold;
     handUse[side] = 'section';
+    this.forget(this.pointers[side]);
     this.shape(side, hold);
     // It stays where it was in the hand; a new one lies a little ahead of the fingers.
     this.inverse.copy(this.turn).invert();
@@ -665,6 +730,14 @@ export class EditorSystem extends createSystem({}) {
     hold.quat.copy(this.inverse);
     mesh.visible = true;
     this.pulse(side, 0.4, 30);
+  }
+
+  private turningTip(sections: readonly Section[]): string {
+    const [{ kind }] = sections;
+    if (sections.length > 1) return 'Stick left or right: turn them';
+    if (kind === 'ramp') return 'Stick left or right: tip it over';
+    if (canBank(kind)) return 'Stick: flip it. Trigger: bank it';
+    return isBend(kind) ? 'Stick left or right: flip it' : 'Stick left or right: turn it';
   }
 
   /** Draw what is held, here and on the other page. */
@@ -734,81 +807,230 @@ export class EditorSystem extends createSystem({}) {
     for (const side of SIDES) this.freeHand(side);
   }
 
-  // --- Pointing: quick add and banking --------------------------------------
+  // --- What each hand is at (docs/pointing.md) -------------------------------
 
-  /** Which open end or bend a hand points at, the piece that would go on it, and the buttons that act on them. */
-  private aim(): void {
-    const blocked = anyPanelShown();
-    let sign: Side | null = null;
+  /**
+   * What a free hand's buttons would act on: something in reach to pick up,
+   * or else what it points at. Either hand can, each by itself. Without a
+   * headset the keys do the pointing, for the right.
+   */
+  private seek(side: Side): void {
+    const p = this.pointers[side];
+    const was = p.kind;
+    const which = p.which;
+    p.kind = 'none';
+    p.which = -1;
+    p.all = p.hits = false;
+    if (!this.world.session) {
+      if (side === 'right') this.seekByKeys(p);
+      return;
+    }
+    const use = handUse[side];
+    // Pulling the player along, or about to: only the first frame of a squeeze can pick something up.
+    if (this.holds[side] || (use && use !== 'pull') || (grip[side].pressed && !grip[side].down) || !this.readHand(side)) return;
+    if (this.seekNear(side, p, was)) return;
+    if (anyPanelShown() || (jumping.aiming && jumping.side === side)) return;
+    const { from, along, to } = this;
+    const ray = this.player.raySpaces[side];
+    ray.getWorldPosition(from);
+    ray.getWorldQuaternion(this.turn);
+    along.set(0, 0, -1).applyQuaternion(this.turn);
+    if (this.sign.visible && this.onSign(was === 'sign' ? 0.05 : 0.02, p.at)) {
+      p.kind = 'sign';
+      p.hits = true;
+      return;
+    }
+    let best = AIM;
+    for (let i = 0; i < this.pluses; i++) {
+      to.copy(this.plusAt[i]).sub(from);
+      const score = aimScore(offRay(to.x, to.y, to.z, along.x, along.y, along.z), was === 'end' && which === i);
+      if (score >= best) continue;
+      best = score;
+      p.kind = 'end';
+      p.which = i;
+      p.at.copy(this.plusAt[i]);
+    }
+    if (p.kind === 'end') {
+      p.hits = true;
+      return;
+    }
+    if (along.y > -0.05) return;
+    const t = (TABLE.height + TRACK_THICKNESS - from.y) / along.y;
+    if (t <= 0) return;
+    p.at.copy(along).multiplyScalar(t).add(from);
+    if (Math.abs(p.at.x - TABLE.x) > TABLE.width / 2 || Math.abs(p.at.z - TABLE.z) > TABLE.depth / 2) return;
+    p.hits = true;
+    const s = nearestSection(this.builder.sections, p.at.x, p.at.z, POINT_REACH);
+    if (!s || !canBank(s.kind)) return;
+    p.kind = 'bend';
+    p.which = s.id;
+  }
+
+  /** On a page without a headset. */
+  private seekByKeys(p: Pointing): void {
+    this.end = Math.min(this.end, this.pluses - 1);
+    // An empty table has only the one place to start.
+    if (this.builder.sections.length === 0) this.end = 0;
+    if (this.end < 0) return;
+    p.kind = 'end';
+    p.which = this.end;
+    p.at.copy(this.plusAt[this.end]);
+  }
+
+  /** A section on the table or a part on the rack that a squeeze would pick up. */
+  private seekNear(side: Side, p: Pointing, was: Pointing['kind']): boolean {
+    const h = this.hand;
+    if (
+      h.y > TABLE.height + MAX_LEVEL * LEVEL + REACH * KEEP_NEAR ||
+      Math.abs(h.x - TABLE.x) > TABLE.width / 2 + RACK.depth + RACK_REACH ||
+      Math.abs(h.z - TABLE.z) > TABLE.depth / 2 + RACK.depth + RACK_REACH
+    )
+      return false;
+    let slot = -1;
+    let nearest = RACK_REACH * (was === 'part' ? KEEP_NEAR : 1);
+    for (let i = 0; i < RACK_SLOTS.length; i++) {
+      const { x, z } = RACK_SLOTS[i];
+      const d = Math.sqrt((x - h.x) ** 2 + (z - h.z) ** 2 + (RACK.top - h.y) ** 2);
+      if (d >= nearest) continue;
+      nearest = d;
+      slot = i;
+    }
+    // Over a part, the part, though the track may run close along the table's edge.
+    const reach = Math.min(REACH * (was === 'section' ? KEEP_NEAR : 1), slot < 0 ? Infinity : nearest);
+    const section = nearestSection(this.builder.sections, h.x, h.z, reach, h.y - TABLE.height);
+    if (section) {
+      p.kind = 'section';
+      p.which = section.id;
+      p.all = (this.input.xr.gamepads[side]?.getButtonValue(InputComponent.Trigger) ?? 0) > 0.5;
+      return true;
+    }
+    if (slot < 0) return false;
+    p.kind = 'part';
+    p.which = slot;
+    return true;
+  }
+
+  /** Mark what the hand is at, and say what its buttons do there. */
+  private show(side: Side): void {
+    const p = this.pointers[side];
+    if (p.kind === 'end') this.pieceFor(p);
+    if (p.kind !== p.shown.kind || p.which !== p.shown.which || p.all !== p.shown.all || p.choice !== p.shown.choice) this.mark(p);
+    const pointer = worldPointer[side];
+    const hold = this.holds[side];
+    if (hold) {
+      // How to turn it, for a moment after it is picked up.
+      if (hold.shownFor > HELD_LABEL_FOR || !settings.tips) return;
+      pointer.look = 'near';
+      pointer.title = hold.title;
+      pointer.tip = hold.tip;
+      pointer.labelAt.copy(hold.mesh.position);
+      return;
+    }
+    if (pointer.look !== 'off' || !this.world.session) return;
+    if (p.kind === 'none' && (grip[side].pressed || handUse[side] || !this.input.xr.getPrimaryInputSource(side))) return;
+    const near = p.kind === 'section' || p.kind === 'part';
+    pointer.look = near ? 'near' : p.hits ? 'hit' : 'search';
+    pointer.key = p.key;
+    pointer.title = p.title;
+    pointer.tip = p.tip;
+    pointer.point.copy(p.at);
+    pointer.labelAt.copy(near || p.kind === 'bend' ? p.labelAt : p.at);
+  }
+
+  /** The see-through copy over what the hand is at, and the words for its label. */
+  private mark(p: Pointing): void {
+    const { shown, mark } = p;
+    const { sections } = this.builder;
+    shown.kind = p.kind;
+    shown.which = p.which;
+    shown.all = p.all;
+    shown.choice = p.choice;
+    p.title = p.tip = p.key = '';
+    if (!this.world.session && building.hint !== '') this.hint('');
+    mark.visible = p.kind !== 'none' && p.kind !== 'sign';
+    if (p.kind === 'none') return;
+    p.key = `${p.kind}:${p.which}:${p.kind === 'end' ? p.choice : p.all}`;
+    if (p.kind === 'sign') return;
+    let color = POINTED;
+    let opacity = 0.4;
+    mark.position.set(0, TABLE.height, 0);
+    mark.rotation.y = 0;
+    mark.scale.setScalar(1);
+    if (p.kind === 'end') {
+      const section = this.sectionAt(p, -1);
+      const { label } = sections.length === 0 ? { label: 'Start gantry' } : QUICK[p.choice];
+      p.fits = fits([section], sections);
+      this.reshape(mark, [section], 0, 0);
+      color = p.fits ? FITS : CLASHES;
+      opacity = 0.5;
+      p.title = label;
+      const changes = sections.length === 0 ? '' : '\nStick left or right: another piece';
+      p.tip = `${p.fits ? 'Trigger: add it' : 'No room for it here'}${changes}`;
+      // A page without a headset has no label, so the wall board says it.
+      if (!this.world.session) this.hint(p.fits ? `${label}: Enter adds it, left and right change it` : `${label} doesn't fit there`);
+    } else if (p.kind === 'part') {
+      const slot = RACK_SLOTS[p.which];
+      this.reshape(mark, [newSection(slot.kind, -1, 0, 0)], 0, 0);
+      mark.position.set(slot.x, RACK.top + 0.0004, slot.z);
+      mark.rotation.y = slot.side > 0 ? 0 : Math.PI;
+      mark.scale.setScalar(RACK_SCALE);
+      p.title = SECTIONS[slot.kind].label;
+      p.tip = 'Squeeze the grip: take one';
+      p.labelAt.copy(mark.position);
+    } else {
+      const section = sections.find((s) => s.id === p.which);
+      if (!section) return;
+      const { x, z } = middleOf(section);
+      p.labelAt.set(x, TABLE.height + (section.level + section.rise / 2) * LEVEL, z);
+      if (p.kind === 'bend') {
+        // Clear of the dot, which may be anywhere on the bend.
+        p.labelAt.y += 0.04;
+        const put = bankRun(sections, p.which)?.put ?? [];
+        this.reshape(mark, put, 0, 0);
+        p.title = SECTIONS[section.kind].label;
+        p.tip = put[0]?.bank ? 'Trigger: bank this bend' : 'Trigger: lay this bend flat';
+      } else {
+        this.reshape(mark, p.all ? groupOf(sections, p.which) : [section], 0, 0);
+        p.title = p.all ? 'All that is joined to it' : SECTIONS[section.kind].label;
+        p.tip = p.all ? 'Squeeze the grip: lift it all' : 'Squeeze the grip: lift it out\nHold the trigger too: lift all of it';
+      }
+    }
+    const material = mark.material as MeshBasicMaterial;
+    material.color.setHex(color);
+    material.opacity = opacity;
+  }
+
+  private hint(text: string): void {
+    building.hint = text;
+    this.tellMenu();
+  }
+
+  /** The offer to finish the loop lights up while a hand points at it, and stands back while one points at an end or holds a section to put there. */
+  private showAim(): void {
+    const free = !this.holds.left && !this.holds.right;
+    this.sign.visible = this.plan !== null && free;
     if (this.sign.visible) {
       // Its face stays turned to whoever is looking, wherever round the table they are.
       this.world.camera.getWorldPosition(this.to);
       this.sign.rotation.y = Math.atan2(this.to.x - this.sign.position.x, this.to.z - this.sign.position.z);
     }
-    let end = -1;
-    let hand: Side = 'right';
-    let best = AIM;
-    let bend = -1;
-    let bendHand: Side = 'right';
-    for (const side of SIDES) {
-      if (blocked || this.holds[side] || !this.world.session || !this.input.xr.getPrimaryInputSource(side)) continue;
-      const ray = this.player.raySpaces[side];
-      ray.getWorldPosition(this.from);
-      ray.getWorldQuaternion(this.turn);
-      this.along.set(0, 0, -1).applyQuaternion(this.turn);
-      if (this.sign.visible && this.onSign()) {
-        sign = side;
-        continue;
-      }
-      for (let i = 0; i < this.ends.length; i++) {
-        const e = this.ends[i];
-        this.to.set(e.x, TABLE.height + e.level * LEVEL + 0.01, e.z).sub(this.from);
-        const angle = this.to.angleTo(this.along);
-        if (angle < best) {
-          best = angle;
-          end = i;
-          hand = side;
-        }
-      }
-      if (this.along.y > -0.05) continue;
-      const t = (TABLE.height + 0.01 - this.from.y) / this.along.y;
-      const s = nearestSection(this.builder.sections, this.from.x + this.along.x * t, this.from.z + this.along.z * t, POINT_REACH);
-      if (s && canBank(s.kind)) {
-        bend = s.id;
-        bendHand = side;
-      }
-    }
-    // On a page without a headset the keys pick the end.
-    if (!this.world.session) end = Math.min(this.end, this.ends.length - 1);
-    if (sign) end = bend = -1;
-    this.end = end;
-    this.showQuick();
-    if (this.plan && (sign !== null) !== this.offerAimed) this.lightOffer(sign !== null);
+    if (!this.plan) return;
+    const { left, right } = this.pointers;
+    const aimed = left.kind === 'sign' || right.kind === 'sign';
+    if (aimed !== this.offerAimed) this.lightOffer(aimed);
     // The piece on offer at an end would be lost among the ones that finish the loop.
-    if (this.plan && !this.offerAimed) this.offer.visible = end < 0 && this.plan.off.length === 0;
-    if (sign && this.plan && this.input.xr.gamepads[sign]?.getButtonDown(InputComponent.Trigger)) {
-      if (this.finishLoop(this.plan)) this.pulse(sign, 0.8, 60);
-      return;
-    }
-    if (end >= 0) {
-      building.stick = true;
-      if (this.world.session && this.input.xr.gamepads[hand]?.getButtonDown(InputComponent.Trigger)) this.addQuick(hand);
-      bend = -1;
-    }
-    if (bend !== this.bendAimed) {
-      this.bendAimed = bend;
-      this.aimed.visible = bend >= 0;
-      const run = bend < 0 ? null : bankRun(this.builder.sections, bend);
-      if (run) {
-        this.reshape(this.aimed, run.put, 0, 0);
-        this.aimed.position.y = TABLE.height;
-        building.hint = run.put[0].bank ? 'Press A or X to bank this bend' : 'Press A or X to lay this bend flat';
-      } else building.hint = '';
-      this.tellMenu();
-    }
-    if (bend < 0) return;
-    const button = bendHand === 'right' ? InputComponent.A_Button : InputComponent.X_Button;
-    if (this.input.xr.gamepads[bendHand]?.getButtonDown(button)) this.bank(bend, bendHand);
+    if (!aimed) this.offer.visible = free && left.kind !== 'end' && right.kind !== 'end' && this.plan.off.length === 0;
+  }
+
+  /** The trigger does what the beam points at, for the hand that points. */
+  private pull(side: Side): void {
+    const p = this.pointers[side];
+    // Once a change is made, what the other hand points at may be gone.
+    if (this.dirty || !this.world.session || !this.input.xr.gamepads[side]?.getButtonDown(InputComponent.Trigger)) return;
+    if (p.kind === 'sign' && this.plan) {
+      if (this.finishLoop(this.plan)) this.pulse(side, 0.8, 60);
+    } else if (p.kind === 'end') this.addQuick(side);
+    else if (p.kind === 'bend') this.bank(p.which, side);
   }
 
   private bank(id: number, side: Side): void {
@@ -816,54 +1038,27 @@ export class EditorSystem extends createSystem({}) {
     if (edit && this.change(edit)) this.pulse(side, 0.6, 30);
   }
 
-  /** The chosen quick piece, or the next that can go on this end. */
-  private pieceFor(end: End, step: 1 | -1 = 1): (typeof QUICK)[number] {
-    for (let i = 0; i < QUICK.length; i++) {
-      const part = QUICK[this.choice];
-      if (offered(part, end, this.builder.sections)) return part;
-      this.choice = (this.choice + step + QUICK.length) % QUICK.length;
+  /** Move the hand's choice on, if need be, to a quick piece that can go on the end it points at. */
+  private pieceFor(p: Pointing, step: 1 | -1 = 1): void {
+    const end = this.ends[p.which];
+    for (let i = 0; end && i < QUICK.length && !offered(QUICK[p.choice], end, this.builder.sections); i++) {
+      p.choice = (p.choice + step + QUICK.length) % QUICK.length;
     }
-    return QUICK[0];
   }
 
-  private showQuick(): void {
-    const end = this.ends[this.end];
-    this.quick.visible = end !== undefined;
-    if (!end) {
-      if (this.quickKey) {
-        this.quickKey = '';
-        building.hint = '';
-        this.tellMenu();
-      }
-      return;
-    }
-    const part = this.pieceFor(end);
-    const key = `${this.end}:${this.choice}`;
-    if (key === this.quickKey) return;
-    this.quickKey = key;
-    const section = attach(part, end, -1);
-    this.reshape(this.quick, [section], 0, 0);
-    this.quick.position.y = TABLE.height;
-    this.quickFits = fits([section], this.builder.sections);
-    (this.quick.material as MeshBasicMaterial).color.setHex(this.quickFits ? FITS : CLASHES);
-    building.hint = this.quickFits ? `${part.label}: trigger adds it, ${turnHand()} stick changes it` : `${part.label} doesn't fit there`;
-    this.tellMenu();
+  /** The section the trigger would lay at the plus the hand points at: the chosen piece, or the gantry on an empty table. */
+  private sectionAt(p: Pointing, id: number): Section {
+    const end = this.ends[p.which];
+    return end ? attach(QUICK[p.choice], end, id) : newSection('start', id, START.x, START.z);
   }
 
   private addQuick(side: Side): void {
-    const end = this.ends[this.end];
-    if (!end) {
-      // Without a headset no part can be carried from the rack, so an empty table gets its gantry this way.
-      if (this.builder.sections.length === 0) {
-        this.change({ take: [], put: [newSection('start', this.newId(), TABLE.x, TABLE.z + TABLE.depth / 4)] });
-      }
-      return;
-    }
-    if (!this.quickFits) {
+    const p = this.pointers[side];
+    if (!p.fits) {
       this.pulse(side, 1, 120);
       return;
     }
-    const put = attach(this.pieceFor(end), end, this.newId());
+    const put = this.sectionAt(p, this.newId());
     if (!this.change({ take: [], put: [put] })) return;
     this.pulse(side, 0.8, 40);
     // Without a headset, carry on from the piece just laid.
@@ -872,37 +1067,49 @@ export class EditorSystem extends createSystem({}) {
     this.end = this.ends.findIndex((e) => e.section.id === put.id);
   }
 
-  private stepChoice(by: 1 | -1): void {
-    const end = this.ends[this.end];
-    if (!end) return;
-    this.choice = (this.choice + by + QUICK.length) % QUICK.length;
-    this.pieceFor(end, by);
+  private stepChoice(p: Pointing, by: 1 | -1): void {
+    if (p.kind !== 'end' || !this.ends[p.which]) return;
+    p.choice = (p.choice + by + QUICK.length) % QUICK.length;
+    this.pieceFor(p, by);
   }
 
-  /** The turning stick turns or flips what is held, or changes the piece on offer. */
-  private readStick(): void {
-    const hold = this.holds.right ?? this.holds.left;
-    if (hold) building.stick = true;
-    const x = this.input.xr.gamepads[turnHand()]?.getAxesValues(InputComponent.Thumbstick)?.x ?? 0;
-    const now = Math.abs(x) > STICK ? Math.sign(x) : 0;
-    const pushed = now !== 0 && now !== this.stickWas && !jumping.aiming ? (now as 1 | -1) : 0;
-    this.stickWas = now;
-    if (hold) {
-      const side = hold === this.holds.right ? 'right' : 'left';
-      const lone = hold.sections.length === 1 ? hold.sections[0] : null;
-      const button = side === 'right' ? InputComponent.A_Button : InputComponent.X_Button;
-      if (pushed && lone && (isBend(lone.kind) || lone.kind === 'ramp')) {
-        hold.sections = [flipped(lone)];
-        this.shape(side, hold);
-      } else if (pushed) {
-        hold.extra -= 2 * pushed;
-        hold.at.x = Infinity;
-      }
-      if (lone && canBank(lone.kind) && this.input.xr.gamepads[side]?.getButtonDown(button)) {
-        hold.sections = [{ ...lone, bank: !lone.bank }];
-        this.shape(side, hold);
-      }
-    } else if (pushed && this.end >= 0) this.stepChoice(pushed);
+  /** Each hand's own stick and trigger turn, flip and bank what it holds, or its stick changes the piece it points at. */
+  private readControls(side: Side): void {
+    const p = this.pointers[side];
+    const hold = this.holds[side];
+    const pad = this.input.xr.gamepads[side];
+    building.sideways[side] = hold !== null || (p.kind === 'end' && this.world.session !== undefined);
+    const stick = pad?.getAxesValues(InputComponent.Thumbstick);
+    const now = stick && !(jumping.aiming && jumping.side === side) ? sideways(stick.x, stick.y) : 0;
+    const pushed = now === p.stickWas ? 0 : now;
+    p.stickWas = now;
+    if (!hold) {
+      if (pushed) this.stepChoice(p, pushed);
+      return;
+    }
+    const lone = hold.sections.length === 1 ? hold.sections[0] : null;
+    if (pushed && lone && (isBend(lone.kind) || lone.kind === 'ramp')) {
+      hold.sections = [flipped(lone)];
+      this.shape(side, hold);
+    } else if (pushed) {
+      hold.extra -= 2 * pushed;
+      hold.at.x = Infinity;
+    }
+    if (lone && canBank(lone.kind) && pad?.getButtonDown(InputComponent.Trigger)) {
+      hold.sections = [{ ...hold.sections[0], bank: !lone.bank }];
+      this.shape(side, hold);
+      this.pulse(side, 0.4, 30);
+    }
+  }
+
+  /** The throttle hand's lower button, which changes lane in a race, takes back the last change here. */
+  private readUndo(): void {
+    const side = settings.throttleHand;
+    const button = side === 'right' ? InputComponent.A_Button : InputComponent.X_Button;
+    if (anyPanelShown() || this.holds.left || this.holds.right || !building.canUndo) return;
+    if (!this.input.xr.gamepads[side]?.getButtonDown(button)) return;
+    this.ask('undo');
+    this.pulse(side, 0.5, 30);
   }
 
   private onKey(event: KeyboardEvent): void {
@@ -911,15 +1118,21 @@ export class EditorSystem extends createSystem({}) {
     const keys: Record<string, () => void> = {
       Tab: () => {
         this.end = (this.end + 1) % Math.max(1, this.ends.length);
+        this.seek('right');
       },
-      ArrowLeft: () => this.stepChoice(-1),
-      ArrowRight: () => this.stepChoice(1),
+      ArrowLeft: () => this.stepChoice(this.pointers.right, -1),
+      ArrowRight: () => this.stepChoice(this.pointers.right, 1),
       Enter: () => this.addQuick('right'),
       Backspace: () => this.ask('undo'),
       KeyC: () => this.ask('close'),
     };
     if (!keys[event.code]) return;
-    if (this.end < 0 && this.ends.length > 0) this.end = 0;
+    if (this.world.session) return;
+    if (this.end < 0 && this.pluses > 0) {
+      this.end = 0;
+      this.seek('right');
+    }
+    this.show('right');
     keys[event.code]();
     event.preventDefault();
   }
@@ -1058,6 +1271,8 @@ export class EditorSystem extends createSystem({}) {
         const { plan, sign } = self;
         return plan && { at: sign.position.toArray(), off: plan.off.length, laid: plan.laid, aimed: self.offerAimed };
       },
+      /** What a hand is at, by kind, and the name of it. */
+      at: (side: Side) => ({ kind: this.pointers[side].kind, title: this.pointers[side].title }),
       ends: () => this.ends.map((e) => ({ x: e.x, z: e.z, dir: e.dir, level: e.level })),
       held: (side: Side) => {
         const h = this.holds[side];

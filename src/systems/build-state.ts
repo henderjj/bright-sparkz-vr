@@ -6,12 +6,12 @@ export const building = {
   on: false,
   report: { problems: [], lap: 0, seconds: 0, difference: 0 } as Report,
   sections: 0,
-  /** The piece quick add would put down, or what the board says to do. */
+  /** Something the player should be told: why a button did nothing or, on a page without a headset, what the keys do. */
   hint: '',
   canUndo: false,
   canRedo: false,
-  /** The turning stick (turnHand in src/settings.ts) is choosing a piece or turning one, so it doesn't turn the player. */
-  stick: false,
+  /** Pushing this hand's stick sideways changes the piece it points at or turns what it holds, so it doesn't turn or walk the player. */
+  sideways: { left: false, right: false },
   /** Any of the above changed. */
   changed: new Set<() => void>(),
 };

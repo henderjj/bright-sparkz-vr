@@ -30,8 +30,11 @@ import {
   RETICLE_LIFT,
   reticleRadius,
 } from '../sim/menu-pointer.js';
+import { settings } from '../settings.js';
+import { HandLabel } from './hand-label.js';
 import { buzz } from './haptics.js';
 import { anyPanelShown, PANEL_RENDER_ORDER, pressables } from './panel-ui.js';
+import { clearWorldPointer, worldPointer } from './world-pointer.js';
 
 const SIDES = ['left', 'right'] as const;
 type Side = (typeof SIDES)[number];
@@ -44,6 +47,8 @@ const RETICLE_ORDER = PANEL_RENDER_ORDER + 2;
 const BEAM_IDLE = new Color(0xffffff);
 const BEAM_HOVER = new Color(0x8fb8ff);
 const BEAM_PRESSED = new Color(0x3383e6);
+/** Out in the room a beam with nothing to press at its end is this much fainter, as it is there all the time. */
+const WORLD_IDLE = 0.5;
 /** The reticle: a white dot in a dark ring, so it shows on the light panel and on a dark one; the dot turns blue while pressing. */
 const DOT_IDLE = new Color(0xffffff);
 const DOT_PRESSED = new Color(0x3383e6);
@@ -64,6 +69,7 @@ const beamFragment = `
   void main() {
     float alpha = smoothstep(0.0, fadeIn, vAlong) * mix(1.0, endAlpha, vAlong);
     gl_FragColor = vec4(color, alpha * opacity);
+    #include <colorspace_fragment>
   }
 `;
 
@@ -71,6 +77,7 @@ const beamFragment = `
 interface HandPointer {
   beam: Mesh<CylinderGeometry, ShaderMaterial>;
   reticle: Group;
+  label: HandLabel;
   dot: Mesh<CircleGeometry, MeshBasicMaterial>;
   look: PointerLook;
   /** The pressable element under the ray, or null. */
@@ -79,6 +86,8 @@ interface HandPointer {
   length: number;
   radius: number;
   pressed: boolean;
+  /** What it last pointed at out in the room (WorldPointer.key). */
+  worldKey: string;
 }
 
 /** What IWSDK's own ray pointer gives (MultiPointer, @iwsdk/xr-input). */
@@ -98,7 +107,10 @@ interface IwsdkMultiPointer {
 }
 
 /**
- * The controller pointer for the game's panels (docs/menu-pointer.md): while
+ * The one pointer each hand has, on the menus and out in the room, so that
+ * pointing looks, feels and works the same everywhere (docs/pointing.md).
+ *
+ * On the game's panels (docs/menu-pointer.md): while
  * the start screen or the game menu is showing in VR, each controller (or
  * tracked hand) draws a beam from its ray to the point it hits on the panel,
  * and a reticle there; both are drawn over the panel, as the panel is drawn
@@ -109,6 +121,9 @@ interface IwsdkMultiPointer {
  * show where it points. IWSDK still does the pointing (its ray pointer finds
  * the hit and presses the panel); this only replaces how it is drawn: its
  * stub of a ray and its cursor are hidden.
+ *
+ * Out in the room, with no panel showing: whatever the course editor, the
+ * jump or the cars put in `worldPointer` this frame, with a label over it.
  */
 export class MenuPointerSystem extends createSystem({}) {
   private hands!: Record<Side, HandPointer>;
@@ -117,6 +132,8 @@ export class MenuPointerSystem extends createSystem({}) {
   private quat = new Quaternion();
   private scale = new Vector3();
   private lift = new Vector3();
+  private along = new Vector3();
+  private ahead = new Vector3(0, 0, -1);
   /** What pointerLook() is asked, refilled for each hand every frame. */
   private lookAsk: Parameters<typeof pointerLook>[0] = {
     immersive: false,
@@ -138,6 +155,7 @@ export class MenuPointerSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => {
       for (const side of SIDES) {
         const hand = this.hands[side];
+        hand.label.dispose();
         hand.beam.geometry.dispose();
         hand.beam.material.dispose();
         for (const child of hand.reticle.children) {
@@ -159,6 +177,9 @@ export class MenuPointerSystem extends createSystem({}) {
           radius: h.radius,
           hover: h.hoverId,
           pressed: h.pressed,
+          /** Out in the room: what the hand's buttons would act on, and what its label says. */
+          key: h.worldKey,
+          label: h.label.text,
           drawnOver:
             !h.beam.material.depthTest &&
             h.beam.renderOrder > PANEL_RENDER_ORDER &&
@@ -219,7 +240,9 @@ export class MenuPointerSystem extends createSystem({}) {
     reticle.add(ring, dot);
     reticle.visible = false;
     this.world.createTransformEntity(reticle);
-    return { beam, reticle, dot, look: 'off', hover: null, hoverId: null, length: 0, radius: 0, pressed: false };
+    const label = new HandLabel(side);
+    this.world.createTransformEntity(label.mesh);
+    return { beam, reticle, label, worldKey: '', dot, look: 'off', hover: null, hoverId: null, length: 0, radius: 0, pressed: false };
   }
 
   update(): void {
@@ -259,11 +282,13 @@ export class MenuPointerSystem extends createSystem({}) {
       }
       hand.pressed = pressed;
       if (look === 'off') {
-        hand.beam.visible = false;
-        hand.reticle.visible = false;
-        hand.length = 0;
+        this.drawWorld(side, hand, immersive && ask.connected && !panelShown);
+        clearWorldPointer(side);
         continue;
       }
+      hand.label.hide();
+      hand.worldKey = '';
+      clearWorldPointer(side);
       // The beam from the ray's origin along its −Z, to the hit or a short way out.
       const space = this.player.raySpaces[side];
       space.updateWorldMatrix(true, false);
@@ -276,6 +301,7 @@ export class MenuPointerSystem extends createSystem({}) {
       const u = beam.material.uniforms;
       u.color.value.copy(pressed ? BEAM_PRESSED : target !== null ? BEAM_HOVER : BEAM_IDLE);
       u.endAlpha.value = look === 'hit' ? BEAM_END_ON_HIT : BEAM_END_ON_MISS;
+      u.opacity.value = BEAM_OPACITY;
       u.fadeIn.value = Math.min(0.5, BEAM_FADE_IN / hand.length);
       beam.visible = true;
       if (look !== 'hit' || !valid) {
@@ -293,6 +319,50 @@ export class MenuPointerSystem extends createSystem({}) {
       hand.dot.material.color.copy(pressed ? DOT_PRESSED : DOT_IDLE);
       reticle.visible = true;
     }
+  }
+
+  /** The hand's pointer out in the room, as the system that acts on it asked for this frame, or nothing. */
+  private drawWorld(side: Side, hand: HandPointer, on: boolean): void {
+    const ask = worldPointer[side];
+    const { beam, reticle, label } = hand;
+    const look = on ? ask.look : 'off';
+    const key = look === 'off' ? '' : ask.key;
+    const gamepad = this.input.xr.gamepads[side];
+    if (key !== hand.worldKey) {
+      hand.worldKey = key;
+      if (key !== '') buzz(gamepad?.gamepad, side, HOVER_BUZZ[0], HOVER_BUZZ[1]);
+    }
+    if (look !== 'off' && ask.title !== '') label.show(ask.title, settings.tips ? ask.tip : '', ask.labelAt, this.eye);
+    else label.hide();
+    beam.visible = look === 'hit' || look === 'search';
+    reticle.visible = look === 'hit';
+    hand.pressed = beam.visible && key !== '' && (gamepad?.getSelecting() ?? false);
+    hand.length = hand.radius = 0;
+    if (!beam.visible) return;
+    const space = this.player.raySpaces[side];
+    space.updateWorldMatrix(true, false);
+    space.matrixWorld.decompose(this.origin, this.quat, this.scale);
+    beam.position.copy(this.origin);
+    if (look === 'hit') {
+      // Straight to what is picked, which may be a little off the ray: the beam shows it has caught.
+      this.along.copy(ask.point).sub(this.origin);
+      hand.length = Math.max(0.01, this.along.length());
+      beam.quaternion.setFromUnitVectors(this.ahead, this.along.divideScalar(hand.length));
+      hand.radius = reticleRadius(this.eye.distanceTo(ask.point), hand.pressed, key !== '');
+      reticle.position.copy(ask.point);
+      reticle.lookAt(this.eye);
+      reticle.scale.setScalar(hand.radius);
+      hand.dot.material.color.copy(hand.pressed ? DOT_PRESSED : DOT_IDLE);
+    } else {
+      hand.length = BEAM_SEARCH_LENGTH;
+      beam.quaternion.copy(this.quat);
+    }
+    beam.scale.set(1, 1, hand.length);
+    const u = beam.material.uniforms;
+    u.color.value.copy(hand.pressed ? BEAM_PRESSED : key !== '' ? BEAM_HOVER : BEAM_IDLE);
+    u.opacity.value = key !== '' ? BEAM_OPACITY : BEAM_OPACITY * WORLD_IDLE;
+    u.endAlpha.value = look === 'hit' ? BEAM_END_ON_HIT : BEAM_END_ON_MISS;
+    u.fadeIn.value = Math.min(0.5, BEAM_FADE_IN / hand.length);
   }
 }
 

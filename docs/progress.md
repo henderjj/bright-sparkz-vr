@@ -14,6 +14,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - After the first headset test: race numbers painted on the bodywork, wheel arches, sitting or standing detected as you start ([start-and-menu.md](start-and-menu.md#sitting-or-standing)), snap turn on the hand without the throttle ([moving.md](moving.md)), and a car sound matched to recordings of real sets ([sounds.md](sounds.md)).
 - Help building a track: ends that nearly meet click together, a sign on the table finishes the loop, and the rack has the common parts in the middle ([course-editor.md](course-editor.md#getting-the-ends-to-meet)).
 - Jumping to preset spots round the table by pointing, while racing or building ([moving.md](moving.md#jumping-round-the-table)).
+- One pointer everywhere: either hand shows a beam while building, jumping and fetching a car as well as in the menus, with a label at the target saying what the buttons do ([pointing.md](pointing.md)).
 - A finish to the race: chequered flags on the gantry, and each car drives itself slowly round to the start ([racing.md](racing.md#the-slow-lap)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
@@ -47,5 +48,6 @@ Planned departure from the house networking rule: each driver's own page simulat
 - Racing and track sections: [racing.md](racing.md#headset-check), [track-sections.md](track-sections.md#headset-check) and [course-editor.md](course-editor.md#headset-check).
 - Cars, time trial and sounds: [cars-and-magnets.md](cars-and-magnets.md#headset-check), [time-trial.md](time-trial.md#headset-check) and [sounds.md](sounds.md#headset-check).
 - Saved tracks: [saved-tracks.md](saved-tracks.md#headset-check).
+- Pointing and the button labels: [pointing.md](pointing.md#headset-check).
 - Hands, the hand controller and helmets: [hands.md](hands.md#headset-check).
 - The menu pointer and one-press buttons ([menu-pointer.md](menu-pointer.md#headset-check)): checked in Track & Barrel VR, not yet in the template's own scene.

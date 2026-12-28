@@ -66,6 +66,8 @@ export interface Settings {
   turn: number;
   /** Walking speed with the stick pushed right over, m/s; 0 for not at all. */
   walk: number;
+  /** The labels over what a hand points at say what the buttons do, and not only what it is. */
+  tips: boolean;
   /** How many sparks, and how bright (src/sim/sparks.ts). */
   sparks: SparkLevel;
   /** A car that came off goes back by itself after five seconds, for anyone who would rather not reach. */
@@ -133,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   turnStick: 'auto',
   turn: 45,
   walk: WALK_SPEED,
+  tips: true,
   sparks: 'full',
   autoReturn: false,
   track: '1',
@@ -203,6 +206,7 @@ export function parseSettings(search: string): Settings {
     turnStick: oneOf(params, 'turnStick', ['auto', 'left', 'right'], d.turnStick),
     turn: num(params, 'turn', d.turn, 0, 90),
     walk: num(params, 'walk', d.walk, 0, 3),
+    tips: bool(params, 'tips', d.tips),
     sparks: oneOf(params, 'sparks', ['full', 'reduced', 'off'], d.sparks),
     autoReturn: bool(params, 'autoReturn', d.autoReturn),
     track: (params.get('track') ?? d.track).slice(0, 2000),

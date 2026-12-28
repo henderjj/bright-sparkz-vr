@@ -16,7 +16,11 @@ Ported from Track & Barrel VR (December 2026), where players found the menus har
 - **The pointer** (`MenuPointerSystem`, `src/systems/menu-pointer-system.ts`, numbers in `src/sim/menu-pointer.ts`): IWSDK still does the pointing; only the drawing changed. While a panel shows in VR, each hand draws a beam from its ray to the hit point (render order 21, no depth test) and a reticle there (a white dot in a dark ring, render order 22, about 1.1° across). The beam turns blue over a button and deeper blue while the trigger is held; the controller gives a light tick moving onto a new button and a firmer one on pressing it. Missing the panel, a 60 cm beam fades out to show where it points. IWSDK's own ray and dot are hidden (their layers turned off).
 - **Rays off while nothing shows**: the system turns each hand's ray off (`toggleSubPointer('ray', false)`) while no panel is showing, and `PanelUi.setVisible(false)` sets the panel's `intersectChildren` to false so a hidden panel's elements are left out. Opening a menu turns the ray back on a frame later. If your game adds something else the ray must hit (a `RayInteractable` in the world), drop the first part or turn the ray on while it is in reach.
 
-Nothing goes over the network: each player sees their own pointer. The cost is three draw calls a hand while a panel is open, none while it is closed.
+Nothing goes over the network: each player sees their own pointer. The cost is three draw calls a hand while a panel is open.
+
+## The same pointer out in the room
+
+With no panel showing, `MenuPointerSystem` draws the same beam, dot and tick for whatever a hand points at in the room: green pluses, bends, the finish sign, jump spots and loose cars. How that works, and what every button does, is in [pointing.md](pointing.md). It doesn't use IWSDK's ray, which stays off.
 
 ## Tests
 
@@ -29,4 +33,4 @@ Nothing goes over the network: each player sees their own pointer. The cost is t
 1. Enter VR and open the game menu (Y). Point either controller at it: a thin white beam runs all the way from the controller to the menu, never cut off, with a dot in a dark ring where it lands.
 2. Move over the buttons: each one lights, the beam turns light blue, the dot grows a little and the controller ticks. Over the gaps the dot is smaller and there's no tick.
 3. Press ten buttons squeezing the trigger naturally, slow and quick: every single pull should work. Press and hold on a button, drag the dot off it and let go: nothing happens.
-4. Point away from the menu: a short beam fading out, no dot. Close the menu: nothing is drawn from the controllers.
+4. Point away from the menu: a short beam fading out, no dot. Close the menu: while racing, nothing is drawn from the controllers.
