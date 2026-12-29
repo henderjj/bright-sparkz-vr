@@ -3,10 +3,12 @@ import { codeShown, lobbyScreen, type PlayMode, type StartPage, typeCode } from 
 import { onSettingChange, setSetting } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { makeRoomCode, normaliseRoomCode } from '../net/lobby-protocol.js';
+import { draftCode } from '../saved-tracks.js';
 import { settings } from '../settings.js';
 import { againWords, QUICK_RACE, type SetupMode } from '../setup.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { building } from './build-state.js';
+import { NamePage, type Naming } from './name-page.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelCars } from './panel-car.js';
 import { dress } from './panel-look.js';
@@ -15,6 +17,7 @@ import { raceInfo } from './race-info.js';
 import { startRace, stopRace } from './race-system.js';
 import { SetupPages } from './setup-pages.js';
 import { chime } from './sound-system.js';
+import { importFiles } from './track-files.js';
 import { chooseTrack, course } from './track-system.js';
 
 /** Where the start screen stands in VR: ahead of the head and a little below the eyes, m. */
@@ -30,6 +33,7 @@ const PAGE_IDS: Record<StartPage, string> = {
   setup: 'start-setup-page',
   join: 'start-join-page',
   lobby: 'start-lobby-page',
+  name: 'start-name-page',
 };
 
 interface StartScreenDebug {
@@ -48,6 +52,8 @@ interface StartScreenDebug {
   shown(id: string): boolean;
   /** Where the screen stands in VR, floor space. */
   position(): number[];
+  /** Import backup files, as picking them does. */
+  importFiles(files: File[]): Promise<void>;
 }
 
 /** Lets the game menu bring the main menu back, and others know whether it is up. */
@@ -61,6 +67,8 @@ export const startScreen = {
   show: (): void => undefined,
   /** The set-up screen over the game being played, on Design or as it stands. */
   setup: (_design: boolean): void => undefined,
+  /** Ask for a track's name, over whatever is going on, and go back to it. */
+  name: (_naming: Naming): void => undefined,
   /** One screen back. */
   back: (): void => undefined,
   /** Start a game for the practice opponent to join. */
@@ -104,6 +112,7 @@ export class StartScreenSystem extends createSystem({}) {
   private asBot = false;
   private setup: SetupPages | null = null;
   private cars: PanelCars | null = null;
+  private naming: NamePage | null = null;
 
   init(): void {
     const asset = this.world.getSceneObject<UIKitMLAsset>('start-panel');
@@ -125,12 +134,29 @@ export class StartScreenSystem extends createSystem({}) {
         else this.playAs(this.mode === 'host' ? 'host' : 'solo');
       },
       () => startScreen.show(),
+      (naming) => startScreen.name(naming),
       this.cleanupFuncs,
     );
     this.setup = setup;
     const openSetup = (design: boolean, inGame = false) => {
       setup.open(design, inGame);
       this.go('setup');
+    };
+
+    const names = new NamePage(ui);
+    this.naming = names;
+    startScreen.name = (naming) => {
+      const { page } = this;
+      const { inGame } = startScreen;
+      names.open({
+        ...naming,
+        done: (name) => {
+          // Back to where the name was asked for.
+          this.show(page, inGame);
+          naming.done(name);
+        },
+      });
+      this.show('name', inGame || page === null);
     };
 
     ui.on('start-again', () => this.again());
@@ -189,6 +215,12 @@ export class StartScreenSystem extends createSystem({}) {
     // Typing a lobby code on the flat page. Captured ahead of the game's own
     // keys (P, B, V and the rest), which would otherwise act on the letters.
     const onKey = (event: KeyboardEvent) => {
+      if (this.page === 'name' && !startScreen.aside && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (!names.onKey(event.key)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (this.page !== 'join' || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
@@ -221,10 +253,18 @@ export class StartScreenSystem extends createSystem({}) {
     const onBuilding = () => {
       if (building.on) onStarted();
     };
+    // Race on it: both players choose the race on what they built.
+    const onFinished = () => {
+      if (settings.bot) return;
+      setup.open(false, settings.raced || !lobbyControls.host);
+      this.show('setup', true);
+    };
+    building.finished.add(onFinished);
     raceInfo.started.add(onStarted);
     building.changed.add(onBuilding);
     this.cleanupFuncs.push(
       () => raceInfo.started.delete(onStarted),
+      () => building.finished.delete(onFinished),
       () => building.changed.delete(onBuilding),
       () => window.removeEventListener('keydown', onKey, { capture: true }),
       onLobbyChange(() => {
@@ -236,6 +276,8 @@ export class StartScreenSystem extends createSystem({}) {
         // Put the screen in front of the player each time VR starts.
         this.needsPlace = true;
         const flat = visibility === VisibilityState.NonImmersive;
+        setup.flat = flat;
+        if (this.page === 'setup') setup.render();
         ui.show('start-join-bot', flat);
         ui.show('start-exit', !flat);
         ui.show('start-home-hint', !flat);
@@ -282,6 +324,7 @@ export class StartScreenSystem extends createSystem({}) {
       text: (id) => ui.text(id),
       shown: (id) => ui.isShown(id),
       position: () => ui.object.position.toArray(),
+      importFiles: (files) => importFiles(files, setup.say),
     };
   }
 
@@ -315,7 +358,8 @@ export class StartScreenSystem extends createSystem({}) {
 
   /** One screen back, as B does: to the main menu, or the game this is over. A lobby is left only with its own button. */
   private back(): void {
-    if (startScreen.inGame) this.close();
+    if (this.page === 'name') this.naming?.cancel();
+    else if (startScreen.inGame) this.close();
     else if (this.page === 'setup' || this.page === 'join') {
       // A game nobody has joined yet: nothing to ask about.
       if (lobbyControls.room) lobbyControls.leave();
@@ -404,13 +448,20 @@ export class StartScreenSystem extends createSystem({}) {
   }
 
   private go(page: StartPage): void {
-    startScreen.inGame = false;
+    this.show(page, false);
+  }
+
+  /** `inGame`: over a game that goes on, which Back returns to. */
+  private show(page: StartPage | null, inGame: boolean): void {
+    startScreen.inGame = inGame && page !== null;
     this.page = page;
     this.render();
   }
 
   private render(): void {
     const ui = this.ui;
+    // At once, not at the next frame: the game menu goes by it as it opens.
+    startScreen.up = this.page !== null;
     if (ui == null) {
       return;
     }
@@ -440,6 +491,7 @@ export class StartScreenSystem extends createSystem({}) {
     const { title, about } = againWords(settings.raced, building.on, settings, course.name);
     this.ui?.setText('start-again-title', title);
     this.ui?.setText('start-again-about', about);
+    this.ui?.setText('start-designer-about', draftCode() ? 'Your unfinished track is waiting.' : 'Build a track, or change one.');
     this.setup?.renderAgain();
   }
 

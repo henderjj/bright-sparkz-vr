@@ -1,7 +1,7 @@
 import { setupHead, type SetupRole, setupRole } from '../game-flow.js';
 import { onSettingChange, setSetting } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
-import { aboutTrack, savedTracks } from '../saved-tracks.js';
+import { aboutTrack, draftCode, keepDraft, keepTracks, type SavedTrack, savedTracks, trackWithCode } from '../saved-tracks.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { myCar, settings } from '../settings.js';
 import {
@@ -29,19 +29,21 @@ import {
   stepNumber,
   withOpponent,
 } from '../setup.js';
-import { encodeLayout } from '../sim/layout.js';
+import { decodeLayout, encodeLayout } from '../sim/layout.js';
 import { lapTime } from '../sim/race.js';
 import { CAR_MODELS, type CarModel, MAGNETS, type MagnetKind, RACE_STYLES, STYLES } from '../sim/slot-car.js';
 import { layReady, READY_TRACKS } from '../sim/tracks.js';
 import { DARK } from '../track-picture.js';
 import { building } from './build-state.js';
 import { cancelBuilding, startBuilding, startNewLayout } from './editor-system.js';
+import { type Naming, nameForTable, NO_ROOM } from './name-page.js';
 import type { PanelCar, PanelCars } from './panel-car.js';
 import { Choices, LOOK } from './panel-look.js';
 import type { PanelUi } from './panel-ui.js';
 import { raceInfo } from './race-info.js';
 import { startRace } from './race-system.js';
 import { chooseCode, chooseTrack, course } from './track-system.js';
+import { copyLink, exportFile, pickFiles } from './track-files.js';
 import { TrackThumb } from './track-thumb.js';
 import { clearRecord, trial } from './trial-system.js';
 
@@ -90,8 +92,12 @@ export class SetupPages {
   private page = 0;
   private cards: Card[] = [];
   private shown = false;
-  /** Leave this game has been pressed once, and asks to be sure. */
-  private leaving = false;
+  /** Leave this game, or Delete, has been pressed once, and asks to be sure. */
+  private asking: 'setup-leave' | 'setup-delete' | '' = '';
+  /** How the last thing done with a saved track went, on the line beside the red button. */
+  private note = '';
+  /** On the browser's page, which can save and pick files. */
+  flat = true;
   readonly choices: Choices;
   private readonly again: TrackThumb;
   private readonly rail: TrackThumb;
@@ -109,6 +115,8 @@ export class SetupPages {
     private readonly go: () => void,
     /** Leave the friend's company, for the main menu. */
     leave: () => void,
+    /** Ask for a track's name, and come back here. */
+    private readonly askName: (naming: Naming) => void,
     cleanups: (() => void)[],
   ) {
     this.choices = new Choices(ui);
@@ -123,17 +131,14 @@ export class SetupPages {
 
     ui.on('setup-mute', () => lobbyControls.toggleMute());
     ui.on('setup-leave', () => {
-      if (this.leaving) leave();
-      else {
-        this.leaving = true;
-        this.render();
-      }
+      if (this.asking === 'setup-leave') leave();
+      else this.ask('setup-leave');
     });
     const on = (id: string, choose: () => void) =>
       ui.on(id, () => {
-        // Anything else pressed takes back a first press on Leave this game.
-        const was = this.leaving;
-        this.leaving = false;
+        // Anything else pressed takes back a first press on a button that asks, and what was said.
+        const was = this.asking !== '' || this.note !== '';
+        this.asking = this.note = '';
         choose();
         if (was && this.shown) this.render();
       });
@@ -189,6 +194,22 @@ export class SetupPages {
     on('setup-record-clear', () => clearRecord());
     on('setup-go', () => this.start());
 
+    // What can be done with the tracks kept in this browser.
+    on('setup-save', () =>
+      this.askName({ code: course.code, name: nameForTable(), was: '', done: (name) => this.named(name, 'Saved as') }),
+    );
+    on('setup-rename', () =>
+      this.withMine(({ code, name }) => this.askName({ code, name, was: name, done: (now) => this.named(now, 'Now called') })),
+    );
+    ui.on('setup-delete', () => {
+      if (this.asking === 'setup-delete') this.remove();
+      else this.ask('setup-delete');
+    });
+    on('setup-link', () => copyLink(course.code, course.ready >= 0 ? course.name : course.title, this.say));
+    on('setup-export', () => this.withMine((t) => exportFile([t], this.say)));
+    on('setup-export-all', () => exportFile(savedTracks(), this.say));
+    on('setup-import', () => pickFiles(this.say));
+
     const redraw = () => {
       if (this.shown) this.render();
     };
@@ -212,14 +233,14 @@ export class SetupPages {
 
   /** Open it as it was left, on its first slot (the car, for whoever only chooses that); `inGame`: over a game being played, which it shows. */
   open(design: boolean, inGame = false): void {
-    this.leaving = false;
+    this.asking = this.note = '';
     // A first game starts out as a race they can win, not the table's empty default.
     if (!inGame && !design && !settings.raced && settings.mode === 'free' && settings.rivals === 0) {
       for (const [key, value] of Object.entries(QUICK_RACE)) setSetting(key as keyof typeof QUICK_RACE, value);
     }
     this.mode = design ? 'design' : settings.mode;
     this.raceStage = watching() ? 'car' : 'track';
-    this.designStage = 'new';
+    this.designStage = draftCode() ? 'draft' : 'new';
     this.listFor(course.ready < 0 ? 'mine' : 'ready');
   }
 
@@ -247,7 +268,7 @@ export class SetupPages {
     const role = setupRole(lobbyControls);
     const friend = friendName();
     const together = role === 'host' || role === 'guest';
-    if (!together) this.leaving = false;
+    if (!together && this.asking === 'setup-leave') this.asking = '';
     const head = setupHead(design, lobbyControls);
     ui.setText('setup-title', head.title);
     ui.setText('setup-code', head.code || ' ');
@@ -255,8 +276,8 @@ export class SetupPages {
     ui.show('setup-mute', lobbyControls.micOn);
     ui.setText('setup-mute', lobbyControls.micMuted ? 'Unmute me' : 'Mute me');
     ui.show('setup-leave', together);
-    ui.setText('setup-leave', this.leaving ? 'Yes, leave' : 'Leave this game');
-    this.warn('setup-leave', this.leaving);
+    ui.setText('setup-leave', this.asking === 'setup-leave' ? 'Yes, leave' : 'Leave this game');
+    this.warn('setup-leave');
     for (const mode of SETUP_MODES) {
       choices.fill(`setup-mode-${mode}`, mode === this.mode, LOOK.well);
       choices.fade(`setup-mode-${mode}`, role === 'guest' && mode !== 'design' && mode !== this.mode);
@@ -265,7 +286,9 @@ export class SetupPages {
     ui.show('setup-rail-design', design);
     for (const slot of RACE_STAGES) choices.ring(`setup-tab-${slot}`, slot === stage);
     for (const slot of DESIGN_STAGES) choices.ring(`setup-from-${slot}`, slot === stage);
-    ui.show('setup-stage-track', stage === 'track' || stage === 'mine' || stage === 'ready');
+    const draft = draftCode();
+    ui.show('setup-from-draft', draft !== '' || stage === 'draft');
+    ui.show('setup-stage-track', stage === 'track' || stage === 'mine' || stage === 'ready' || stage === 'draft');
     ui.show('setup-stage-car', stage === 'car');
     ui.show('setup-stage-rules', stage === 'rules');
     ui.show('setup-stage-new', stage === 'new');
@@ -276,30 +299,41 @@ export class SetupPages {
     ui.setText('setup-tab-rules-name', rulesName(settings, friend));
     if (stage === 'car') this.renderCar(car);
     else if (stage === 'rules') this.renderRules();
-    else if (stage !== 'new') this.renderTrack(design);
+    else if (stage !== 'new') this.renderTrack(design, draft);
+    this.renderFiles(stage === 'mine');
 
     this.dressCars();
     this.railCar.show(design ? '' : 'setup-tab-car-picture', car);
     this.turning.show(stage === 'car' ? 'setup-car-picture' : '', car);
     for (const model of CAR_MODELS) this.cardCars[model].show(stage === 'car' ? `setup-car-${model}-picture` : '', model);
 
-    ui.setText('setup-summary', this.summary(design, role, friend));
+    ui.setText('setup-summary', this.note || this.summary(design, role, friend, draft !== ''));
     ui.setText('setup-go', goLabel(this.mode, role));
   }
 
   /** The line beside the red button: everything about to happen. */
-  private summary(design: boolean, role: SetupRole, friend: string): string {
-    if (this.leaving) return `${friend} keeps the table. You can come back with the code ${lobbyControls.room}.`;
+  private summary(design: boolean, role: SetupRole, friend: string, draft: boolean): string {
+    if (this.asking === 'setup-delete') return 'It will be gone for good.';
+    if (this.asking) return `${friend} keeps the table. You can come back with the code ${lobbyControls.room}.`;
     const racing = raceInfo.phase === 'lights' || raceInfo.phase === 'racing';
-    if (design) return designSummary(this.designStage, course.name, racing, friend);
+    if (design) return designSummary(this.designStage, course.name, racing, friend, draft);
     const race = raceSummary(settings, course.name, myCar(), friend);
     return role === 'guest' ? `${friend} starts it. ${race}` : race;
   }
 
-  private warned = false;
-  private warn(id: string, on: boolean): void {
-    if (this.warned === on) return;
-    this.warned = on;
+  private ask(id: 'setup-leave' | 'setup-delete'): void {
+    this.asking = id;
+    this.note = '';
+    this.render();
+  }
+
+  private readonly warned = new Set<string>();
+  /** Red while the button asks to be sure. */
+  private warn(id: 'setup-leave' | 'setup-delete'): void {
+    const on = this.asking === id;
+    if (this.warned.has(id) === on) return;
+    if (on) this.warned.add(id);
+    else this.warned.delete(id);
     this.ui.asset.getElementById(id)?.setProperties({ backgroundColor: on ? GO_RED : LOOK.button });
   }
 
@@ -312,7 +346,7 @@ export class SetupPages {
     this.clearTable();
     if (this.mode === 'design') {
       if (this.designStage === 'new') startNewLayout();
-      else startBuilding();
+      else startBuilding(this.designStage === 'draft' ? draftCode() : '');
       this.go();
       return;
     }
@@ -321,19 +355,40 @@ export class SetupPages {
     startRace();
   }
 
-  private renderTrack(design: boolean): void {
-    const { ui, choices } = this;
-    this.hero.show(course.code);
-    ui.setText('setup-track-name', course.name);
-    ui.setText('setup-track-size', `${aboutTrack(course.code)}.`);
-    ui.setText('setup-track-about', READY_TRACKS[course.ready]?.about ?? (course.title ? 'One of your own.' : 'Not saved yet.'));
+  private renderTrack(design: boolean, draft: string): void {
+    const { ui, choices, stage } = this;
+    const unfinished = stage === 'draft';
+    const mine = this.mine();
+    const own = course.ready < 0 && !unfinished;
+    const manage = stage === 'mine' && mine !== undefined;
+    this.hero.show(unfinished ? draft : course.code);
+    ui.setText('setup-track-name', unfinished ? 'Unfinished track' : course.name);
+    const about = aboutTrack(course.code);
+    ui.setText(
+      'setup-track-size',
+      unfinished ? `${decodeLayout(draft)?.length ?? 0} sections so far.` : manage ? about.split(', ').slice(0, 2).join(', ') : `${about}.`,
+    );
+    ui.setText(
+      'setup-track-about',
+      unfinished ? 'Kept in this browser.' : (READY_TRACKS[course.ready]?.about ?? (mine ? 'One of your own.' : 'Not saved yet.')),
+    );
+    ui.show('setup-track-about', !manage);
+    ui.show('setup-save', own && !mine);
+    ui.show('setup-rename', manage);
+    ui.show('setup-delete', manage || unfinished);
+    ui.setText('setup-delete', this.asking === 'setup-delete' ? 'Yes, delete' : unfinished ? 'Throw it away' : 'Delete');
+    this.warn('setup-delete');
+    ui.show('setup-keep', (own && !mine) || manage || unfinished);
+    ui.show('setup-link', design && !unfinished);
+    ui.show('setup-export', manage && this.flat);
+    ui.show('setup-share', design && !unfinished);
     // The host's to pick; what to design from is either player's.
     const watch = !design && watching();
     ui.show('setup-lists', !design && !watch);
     choices.fill('setup-list-ready', this.list === 'ready');
     choices.fill('setup-list-mine', this.list === 'mine');
 
-    const all = watch ? [] : this.list === 'ready' ? this.readyCards() : this.ownCards();
+    const all = watch || unfinished ? [] : this.list === 'ready' ? this.readyCards() : this.ownCards();
     const { page, pages, from, size } = cardPage(all.length, this.page, CARDS, CARDS_WITH_ARROWS);
     this.page = page;
     this.cards = all.slice(from, from + size);
@@ -344,7 +399,9 @@ export class SetupPages {
       'setup-cards-none',
       watch
         ? `${friendName()} picks the track for a race. To make one together, press Design.`
-        : 'Nothing saved yet. Tracks you design and save are kept here.',
+        : unfinished
+          ? 'Start building picks up where you left off, with every part where it was.'
+          : 'Nothing saved yet. Tracks you design and save are kept here.',
     );
     this.thumbs.forEach((thumb, i) => {
       const card = this.cards[i];
@@ -352,9 +409,50 @@ export class SetupPages {
       if (!card) return;
       thumb.show(card.code);
       ui.setText(`setup-card-${i}-name`, card.name);
-      choices.ring(`setup-card-${i}`, card.code === course.code && card.name === course.name);
+      choices.ring(`setup-card-${i}`, card.code === course.code);
     });
   }
+
+  /** Backups: files are the browser's to save and pick, so not in VR. */
+  private renderFiles(mine: boolean): void {
+    this.ui.show('setup-import', mine && this.flat);
+    this.ui.show('setup-export-all', mine && this.flat && savedTracks().length > 0);
+  }
+
+  /** The saved track that is on the table. */
+  private mine(): SavedTrack | undefined {
+    return course.ready < 0 ? trackWithCode(savedTracks(), course.code) : undefined;
+  }
+
+  private withMine(act: (track: SavedTrack) => void): void {
+    const track = this.mine();
+    if (track) act(track);
+  }
+
+  private remove(): void {
+    this.asking = '';
+    if (this.designStage === 'draft') {
+      keepDraft('');
+      this.designStage = 'new';
+      this.say('Thrown away.');
+      return;
+    }
+    this.withMine((track) => {
+      const kept = keepTracks(savedTracks().filter((t) => t.name !== track.name));
+      this.say(kept ? `${track.name} deleted.` : NO_ROOM);
+    });
+  }
+
+  private named(name: string, how: string): void {
+    if (!name) return;
+    this.listFor('mine');
+    this.say(`${how} ${name}.`);
+  }
+
+  readonly say = (note: string): void => {
+    this.note = note;
+    if (this.shown) this.render();
+  };
 
   private readyCards(): Card[] {
     return READY_TRACKS.map((t, i) => ({
@@ -437,7 +535,7 @@ export class SetupPages {
     }
     this.mode = mode;
     if (mode === 'design') {
-      if (from !== 'design') this.designStage = 'new';
+      if (from !== 'design') this.designStage = draftCode() ? 'draft' : 'new';
     } else {
       this.listFor(course.ready < 0 ? 'mine' : 'ready');
       setSetting('mode', mode);
@@ -447,7 +545,7 @@ export class SetupPages {
 
   private pickDesign(stage: DesignStage): void {
     this.designStage = stage;
-    if (stage !== 'new') this.listFor(stage);
+    if (stage === 'mine' || stage === 'ready') this.listFor(stage);
     this.render();
   }
 
@@ -459,7 +557,7 @@ export class SetupPages {
   /** Show `list`, at the page with the track that is on the table. */
   private listFor(list: List): void {
     this.list = list;
-    const at = list === 'mine' ? savedTracks().findIndex((t) => t.name === course.title) : 0;
+    const at = list === 'mine' ? savedTracks().findIndex((t) => t.code === course.code) : 0;
     this.page = Math.max(0, Math.floor(at / CARDS_WITH_ARROWS));
   }
 

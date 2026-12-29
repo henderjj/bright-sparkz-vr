@@ -47,11 +47,11 @@ const SCENES = [
     setup:
       "window.__startScreen.skip(); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
-  // Six saved tracks and their pictures.
+  // Design with six saved tracks and their pictures.
   {
     name: 'tracks',
     setup:
-      "window.__startScreen.skip(); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('menu-tracks'); m.click('track-save'); m.click('name-save'); m.click('track-back'); } m.click('menu-tracks'); m.click('lib-open')",
+      "const list = []; for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); list.push({ name: 'Mine ' + i, code: window.__track.code, saved: 0 }); } localStorage.setItem('bright-sparkz.library', JSON.stringify(list)); window.__track.choose(list[5].code, 'Mine 6'); window.__startScreen.click('start-designer'); window.__startScreen.click('setup-from-mine')",
   },
   // The game menu over a game.
   {

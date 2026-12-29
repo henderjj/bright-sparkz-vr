@@ -20,7 +20,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
 | Undo | A (X if your throttle is on the left) |
 | Finish the loop, undo, redo, clear | Buttons in the game menu (Y) while you build |
-| Finish | **Race on it**, or **Put the old track back** |
+| Finish | **Race on it**, which goes to the set-up screen with it, or **Stop building**, to save it, finish it later or throw it away |
 
 A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why, with the controls below. Once the loop is ready to race the boards show its length, a lap time and [how the two lanes compare](#is-one-lane-better).
 
@@ -60,7 +60,7 @@ To even a track up: make it cross itself, over a bridge or a crossroads, so both
 
 ## Keeping and sharing
 
-**Save this track** in the game menu keeps the finished track in this browser under a name, on either player's page. Sharing, backups and the library of saved tracks are in [saved-tracks.md](saved-tracks.md).
+**Save this track** in the game menu keeps the finished track in this browser under a name, on either player's page, and works while you are still building once the loop is closed. A track left half built is kept too, and waits on Design. Sharing, backups and the library of saved tracks are in [saved-tracks.md](saved-tracks.md).
 
 ## Rules for a track that can be raced
 

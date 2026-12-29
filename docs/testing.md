@@ -41,7 +41,7 @@ Run what covers the change, cheapest first, and leave the full run to CI:
 1. Always: `npm run typecheck`, `npm run lint`, `npm run format` and `npm test`. Add or update a unit test in `test/` for logic in `src/sim/` or `src/net/`; it runs in seconds.
 2. Then the browser test whose checks touch what changed:
    - one player's hands, controls, physics or a feature's flow: `npm run test:xr`;
-   - anything sent between players, the lobby or the practice opponent: `npm run build && npm run test:net`, narrowed while iterating with `ONLY_THROW=1` (or `=lag`), `ONLY_BOT=1` or `ONLY_LIFECYCLE=1`;
+   - anything sent between players, the lobby or the practice opponent: `npm run build && npm run test:net`, narrowed while iterating with `ONLY_THROW=1` (or `=lag`), `ONLY_BOT=1`, `ONLY_BUILD=1` or `ONLY_LIFECYCLE=1`;
    - a change that only touches docs needs neither.
 3. Before marking a pull request ready, run both browser tests if the change could reach either; CI runs them anyway, but a red run costs a full cycle.
 

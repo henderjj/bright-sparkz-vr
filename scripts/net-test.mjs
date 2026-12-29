@@ -1267,25 +1267,56 @@ async function buildChecks(host, guest) {
   const raced = await until('the built track', (h, g) => !h.on && !g.on && h.track === g.track && h.name === 'Your track' && g.cars === 2);
   check('The built track is laid for both, with the cars back on it', raced !== null);
 
+  // Race on it brings both to the set-up screen with the track on it, the host to start a race and the guest to pick a car.
+  const setups = () =>
+    Promise.all(
+      [host, guest].map((p) =>
+        p.page.evaluate(() => {
+          const s = window.__startScreen;
+          return { page: s.page, track: s.text('setup-tab-track-name'), go: s.text('setup-go') };
+        }),
+      ),
+    );
+  const ready = await waitFor(
+    'both on the set-up screen',
+    async () => {
+      const seen = await setups();
+      return seen.every((s) => s.page === 'setup' && s.track === 'Your track') && seen;
+    },
+    5000,
+  ).catch(setups);
+  check(
+    'Race on it takes both players to the set-up screen with what they built',
+    ready.every((s) => s.page === 'setup' && s.track === 'Your track') &&
+      ready[0].go.startsWith('Start') &&
+      ready[1].go === 'Go to the table',
+    JSON.stringify(ready),
+  );
+
   // Named on the host's page, it has that name on both; the guest keeps it too, and moves it through a backup file.
-  const press = (p, ...ids) => p.page.evaluate((list) => list.forEach((id) => window.__gameMenu.click(id)), ids);
-  await host.page.evaluate(() => window.__gameMenu.toggle(true));
-  await press(host, 'menu-tracks', 'type-clear', 'type-o', 'type-u', 'type-r', 'type-s', 'name-save');
+  const press = (p, ...ids) => p.page.evaluate((list) => list.forEach((id) => window.__startScreen.click(id)), ids);
+  const kept = () =>
+    guest.page.evaluate(() =>
+      JSON.parse(localStorage.getItem('bright-sparkz.library') ?? '[]')
+        .map((t) => t.name)
+        .join(),
+    );
+  await press(host, 'setup-save', 'type-clear', 'type-o', 'type-u', 'type-r', 'type-s', 'name-save');
   const named = await until('the name', (h, g) => h.name === 'Ours' && g.name === 'Ours');
-  await guest.page.evaluate(() => window.__gameMenu.toggle(true));
-  await press(guest, 'menu-tracks', 'name-save', 'lib-open');
-  const [download] = await Promise.all([guest.page.waitForEvent('download'), press(guest, 'lib-export')]);
+  await press(guest, 'setup-save', 'name-save', 'setup-mode-design', 'setup-from-mine');
+  const saved = await kept();
+  const [download] = await Promise.all([guest.page.waitForEvent('download'), press(guest, 'setup-export-all')]);
   const file = await download.path();
-  await press(guest, 'lib-0', 'saved-delete', 'saved-delete');
-  const count = () => guest.page.evaluate(() => window.__gameMenu.text('lib-title'));
-  const emptied = await count();
-  const [chooser] = await Promise.all([guest.page.waitForEvent('filechooser'), press(guest, 'lib-import')]);
+  await press(guest, 'setup-delete', 'setup-delete');
+  const emptied = await kept();
+  const [chooser] = await Promise.all([guest.page.waitForEvent('filechooser'), press(guest, 'setup-import')]);
   await chooser.setFiles(file);
-  const back = await waitFor('the import', async () => (await count()) === 'Your tracks (1)', 6000).catch(() => null);
+  const back = await waitFor('the import', async () => (await kept()) === 'Ours', 6000).catch(() => null);
+  const said = await guest.page.evaluate(() => window.__startScreen.text('setup-summary'));
   check(
     'A track named by one is named for both, and a saved one comes back from its backup file',
-    named !== null && emptied === 'Your tracks' && back !== null,
-    `named ${named !== null}, after deleting "${emptied}", after importing "${await count()}"`,
+    named !== null && saved === 'Ours' && emptied === '' && back !== null && said === 'Added 1 track.',
+    `named ${named !== null}, saved "${saved}", after deleting "${emptied}", after importing "${await kept()}", "${said}"`,
   );
   // A new layout is a track of its own: neither page offers to save it over the one that was there.
   const ours = await host.page.evaluate(() => window.__track.code);
@@ -1301,10 +1332,8 @@ async function buildChecks(host, guest) {
   const fresh = await until('the new track', (h, g) => !h.on && !g.on && h.track === bowl && g.track === bowl);
   const names = [];
   for (const p of [host, guest]) {
-    await p.page.evaluate(() => window.__gameMenu.toggle(false));
-    await p.page.evaluate(() => window.__gameMenu.toggle(true));
-    await press(p, 'menu-tracks');
-    names.push(await p.page.evaluate(() => window.__gameMenu.text('name-value')));
+    await press(p, 'setup-save');
+    names.push(await p.page.evaluate(() => window.__startScreen.text('name-value')));
     await press(p, 'name-cancel');
   }
   check(
@@ -1312,9 +1341,48 @@ async function buildChecks(host, guest) {
     blank !== null && fresh !== null && names.every((n) => n && !n.startsWith('Ours')),
     `empty ${blank !== null}, raced ${fresh !== null}, names offered ${names.join(', ')}`,
   );
-  for (const p of [host, guest]) await p.page.evaluate(() => window.__gameMenu.toggle(false));
+  // Left half built, it waits on the guest's Design, and both go on with it from there.
   await host.page.evaluate(() => window.__track.choose('1'));
   await until('the oval', (h, g) => g.name === 'Oval');
+  // Raced on without a change, it is still the Oval and not a track of their own.
+  await guest.page.evaluate(() => window.__build.ask('start'));
+  await until('both looking it over', (h, g) => h.on && g.on && h.ids !== '');
+  await guest.page.evaluate(() => window.__build.ask('finish'));
+  const same = await waitFor(
+    'the set-up screens again',
+    async () => {
+      const seen = await setups();
+      return seen.every((p) => p.page === 'setup') && seen;
+    },
+    5000,
+  ).catch(setups);
+  const called = await Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__track.name)));
+  check(
+    'A ready-made track raced on without a change keeps its name for both',
+    same.every((s) => s.page === 'setup' && s.track === 'Oval') && called.every((n) => n === 'Oval'),
+    JSON.stringify([same, called]),
+  );
+  await guest.page.evaluate(() => window.__build.ask('start'));
+  await until('both building again', (h, g) => h.on && g.on && h.ids !== '' && h.ids === g.ids);
+  await guest.page.evaluate(() => window.__build.remove(window.__build.sections.slice(3, 6).map((s) => s.id)));
+  const half = await until('the gap', (h, g) => h.ids === g.ids && h.problems > 0 && g.problems > 0);
+  await guest.page.evaluate(() => window.__build.ask('cancel'));
+  await until('the oval back', (h, g) => !h.on && !g.on);
+  await guest.page.evaluate(() => {
+    window.__gameMenu.toggle(true);
+    window.__gameMenu.click('menu-design');
+  });
+  const waiting = await guest.page.evaluate(() => window.__startScreen.setup.stage);
+  await press(guest, 'setup-go');
+  const count = (seen) => seen?.ids.split(',').length;
+  const resumed = await until('the half built track', (h, g) => h.on && g.on && h.ids === g.ids && count(h) === count(half?.h));
+  await guest.page.evaluate(() => window.__build.ask('cancel'));
+  await until('the oval once more', (h, g) => !h.on && !g.on && h.cars === 2 && g.cars === 2);
+  check(
+    'A track left half built waits on Design, and both carry on with it',
+    half !== null && waiting === 'draft' && resumed !== null,
+    `${count(half?.h)} sections, then Design opens on ${waiting}, and ${resumed ? count(resumed.g) : 'no'} sections are back`,
+  );
 }
 
 async function botChecks(browser) {
@@ -1481,6 +1549,11 @@ async function main() {
     if (process.env.ONLY_LIFECYCLE) {
       // Quick loop for spike S10: just pausing and reconnecting.
       await lifecycleChecks(a, b);
+      return;
+    }
+    if (process.env.ONLY_BUILD) {
+      // Quick loop for building a track together, and saving it.
+      await buildChecks(a, b);
       return;
     }
     if (process.env.ONLY_THROW) {

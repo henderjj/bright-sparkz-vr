@@ -21,7 +21,7 @@ import {
   setSetting,
 } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
-import { findTrack, savedTracks } from '../saved-tracks.js';
+import { keepDraft, savedTracks, trackWithCode } from '../saved-tracks.js';
 import { SKIN_TONES } from '../scene-assets/hand.scene-asset.js';
 import { settings } from '../settings.js';
 import { rulesName } from '../setup.js';
@@ -30,7 +30,8 @@ import { compareLanes } from '../sim/builder.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { body, chooseBody } from './body-height-system.js';
 import { building } from './build-state.js';
-import { buildStep, cancelBuilding, finishBuilding } from './editor-system.js';
+import { beingBuilt, buildStep, cancelBuilding, finishBuilding } from './editor-system.js';
+import { nameForTable } from './name-page.js';
 import { netLink, OPEN_MENU_EVENT } from './net-system.js';
 import { Choices, dress, LOOK } from './panel-look.js';
 import { anyPanelShown, PanelUi } from './panel-ui.js';
@@ -38,7 +39,6 @@ import { raceInfo } from './race-info.js';
 import { lastLap, raceResults, startRace } from './race-system.js';
 import { knockCarOff, putCarBack, SlotCarSystem } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
-import { TrackPages } from './track-pages.js';
 import { course } from './track-system.js';
 
 /** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
@@ -133,7 +133,7 @@ function ownHeight(): number {
   return body.eye - body.offset + EYES_BELOW_TOP;
 }
 
-type Page = 'game' | 'settings' | 'tracks';
+type Page = 'game' | 'settings';
 
 interface GameMenuDebug {
   readonly open: boolean;
@@ -147,8 +147,6 @@ interface GameMenuDebug {
   /** Whether choice button or swatch `id` shows as the one in effect. */
   selected(id: string): boolean;
   position(): number[];
-  /** Import backup files, as picking them does. */
-  importFiles(files: File[]): Promise<void> | undefined;
 }
 
 /**
@@ -162,14 +160,13 @@ interface GameMenuDebug {
  * racing, building, or a race that is over, whose results open it by
  * themselves. Settings has a page each for moving, the controls, and sound
  * and look, and one for developers that shows only once it is turned on.
- * Over the main menu it is Settings alone. Saved tracks are on a panel of
- * their own (TrackPages).
+ * Over the main menu it is Settings alone. A track to save gets its name on
+ * the main menu's panel (NamePage), and the rest that can be done with saved
+ * tracks is on the set-up screen's Design.
  */
 export class GameMenuSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
-  private tracks: PanelUi | null = null;
   private choices!: Choices;
-  private trackPages: TrackPages | null = null;
   private fleet: SlotCarSystem | undefined;
   private open = false;
   private page: Page = 'game';
@@ -182,20 +179,14 @@ export class GameMenuSystem extends createSystem({}) {
   private carOff = false;
 
   init(): void {
-    const panel = (name: string, rootId: string) => {
-      const asset = this.world.getSceneObject<UIKitMLAsset>(name);
-      const entity = this.world.getSceneEntity(name);
-      if (asset == null || entity == null) return null;
-      return new PanelUi(asset, entity, rootId, this.cleanupFuncs);
-    };
-    const ui = panel('menu-panel', 'menu-root');
-    const tracks = panel('tracks-panel', 'tracks-root');
-    if (ui == null || tracks == null) {
+    const asset = this.world.getSceneObject<UIKitMLAsset>('menu-panel');
+    const entity = this.world.getSceneEntity('menu-panel');
+    if (asset == null || entity == null) {
       console.warn('[Menu] no game menu in the scene');
       return;
     }
+    const ui = new PanelUi(asset, entity, 'menu-root', this.cleanupFuncs);
     this.ui = ui;
-    this.tracks = tracks;
     this.choices = new Choices(ui);
     dress(ui, 'menu-root');
 
@@ -221,13 +212,6 @@ export class GameMenuSystem extends createSystem({}) {
       this.setOpen(false);
       lastLap();
     });
-
-    this.trackPages = new TrackPages(
-      tracks,
-      () => this.render(),
-      () => this.go('game'),
-      this.cleanupFuncs,
-    );
 
     const redraw = () => this.render();
     for (const changed of [building.changed, course.changed, course.renamed]) {
@@ -260,10 +244,8 @@ export class GameMenuSystem extends createSystem({}) {
       }),
     );
     ui.setVisible(false);
-    tracks.setVisible(false);
 
     const self = this;
-    const of = (id: string) => (tracks.asset.getElementById(id) ? tracks : ui);
     (window as unknown as { __gameMenu: GameMenuDebug }).__gameMenu = {
       get open() {
         return self.open;
@@ -275,12 +257,11 @@ export class GameMenuSystem extends createSystem({}) {
         return self.settingsPage;
       },
       toggle: (open) => this.setOpen(open ?? !this.open),
-      click: (id) => of(id).click(id),
-      text: (id) => of(id).text(id),
-      shown: (id) => of(id).isShown(id),
+      click: (id) => ui.click(id),
+      text: (id) => ui.text(id),
+      shown: (id) => ui.isShown(id),
       selected: (id) => this.choices.has(id),
       position: () => ui.object.position.toArray(),
-      importFiles: (files) => this.trackPages?.importFiles(files),
     };
   }
 
@@ -327,8 +308,7 @@ export class GameMenuSystem extends createSystem({}) {
     if (this.asking) {
       this.asking = '';
       this.render();
-    } else if (this.page === 'tracks') this.trackPages?.back();
-    else if (this.page === 'settings' && !startScreen.up) this.go('game');
+    } else if (this.page === 'settings' && !startScreen.up) this.go('game');
     else this.setOpen(false);
   }
 
@@ -340,7 +320,7 @@ export class GameMenuSystem extends createSystem({}) {
   }
 
   private setOpen(open: boolean): void {
-    if (this.ui == null || this.tracks == null || open === this.open) {
+    if (this.ui == null || open === this.open) {
       return;
     }
     this.open = open;
@@ -350,7 +330,6 @@ export class GameMenuSystem extends createSystem({}) {
       if (this.phase === 'done') this.homeFor = -1;
       if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) {
         this.ui.place(this.player.head, DISTANCE, DROP);
-        this.tracks.place(this.player.head, DISTANCE, DROP);
       }
       this.go(startScreen.up ? 'settings' : 'game');
     } else this.render();
@@ -362,14 +341,15 @@ export class GameMenuSystem extends createSystem({}) {
     return {
       mode: settings.mode,
       building: building.on,
-      changed: building.canUndo,
+      changed: building.canUndo && !trackWithCode(savedTracks(), beingBuilt().code),
+      ready: building.report.problems.length === 0,
       results: this.phase === 'done' && !building.on,
       together: c.state === 'connected',
       host: c.host,
       code: c.room,
       opponent: c.opponent,
       carOff: this.carOff && !building.on,
-      unsaved: course.ready < 0 && findTrack(savedTracks(), course.title)?.code !== course.code,
+      unsaved: course.ready < 0 && !trackWithCode(savedTracks(), course.code),
       micOn: c.micOn,
       muted: c.micMuted,
       asking: this.asking,
@@ -378,13 +358,14 @@ export class GameMenuSystem extends createSystem({}) {
 
   private press(button: MenuButton): void {
     const state = this.state();
-    // Leaving a friend, or throwing away what has been built, takes a second press.
+    // Leaving a friend takes a second press; leaving a track half built, a choice of what becomes of it.
     const asks = (button === 'start' && state.together) || (button === 'cancel' && state.changed);
     if (asks && this.asking !== button) {
       this.asking = button;
       this.render();
       return;
     }
+    const stopping = this.asking === 'cancel';
     this.asking = '';
     switch (button) {
       case 'undo':
@@ -396,11 +377,6 @@ export class GameMenuSystem extends createSystem({}) {
         return;
       case 'settings':
         this.go('settings');
-        return;
-      case 'tracks':
-        this.trackPages?.reset();
-        this.go('tracks');
-        if (state.unsaved) this.trackPages?.saveTable();
         return;
       case 'mute':
         lobbyControls.toggleMute();
@@ -416,9 +392,26 @@ export class GameMenuSystem extends createSystem({}) {
     }
     if (button === 'again' || button === 'restart') startRace();
     else if (button === 'put-back') putCarBack();
-    else if (button === 'cancel') cancelBuilding();
-    else if (button === 'setup' || button === 'design') startScreen.setup(button === 'design');
+    else if (button === 'save') this.save(stopping);
+    else if (button === 'cancel' || button === 'later') cancelBuilding();
+    else if (button === 'discard') {
+      cancelBuilding();
+      keepDraft('');
+    } else if (button === 'setup' || button === 'design') startScreen.setup(button === 'design');
     else if (button === 'start') startScreen.show();
+  }
+
+  /** Name the track being built, or the one on the table. `stopping`: and then be done with building, on to a race on it. */
+  private save(stopping: boolean): void {
+    const track = building.on ? beingBuilt() : { code: course.code, name: nameForTable() };
+    startScreen.name({
+      ...track,
+      was: '',
+      done: (name) => {
+        if (name && stopping) finishBuilding();
+        else this.setOpen(true);
+      },
+    });
   }
 
   private pressVersion(): void {
@@ -478,13 +471,11 @@ export class GameMenuSystem extends createSystem({}) {
   }
 
   private render(): void {
-    const { ui, tracks, open, page } = this;
-    if (ui == null || tracks == null) {
+    const { ui, open, page } = this;
+    if (ui == null) {
       return;
     }
-    ui.setVisible(open && page !== 'tracks');
-    tracks.setVisible(open && page === 'tracks');
-    this.trackPages?.render(open && page === 'tracks', this.world.visibilityState.peek() !== VisibilityState.NonImmersive);
+    ui.setVisible(open);
     if (!open) return;
     ui.show('menu-page-main', page === 'game');
     ui.show('menu-page-settings', page === 'settings');
@@ -516,13 +507,12 @@ export class GameMenuSystem extends createSystem({}) {
     }
 
     const buttons = menuButtons(state);
-    const ready = building.report.problems.length === 0;
     for (const id of MENU_BUTTONS) {
       const words = buttons[id];
       ui.show(`menu-${id}`, words !== undefined);
       if (words === undefined) continue;
       ui.setText(`menu-${id}`, words);
-      const starts = state.building ? id === 'finish' && ready : state.results ? id === 'again' : id === 'close';
+      const starts = state.building ? id === 'finish' && state.ready : state.results ? id === 'again' : id === 'close';
       this.paint(id, starts || id === state.asking ? GO : LOOK.button);
     }
   }

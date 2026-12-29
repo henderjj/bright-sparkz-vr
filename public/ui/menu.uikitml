@@ -290,8 +290,10 @@
       <div id="menu-loop" class="item">loop</div>
       <div id="menu-clear" class="item">clear</div>
       <div id="menu-finish" class="item">finish</div>
+      <div id="menu-save" class="item">save</div>
       <div id="menu-cancel" class="item">cancel</div>
-      <div id="menu-tracks" class="item">tracks</div>
+      <div id="menu-later" class="item">later</div>
+      <div id="menu-discard" class="item">discard</div>
       <div id="menu-settings" class="item">settings</div>
       <div id="menu-mute" class="item">mute</div>
       <div id="menu-start" class="item">start</div>

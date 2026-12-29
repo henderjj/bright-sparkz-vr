@@ -45,6 +45,9 @@ describe('set-up screen', () => {
     expect(designSummary('new', 'Oval')).not.toContain('Oval');
     expect(designSummary('ready', 'Oval')).toContain('Oval');
     expect(designSummary('ready', 'Oval')).not.toContain('race');
+    // Starting on another takes the place of the one left half built, so it says so.
+    expect(designSummary('new', 'Oval', false, '', true)).toContain('unfinished');
+    expect(designSummary('draft', 'Oval', false, '', true)).toBe('Your unfinished track, as you left it');
     expect(designSummary('ready', 'Oval', true, 'Ann')).toBe('A track that starts as Oval, built with Ann. This ends the race');
   });
 

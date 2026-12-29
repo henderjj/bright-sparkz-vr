@@ -21,13 +21,13 @@ Joining leads to a page that says what is happening (joining, connecting, nobody
 John chose this layout, "Garage", from four on 29 December 2026. One panel, always the same size, whichever way to play and whatever is being chosen:
 
 - **Tabs** along the top for the ways to play: **Race**, **Time trial**, **Practice** and **Design**.
-- **A rail** on the left with a slot for each thing to choose, showing what is chosen now. For driving they are Track, Car and Rules; for Design they are what to start from: an empty table, one of my tracks, or a ready-made one.
+- **A rail** on the left with a slot for each thing to choose, showing what is chosen now. For driving they are Track, Car and Rules; for Design they are what to start from: an empty table, the track left half built if there is one, one of my tracks, or a ready-made one. Beside the picture of one of my tracks is what can be done with it: rename, delete, copy a link ([saved-tracks.md](saved-tracks.md)).
 - **A stage** that shows the picked slot large, with the choices as cards below it.
 - **A line** saying all of what is about to happen, and one red button that does it: **Start the race**, **Start the clock**, **Start driving** or **Start building**.
 
 | Slot | On the stage |
 | --- | --- |
-| Track | Its plan, name, length and what it is like; cards for the six ready-made tracks, or for the player's own ([saved-tracks.md](saved-tracks.md)), with arrows when there are more than six |
+| Track | Its plan, name, length and what it is like; cards for the six ready-made tracks, or for the player's own ([saved-tracks.md](saved-tracks.md)), with arrows when there are more than six. **Save it** if it is your own and not kept yet |
 | Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the four cars, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Rules | Only the rows the game has. Race: Opponent (None, Easy, Medium, Hard), Laps, Lanes (with an even number of laps, as two halves need one), Lane button (on a track that has lane changers worked by it). Time trial: the record, and **Forget it**. Practice: Opponent |
 
@@ -46,7 +46,7 @@ The same screen sets up a game with a friend, and you stay in that game, with it
 | The host | Has everything single player has except the computer driver, with whose magnets count as well, and **Start the race** |
 | The friend | Starts on their own car: the two of the host's style, a colour, a number and a magnet. The track, the way to play and the rules show what the host has chosen, as it changes. **Go to the table** closes the screen without waiting |
 | The host starts | Both screens close and both cars are on the grid |
-| Either of you picks **Design** and starts building | Both screens close and you both get the parts. If a race is on, the line by the red button says first that this ends it |
+| Either of you picks **Design** and starts building | Both screens close and you both get the parts. **Race on it** brings both screens back with the new track. If a race is on, the line by the red button says first that this ends it |
 | After a race | Either of you can press **Race again** or **Design a track** |
 | One of you leaves | It asks first. The other is told, keeps the table and becomes the host, and the code still works: a sign says so for a few seconds, and then the table is theirs to play on |
 | Someone drops out and is back within 20 seconds | The game goes on where it was, with no Set-up over it for the one who stayed |
@@ -69,15 +69,17 @@ It is one panel in the main menu's look that never changes size. Its first page 
 
 | While | Buttons |
 | --- | --- |
-| Playing alone | Carry on, Restart the race (or Back to the grid), Change set-up, Design a track, My tracks, Settings, Main menu |
+| Playing alone | Carry on, Restart the race (or Back to the grid), Change set-up, Design a track, Settings, Main menu |
 | Playing with a friend | The same, with **Mute me** and **Leave this game** instead of Main menu |
 | Your car is off the track | **Put my car back** as well |
-| Building | Carry on building, Undo, Redo, Finish the loop, Clear the table, Race on it (red once the track can be raced), Stop building, Settings, Main menu. Above them, what is wrong with the track, or its length and how its lanes compare |
+| Building | Carry on building, Undo, Redo, Finish the loop, Clear the table, Race on it (red once the track can be raced), Save this track (once it can be), Stop building, Settings, Main menu. Above them, what is wrong with the track, or its length and how its lanes compare |
 | The race is over | Who won, everyone's time and best lap, over **Race again**, Change set-up, Design a track, Main menu |
 
 - **Change set-up** and **Design a track** open the set-up screen over the game, on what is being played. **Back**, B or Y returns to the game. With a friend it leaves out the computer opponent, adds whose magnets count; the friend's button says **Change my car**, as the race is the host's to choose.
-- **My tracks** says **Save this track** while the one on the table isn't kept yet, and goes straight to its name ([saved-tracks.md](saved-tracks.md)).
-- **Leaving a friend** and **throwing away what you have built** ask first: the button turns red and says so, and a second press does it.
+- **Save this track** is there while the one on the table isn't kept yet, and goes straight to its name ([saved-tracks.md](saved-tracks.md)).
+- **Race on it** takes you to the set-up screen with the new track chosen, and a friend with you.
+- **Leaving a friend** asks first: the button turns red and says so, and a second press does it.
+- **Stop building**, with changes that aren't saved, offers **Save it**, **Finish it later** and **Throw it away** ([saved-tracks.md](saved-tracks.md#left-half-built)). Leaving for the main menu keeps the track on the table, and the big button there says **Keep building**.
 
 ### Pausing
 

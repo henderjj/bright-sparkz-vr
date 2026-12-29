@@ -14,9 +14,9 @@ export const SETUP_MODES = ['race', 'trial', 'free', 'design'] as const;
 export type SetupMode = (typeof SETUP_MODES)[number];
 export type DriveMode = Settings['mode'];
 
-/** What the stage shows: a slot of the rail on its left. The last three are Design's. */
+/** What the stage shows: a slot of the rail on its left. The last four are Design's: `draft` is the track left half built. */
 export const RACE_STAGES = ['track', 'car', 'rules'] as const;
-export const DESIGN_STAGES = ['new', 'mine', 'ready'] as const;
+export const DESIGN_STAGES = ['new', 'draft', 'mine', 'ready'] as const;
 export type RaceStage = (typeof RACE_STAGES)[number];
 export type DesignStage = (typeof DESIGN_STAGES)[number];
 
@@ -92,10 +92,16 @@ export function raceSummary(s: Game, track: string, car: CarModel, friend = ''):
   return `${track}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
 }
 
-/** `racing`: a race is on, which building would end. `friend`: who builds too, '' for nobody. */
-export function designSummary(stage: DesignStage, track: string, racing = false, friend = ''): string {
-  const what = stage === 'new' ? 'A new track, from nothing' : `A track that starts as ${track}`;
-  return `${what}${friend ? `, built with ${friend}` : ''}${racing ? '. This ends the race' : ''}`;
+/** `racing`: a race is on, which building would end. `friend`: who builds too, '' for nobody. `draft`: a track was left half built, and there is room for one. */
+export function designSummary(stage: DesignStage, track: string, racing = false, friend = '', draft = false): string {
+  const what =
+    stage === 'new'
+      ? 'A new track, from nothing'
+      : stage === 'draft'
+        ? 'Your unfinished track, as you left it'
+        : `A track that starts as ${track}`;
+  const lost = draft && stage !== 'draft' ? '. It takes the place of your unfinished one' : '';
+  return `${what}${friend ? `, built with ${friend}` : ''}${racing ? '. This ends the race' : ''}${lost}`;
 }
 
 /** What Quick race sets up for a player who hasn't raced yet: something they can win while they learn the trigger. */

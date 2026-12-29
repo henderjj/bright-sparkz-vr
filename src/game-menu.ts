@@ -10,8 +10,10 @@ import { lapTime } from './sim/race.js';
 export interface MenuState {
   mode: Settings['mode'];
   building: boolean;
-  /** Something has been changed on the track being built. */
+  /** Something has been changed on the track being built, and not saved. */
   changed: boolean;
+  /** The track being built can be raced, so it can be saved. */
+  ready: boolean;
   /** The race is over and its results are up. */
   results: boolean;
   /** A friend is playing; `code` alone: waiting for one. */
@@ -43,8 +45,10 @@ export const MENU_BUTTONS = [
   'loop',
   'clear',
   'finish',
+  'save',
   'cancel',
-  'tracks',
+  'later',
+  'discard',
   'settings',
   'mute',
   'start',
@@ -56,6 +60,14 @@ export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
   const friend = s.code !== '';
   const leave = !friend ? 'Main menu' : s.asking === 'start' ? 'Yes, leave' : 'Leave this game';
   const mute = s.micOn ? { mute: s.muted ? 'Unmute me' : 'Mute me' } : {};
+  if (s.building && s.asking === 'cancel') {
+    return {
+      close: 'Carry on building',
+      ...(s.ready ? { save: 'Save it' } : {}),
+      later: 'Finish it later',
+      discard: 'Throw it away',
+    };
+  }
   if (s.building) {
     return {
       close: 'Carry on building',
@@ -64,20 +76,21 @@ export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
       loop: 'Finish the loop',
       clear: 'Clear the table',
       finish: 'Race on it',
-      cancel: s.asking === 'cancel' ? 'Yes, throw it away' : 'Stop building',
+      ...(s.ready && s.changed ? { save: 'Save this track' } : {}),
+      cancel: 'Stop building',
       settings: 'Settings',
       ...mute,
       start: leave,
     };
   }
   const setup = s.together && !s.host ? 'Change my car' : 'Change set-up';
-  const tracks = s.unsaved ? { tracks: 'Save this track' } : {};
+  const save = s.unsaved ? { save: 'Save this track' } : {};
   if (s.results)
     return {
       again: 'Race again',
       setup,
       design: 'Design a track',
-      ...tracks,
+      ...save,
       ...mute,
       start: leave,
     };
@@ -87,7 +100,7 @@ export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
     restart: s.mode === 'race' ? 'Restart the race' : 'Back to the grid',
     setup,
     design: 'Design a track',
-    tracks: s.unsaved ? 'Save this track' : 'My tracks',
+    ...save,
     settings: 'Settings',
     ...mute,
     start: leave,
@@ -135,7 +148,8 @@ export function resultLine(r: Result, name: string): { place: string; name: stri
 
 /** What a button that asks first would lose. */
 export function askingNote(s: MenuState): string {
-  if (s.asking === 'cancel') return 'What you have changed will be gone, and the track goes back to how it was.';
+  if (s.asking === 'cancel')
+    return `The last track goes back on the table. Finish it later, and this one waits for you in Design.${s.ready ? '' : ' It can be saved once its loop is closed.'}`;
   if (s.asking === 'start') return `${s.opponent || 'Your friend'} keeps the table. You can come back with the code ${s.code}.`;
   return '';
 }
