@@ -395,6 +395,12 @@
         <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
       </div>
     </div>
+    <div class="setting">
+      <div class="label">A second player</div>
+      <div class="choices">
+        <Button id="menu-practice-bot" class="choice" size="sm" variant="secondary">Practice opponent on a PC</Button>
+      </div>
+    </div>
     <div id="practice-race" class="setting">
       <div class="label">The race</div>
       <div class="choices">
@@ -793,7 +799,7 @@
   <Divider></Divider>
 
   <div class="footer">
-    <Button id="menu-start" class="wide" variant="secondary">Back to start screen</Button>
+    <Button id="menu-start" class="wide" variant="secondary">Back to the main menu</Button>
     <Button id="menu-exit" class="wide" variant="negative">Exit VR</Button>
   </div>
   <div id="menu-hint" class="hint">Y or B: close. X: perf HUD.</div>

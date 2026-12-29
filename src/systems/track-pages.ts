@@ -1,4 +1,3 @@
-import { CanvasTexture, SRGBColorSpace } from '@iwsdk/core';
 import {
   aboutTrack,
   backupFileName,
@@ -17,11 +16,10 @@ import {
   typeName,
   withTrack,
 } from '../saved-tracks.js';
-import { decodeLayout } from '../sim/layout.js';
 import { READY_TRACKS } from '../sim/tracks.js';
-import { drawTrackPicture } from '../track-picture.js';
 import type { PanelUi } from './panel-ui.js';
 import { chooseCode, course, nameCourse } from './track-system.js';
+import { TrackThumb } from './track-thumb.js';
 
 /** Tracks shown at once in the library, and how many share a row. */
 const CARDS = 6;
@@ -35,43 +33,6 @@ const FILES_IN_VR = 'To export or import backup files, exit VR and open this men
 
 type View = 'table' | 'library' | 'saved' | 'name';
 const PAGES: Record<View, string> = { table: 'page-track', library: 'page-library', saved: 'page-saved', name: 'page-name' };
-
-/** A picture in the menu: its canvas is made when first shown and drawn on again for each track. */
-class Picture {
-  private texture: CanvasTexture<HTMLCanvasElement> | null = null;
-  private code = '';
-
-  constructor(
-    private readonly ui: PanelUi,
-    private readonly id: string,
-    private readonly width: number,
-    private readonly height: number,
-  ) {}
-
-  show(code: string): void {
-    if (code === this.code) return;
-    this.code = code;
-    let { texture } = this;
-    if (!texture) {
-      const canvas = document.createElement('canvas');
-      canvas.width = this.width;
-      canvas.height = this.height;
-      texture = this.texture = new CanvasTexture(canvas);
-      texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = 4;
-      // The panel sets how the picture lies in its frame.
-      texture.matrixAutoUpdate = false;
-      this.ui.asset.getElementById(this.id)?.setProperties({ src: texture, keepAspectRatio: false } as never);
-    }
-    const ctx = texture.image.getContext('2d');
-    if (ctx) drawTrackPicture(ctx, decodeLayout(code) ?? [], this.width, this.height);
-    texture.needsUpdate = true;
-  }
-
-  dispose(): void {
-    this.texture?.dispose();
-  }
-}
 
 /** What the name being typed is for: the track on the table, or a saved one's new name. */
 type Naming = { code: string; was: null } | { code: string; was: string };
@@ -95,18 +56,18 @@ export class TrackPages {
   private note = '';
   private shown = false;
   private inVr = false;
-  private readonly table: Picture;
-  private readonly big: Picture;
-  private readonly cards: Picture[];
+  private readonly table: TrackThumb;
+  private readonly big: TrackThumb;
+  private readonly cards: TrackThumb[];
 
   constructor(
     private readonly ui: PanelUi,
     private readonly rerender: () => void,
     cleanups: (() => void)[],
   ) {
-    this.table = new Picture(ui, 'track-picture', 384, 216);
-    this.big = new Picture(ui, 'saved-picture', 952, 536);
-    this.cards = Array.from({ length: CARDS }, (_, i) => new Picture(ui, `lib-${i}-picture`, 282, 158));
+    this.table = new TrackThumb(ui, 'track-picture', 384, 216);
+    this.big = new TrackThumb(ui, 'saved-picture', 952, 536);
+    this.cards = Array.from({ length: CARDS }, (_, i) => new TrackThumb(ui, `lib-${i}-picture`, 282, 158));
 
     ui.on('track-save', () => this.nameTable());
     ui.on('track-link', () => this.copyLink(course.code, course.ready >= 0 ? course.name : course.title));

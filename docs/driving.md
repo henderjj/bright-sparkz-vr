@@ -45,7 +45,7 @@ The motor, grip and slide figures are starting points to tune by feel in the hea
 
 ## Headset check
 
-1. Choose **Play solo** and enter VR. You stand at the long side of a table with an oval track. Your car waits behind the gantry.
+1. Enter VR, choose **Single player**, then **Practice**, and press **Start driving**. You stand at the long side of a table with an oval track. Your car waits behind the gantry.
 2. Squeeze the right trigger gently, then harder. The car should answer at once and stop within a hand's length or two when you let go.
 3. Find the fastest speed through a bend. You should see and feel the tail go before the car comes off.
 4. Open the game menu (Y) and set the magnet to **None**. Bends should be slower, with long slides you can catch by easing off.

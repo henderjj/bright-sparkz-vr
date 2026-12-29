@@ -19,6 +19,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - A finish to the race: chequered flags on the gantry, and each car drives itself slowly round to the start ([racing.md](racing.md#the-slow-lap)).
 - A trigger that crunches like an old hand controller's, through the controller's vibration ([driving.md](driving.md#the-triggers-crunch)).
 - Three seconds on the grid with no power before the first start light, with a **Get ready** sign and sound ([racing.md](racing.md)).
+- New menus, first of four steps: a main menu with one big button into a race, and one set-up screen for the track, the car and the rules with Design as its fourth tab, in a new look ([start-and-menu.md](start-and-menu.md#setting-up-a-game)). Still to come: the in-game menu, pausing, results, Settings and Developer pages; playing a friend from the same screen; and Design's own tools.
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 
@@ -50,6 +51,7 @@ Planned departure from the house networking rule: each driver's own page simulat
 - Driving, moving and sparks: the lists at the end of [driving.md](driving.md#headset-check), [moving.md](moving.md#headset-check) and [sparks.md](sparks.md#headset-check).
 - Racing and track sections: [racing.md](racing.md#headset-check), [track-sections.md](track-sections.md#headset-check) and [course-editor.md](course-editor.md#headset-check).
 - Cars, time trial and sounds: [cars-and-magnets.md](cars-and-magnets.md#headset-check), [time-trial.md](time-trial.md#headset-check) and [sounds.md](sounds.md#headset-check).
+- The main menu and set-up screen: [start-and-menu.md](start-and-menu.md#headset-check).
 - Saved tracks: [saved-tracks.md](saved-tracks.md#headset-check).
 - Pointing and the button labels: [pointing.md](pointing.md#headset-check).
 - Hands, the hand controller and helmets: [hands.md](hands.md#headset-check).

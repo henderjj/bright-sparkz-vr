@@ -31,31 +31,33 @@ const SAMPLE_SECONDS = 6;
 const UPDATE = process.argv.includes('--update');
 
 /**
- * The scenes, each in a fresh page: the start screen over the play area, and
- * a solo game with the start screen gone. Add a scene for each new part of
+ * The scenes, each in a fresh page: the main menu over the play area, the
+ * set-up screen, and a solo game with the start screen gone. Add a scene for each new part of
  * the game that draws a lot (a level, a battle), set up through its test
  * hook the way the browser tests do.
  */
 const SCENES = [
   { name: 'start', setup: null },
-  { name: 'play', setup: "window.__startScreen.click('start-solo')" },
+  // All four cars, the one being looked at turning, and the one in the rail.
+  { name: 'setup', setup: "window.__startScreen.click('start-single'); window.__startScreen.click('setup-tab-car')" },
+  { name: 'play', setup: 'window.__startScreen.skip()' },
   // The most there is to draw: the longest track, with a computer car, both driving.
   {
     name: 'race',
     setup:
-      "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
+      "window.__startScreen.skip(); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
   // Six saved tracks and their pictures in the menu.
   {
     name: 'tracks',
     setup:
-      "window.__startScreen.click('start-solo'); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('tab-track'); m.click('track-save'); m.click('name-save'); } m.click('lib-open')",
+      "window.__startScreen.skip(); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('tab-track'); m.click('track-save'); m.click('name-save'); } m.click('lib-open')",
   },
   // Building on that track, with the racks out and a gap in it.
   {
     name: 'build',
     setup:
-      "window.__startScreen.click('start-solo'); window.__track.choose('6'); window.__build.ask('start'); setTimeout(() => window.__build.remove([window.__build.sections[3].id]), 500)",
+      "window.__startScreen.skip(); window.__track.choose('6'); window.__build.ask('start'); setTimeout(() => window.__build.remove([window.__build.sections[3].id]), 500)",
   },
 ];
 

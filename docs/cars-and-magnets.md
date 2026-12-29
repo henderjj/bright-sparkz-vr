@@ -4,7 +4,7 @@ Four made-up racing cars in two styles, each in your colour with your number on 
 
 ## Two styles
 
-Slot racing began with small sixties cars, and today's sets have bigger ones. The Car page has a **Style** for each. It is shared, so everyone at the table races the same style, and either player may change it:
+Slot racing began with small sixties cars, and today's sets have bigger ones. The game menu's Car page has a **Style** for each, and picking a car on the set-up screen picks its style. It is shared, so everyone at the table races the same style, and either player may change it:
 
 - **Traditional:** the sixties grand prix car and the sixties coupe, on plain dark track.
 - **Modern** (the default): the hypercar and the eighties prototype, on track with red and white kerbs and edge lines.
@@ -38,7 +38,7 @@ The race number is painted on both doors and the bonnet: a number board on the m
 
 ## Choosing
 
-The game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer car is the same type as yours, in the next colour, with number 27.
+The set-up screen shows all four cars with their numbers, colours and magnets ([start-and-menu.md](start-and-menu.md#setting-up-a-game)). While playing, the game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer car is the same type as yours, in the next colour, with number 27.
 
 The magnet is a block under the floor that you can see when you turn the car over: none, a short one or a long one.
 

@@ -15,7 +15,7 @@ import type { SessionState } from './net/net-session.js';
 export type PlayMode = 'solo' | 'practice' | 'host' | 'join' | 'link';
 
 /** The start screen's pages. */
-export type StartPage = 'home' | 'join' | 'lobby';
+export type StartPage = 'home' | 'setup' | 'join' | 'lobby';
 
 /** What the start screen's lobby page says. */
 export interface LobbyScreen {
@@ -39,23 +39,23 @@ export function lobbyScreen(
   opponent: string,
   gameUrl: string,
 ): LobbyScreen {
-  const title = `Lobby ${room}`;
-  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a lobby, type ${room} and press Join as practice opponent.`;
-  const hostHelp = `Tell your opponent the code ${room}. They choose Join a lobby and type it in.`;
+  const title = room;
+  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a game, type ${room} and press Join as practice opponent.`;
+  const hostHelp = `Tell your opponent the code ${room}. They choose Join a game and type it in.`;
   switch (state) {
     case 'connected':
       return { title, status: `${opponent || 'Your opponent'} has joined.`, help: 'Starting...', ready: true };
     case 'full':
       return {
         title,
-        status: `Lobby ${room} already has two players.`,
-        help: 'Check the code, or start a lobby of your own.',
+        status: `Game ${room} already has two players.`,
+        help: 'Check the code, or host a game of your own.',
         ready: false,
       };
     case 'error':
       return {
         title,
-        status: `Couldn't reach lobby ${room}: ${detail || 'connection problem'}.`,
+        status: `Couldn't reach game ${room}: ${detail || 'connection problem'}.`,
         help: 'Go back and try again.',
         ready: false,
       };
@@ -79,10 +79,10 @@ export function lobbyScreen(
         ready: false,
       };
     case 'lobby':
-      return { title, status: `Joining lobby ${room}...`, help: '', ready: false };
+      return { title, status: `Joining game ${room}...`, help: '', ready: false };
     case 'idle':
     case 'closed':
-      return { title, status: 'Not in a lobby.', help: '', ready: false };
+      return { title, status: 'Not in a game.', help: '', ready: false };
   }
 }
 
