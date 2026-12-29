@@ -4,7 +4,7 @@ Players keep as many tracks as they like, each with a name and a picture of its 
 
 ## What the player does
 
-Everything is on the menu's **Track** page.
+Everything is under **My tracks** in the game menu (**Save this track** while the one on the table isn't kept), on a panel of its own (`public/ui/tracks.uikitml`).
 
 | To | Do this |
 | --- | --- |
@@ -38,7 +38,7 @@ A plan of the track from above, as the table is seen from the near side, sized t
 
 - `src/saved-tracks.ts`: the list, names, backup files, links and storage. A track is its name, its share code ([course-editor.md](course-editor.md)) and when it was saved, a few hundred bytes, so a browser's usual 5 MB holds thousands. If the browser refuses to keep one, the menu says so and what was there stays. The four numbered places of the first release are read as "Track 1" to "Track 4".
 - `src/sim/track-picture.ts` works out the lines of the picture, without the engine; `src/track-picture.ts` draws them on a canvas.
-- `src/systems/track-pages.ts` is the menu's pages. A picture's texture is made the first time it is shown, and drawn on again for each track, so there are never more than eight.
+- `src/systems/track-pages.ts` is the panel's pages. A picture's texture is made the first time it is shown, and drawn on again for each track, so there are never more than eight.
 - The track's name goes to the opponent with the track (`course`), or by itself when it is named on the table (`course-name`). In a link it is `title`.
 
 A backup is a JSON file: `{ "game": "Bright Sparkz", "kind": "tracks", "version": 1, "tracks": [{ "name", "code", "saved" }] }`.
@@ -49,8 +49,8 @@ A backup is a JSON file: `{ "game": "Bright Sparkz", "kind": "tracks", "version"
 
 ## Headset check
 
-1. Menu, **Track**, **Save it**. Type a name with the ray and save. Say whether the keys are easy to hit.
+1. Menu, **My tracks**, **Save it**. Type a name with the ray and save. Say whether the keys are easy to hit.
 2. **Your saved tracks**: say whether the pictures and names are readable, and whether you can tell the tracks apart.
 3. Pick one, **Put it on the table**. The track should change and the wall board show its name.
-4. Exit VR and open the game menu on the page: **Track**, **Your saved tracks**, **Export them all**. A file should download. On the PC, **Import from a file** should bring the same tracks in.
+4. Exit VR and open the game menu on the page: **My tracks**, **Your saved tracks**, **Export them all**. A file should download. On the PC, **Import from a file** should bring the same tracks in.
 5. **Copy a link** and open it on another device. The same track should be on the table, with its name.

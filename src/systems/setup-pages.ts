@@ -43,6 +43,16 @@ import { chooseCode, chooseTrack, course } from './track-system.js';
 import { TrackThumb } from './track-thumb.js';
 import { clearRecord, trial } from './trial-system.js';
 
+/** Who is playing too, '' for nobody. */
+const opponentName = (): string => (lobbyControls.state === 'connected' ? lobbyControls.opponent || 'your friend' : '');
+
+function setupTitle(design: boolean): string {
+  if (design) return 'Track designer';
+  const friend = opponentName();
+  if (friend) return `Playing ${friend}`;
+  return lobbyControls.room ? `Game ${lobbyControls.room}` : 'Single player';
+}
+
 /** The strip's cards, and how many show between the arrows when there are more tracks than that. */
 const CARDS = 6;
 const CARDS_WITH_ARROWS = 5;
@@ -142,6 +152,7 @@ export class SetupPages {
     for (const on of [false, true]) {
       ui.on(`setup-halves-${Number(on)}`, () => setSetting('halves', on));
       ui.on(`setup-laneButton-${Number(on)}`, () => setSetting('laneButton', on));
+      ui.on(`setup-sameMagnet-${Number(on)}`, () => setSetting('sameMagnet', on));
     }
     ui.on('setup-record-clear', () => clearRecord());
     ui.on('setup-go', () => this.start());
@@ -167,10 +178,10 @@ export class SetupPages {
     return this.mode === 'design' ? this.designStage : this.raceStage;
   }
 
-  /** Open it as it was left, on its first slot. */
-  open(design: boolean): void {
+  /** Open it as it was left, on its first slot; `inGame`: over a game being played, which it shows. */
+  open(design: boolean, inGame = false): void {
     // A first game starts out as a race they can win, not the table's empty default.
-    if (!design && !settings.raced && settings.mode === 'free' && settings.rivals === 0) {
+    if (!inGame && !design && !settings.raced && settings.mode === 'free' && settings.rivals === 0) {
       for (const [key, value] of Object.entries(QUICK_RACE)) setSetting(key as keyof typeof QUICK_RACE, value);
     }
     this.mode = design ? 'design' : settings.mode;
@@ -197,7 +208,8 @@ export class SetupPages {
     this.shown = true;
     const design = this.mode === 'design';
     const car = myCar();
-    ui.setText('setup-title', design ? 'Track designer' : 'Single player');
+    ui.setText('setup-title', setupTitle(design));
+    const friend = opponentName();
     for (const mode of SETUP_MODES) choices.fill(`setup-mode-${mode}`, mode === this.mode, LOOK.well);
     ui.show('setup-rail-race', !design);
     ui.show('setup-rail-design', design);
@@ -211,7 +223,7 @@ export class SetupPages {
     this.rail.show(course.code);
     ui.setText('setup-tab-track-name', course.name);
     ui.setText('setup-tab-car-name', carName(car));
-    ui.setText('setup-tab-rules-name', rulesName(settings));
+    ui.setText('setup-tab-rules-name', rulesName(settings, friend));
     if (stage === 'car') this.renderCar(car);
     else if (stage === 'rules') this.renderRules();
     else if (stage !== 'new') this.renderTrack(design);
@@ -221,7 +233,7 @@ export class SetupPages {
     this.turning.show(stage === 'car' ? 'setup-car-picture' : '', car);
     for (const model of CAR_MODELS) this.cardCars[model].show(stage === 'car' ? `setup-car-${model}-picture` : '', model);
 
-    ui.setText('setup-summary', design ? designSummary(this.designStage, course.name) : raceSummary(settings, course.name, car));
+    ui.setText('setup-summary', design ? designSummary(this.designStage, course.name) : raceSummary(settings, course.name, car, friend));
     ui.setText('setup-go', goLabel(this.mode));
   }
 
@@ -309,13 +321,18 @@ export class SetupPages {
     ui.setText('setup-rules-title', MODE_NAMES[mode]);
     ui.setText('setup-rules-about', MODE_ABOUT[mode]);
     const buttons = hasButtons();
-    for (const rule of RULES) ui.show(rule === 'record' ? 'setup-record' : `setup-rule-${rule}`, ruleApplies(rule, mode, laps, buttons));
+    for (const rule of RULES)
+      ui.show(
+        rule === 'record' ? 'setup-record' : `setup-rule-${rule}`,
+        ruleApplies(rule, mode, laps, buttons, lobbyControls.state === 'connected'),
+      );
     const opponent = opponentOf(settings);
     for (const o of OPPONENTS) choices.fill(`setup-opponent-${o}`, o === opponent);
     for (const n of LAPS) choices.fill(`setup-laps-${n}`, n === laps);
     for (const on of [false, true]) {
       choices.fill(`setup-halves-${Number(on)}`, on === settings.halves);
       choices.fill(`setup-laneButton-${Number(on)}`, on === settings.laneButton);
+      choices.fill(`setup-sameMagnet-${Number(on)}`, on === settings.sameMagnet);
     }
     ui.setText('setup-record-time', trial.record > 0 ? `${lapTime(trial.record)} s` : 'None yet');
     ui.show('setup-record-clear', trial.record > 0);

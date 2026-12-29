@@ -30,7 +30,7 @@ The **xr** job sets `IWSDK_GPU=swiftshader`. Runners have a display device in `/
 
 The Chromium download for the browser tests is kept in the Actions cache, keyed on the Playwright version. The first run after a Playwright update downloads it again, which can take ten minutes or more.
 
-When you add something random (a gust, a breakdown, weather), give it a URL switch that turns it off and load the browser tests with it off, so it can't push their other checks about; their own checks for it then send one on purpose, the way a Practice button does.
+When you add something random (a gust, a breakdown, weather), give it a URL switch that turns it off and load the browser tests with it off, so it can't push their other checks about; their own checks for it then send one on purpose, the way a Developer page button does.
 
 Each step in the browser tests drives the game through a `window.__<feature>` hook (`window.__throw`, `window.__game`, `window.__gameMenu`, `window.__bot` and so on) the way a player would, and waits for the state it checks rather than sleeping a fixed time: emulator frames take 15 to 45 ms and a ray click needs about half a second.
 

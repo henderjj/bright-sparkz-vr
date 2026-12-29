@@ -778,6 +778,13 @@
               <div id="setup-laneButton-0" class="choice">Off (classic)</div>
             </div>
           </div>
+          <div id="setup-rule-sameMagnet" class="rule" style="display: none">
+            <div class="label">Magnets</div>
+            <div class="choices">
+              <div id="setup-sameMagnet-0" class="choice">Each their own</div>
+              <div id="setup-sameMagnet-1" class="choice">The host's for both</div>
+            </div>
+          </div>
           <div id="setup-record" class="rule" style="display: none">
             <div class="label">Your record</div>
             <div id="setup-record-time" class="name">-</div>

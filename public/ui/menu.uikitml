@@ -1,806 +1,508 @@
 <!--
-  The in-game menu (src/systems/game-menu-system.ts), opened with Y (or the
-  menu button) on the left controller, or M or the Game menu button on the
-  flat page. Five pages of rows, picked with the tabs: the race, the track, the
-  car, the player and the view. Every setting shows all its choices at once,
-  the one in effect highlighted, so one press picks any of them (row-<key>-0
-  to -3, labelled and shown by the menu system from LIVE_ITEMS in
-  src/live-settings.ts). The lobby section shows only in a lobby, on every page.
-  Practice holds shortcuts straight to a situation worth testing, so a headset
-  check never has to play its way there.
+  The in-game menu (src/systems/game-menu-system.ts; docs/start-and-menu.md):
+  one panel that never changes size, with a page for the game (what is going
+  on, or the results, over buttons that fit it) and one for the settings each
+  player has for themselves. A settings row shows all its choices at once
+  (row-(key)-0 to -3, labelled and shown by the menu system). Its typefaces
+  and colours are the main menu's (src/systems/panel-look.ts).
 -->
 <style>
-  .root {
+  .page {
     flex-direction: column;
-    width: 520px;
-    padding-top: 14px;
-    padding-bottom: 16px;
-    padding-left: 22px;
-    padding-right: 22px;
-    gap: 8px;
+    flex-grow: 1;
+    gap: 12px;
   }
 
-  .header {
+  .head {
     flex-direction: row;
-    justify-content: space-between;
     align-items: center;
+    height: 48px;
+    flex-shrink: 0;
+    gap: 14px;
   }
 
   .title {
+    font-size: 32px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .space {
+    flex-grow: 1;
+  }
+
+  .button {
+    height: 48px;
+    flex-shrink: 0;
+    padding-left: 18px;
+    padding-right: 18px;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 20px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .words {
+    font-size: 20px;
+    line-height: 1.25;
+    color: #b5d3da;
+  }
+
+  .small {
+    font-size: 18px;
+    line-height: 1.2;
+    color: #b5d3da;
+  }
+
+  .root {
+    flex-direction: column;
+    width: 800px;
+    height: 606px;
+    padding-top: 16px;
+    padding-right: 16px;
+    padding-bottom: 16px;
+    padding-left: 16px;
+    border-radius: 14px;
+    border-width: 3px;
+    border-color: #0b2028;
+    background-color: #0f3c49;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .well {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: 112px;
+    flex-shrink: 0;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 10px;
+    background-color: #0a2b35;
+  }
+
+  .big {
+    font-size: 27px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .result {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+  }
+
+  .place {
+    width: 44px;
+    font-size: 34px;
+    font-weight: 700;
+    color: #f6cb1c;
+  }
+
+  .who {
+    width: 330px;
+    font-size: 27px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .time {
+    width: 150px;
+    font-size: 27px;
+    color: #ffffff;
+  }
+
+  .grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 10px;
+    flex-grow: 1;
+  }
+
+  .item {
+    width: 376px;
+    height: 58px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .foot {
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .middle {
+    flex-direction: row;
+    gap: 14px;
+    flex-grow: 1;
+  }
+
+  .rail {
+    flex-direction: column;
+    width: 170px;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .tab {
+    height: 64px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background-color: #0a2b35;
+    text-align: center;
     font-size: 24px;
     font-weight: 700;
-    color: #272727;
+    color: #ffffff;
+    cursor: pointer;
   }
 
-  .title:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .section {
+  .rows {
     flex-direction: column;
-    gap: 6px;
+    gap: 12px;
+    width: 578px;
+    padding-top: 16px;
+    padding-right: 18px;
+    padding-bottom: 14px;
+    padding-left: 18px;
+    border-radius: 10px;
+    background-color: #0a2b35;
   }
 
-  .section-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: #6a6a6a;
-    margin-top: 4px;
-  }
-
-  .section-title:dark {
-    color: rgba(255, 255, 255, 0.55);
-  }
-
-  .hint {
-    font-size: 12px;
-    line-height: 1.35;
-    color: #5a5a5a;
-  }
-
-  .hint:dark {
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .setting {
+  .row {
     flex-direction: row;
-    justify-content: space-between;
     align-items: center;
-    min-height: 36px;
+    gap: 10px;
+    height: 52px;
+    flex-shrink: 0;
   }
 
   .label {
-    width: 140px;
-    font-size: 15px;
-    color: #3a3a3a;
-  }
-
-  .label:dark {
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .choices {
-    flex-direction: row;
-    align-items: center;
-    width: 320px;
-    gap: 6px;
+    width: 150px;
+    flex-shrink: 0;
+    color: #b5d3da;
   }
 
   .choice {
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    justify-content: center;
+    height: 48px;
+    border-radius: 6px;
+    background-color: #1c5564;
     text-align: center;
-    padding-left: 4px;
-    padding-right: 4px;
+    font-size: 19px;
+    color: #ffffff;
+    cursor: pointer;
   }
 
-  .tabs {
+  .choices {
     flex-direction: row;
     align-items: center;
-    gap: 6px;
-  }
-
-  .swatches {
-    flex-direction: row;
-    align-items: center;
-    width: 320px;
     gap: 4px;
+    width: 382px;
+  }
+
+  .step {
+    width: 56px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 28px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .amount {
+    width: 110px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    color: #ffffff;
   }
 
   .swatch {
+    width: 48px;
+    height: 48px;
     flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    padding-top: 2px;
-    padding-bottom: 2px;
-    padding-left: 2px;
-    padding-right: 2px;
-    border-radius: 18px;
-    border-width: 2px;
-    border-color: rgba(0, 0, 0, 0);
+    justify-content: center;
+    align-items: center;
     cursor: pointer;
   }
 
   .dot {
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 14px;
-  }
-
-  .stepper {
-    width: 40px;
-    flex-shrink: 0;
-    justify-content: center;
-    text-align: center;
-    font-size: 20px;
-  }
-
-  .amount {
-    width: 64px;
-    flex-shrink: 0;
-    text-align: center;
-    font-size: 16px;
-    font-weight: 700;
-    color: #272727;
-  }
-
-  .amount:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .own {
-    width: 88px;
-    flex-shrink: 0;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .note {
-    font-size: 13px;
-    color: #5a5a5a;
-  }
-
-  .note:dark {
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .footer {
-    flex-direction: row;
-    gap: 10px;
-    justify-content: center;
-  }
-
-  .wide {
-    width: 220px;
-  }
-
-  .on-table {
-    flex-direction: row;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .beside {
-    flex-direction: column;
-    width: 270px;
-    gap: 4px;
-  }
-
-  .table-picture {
-    flex-shrink: 0;
-    width: 192px;
-    height: 108px;
-    border-radius: 8px;
-  }
-
-  .big-picture {
-    flex-shrink: 0;
-    width: 476px;
-    height: 268px;
-    border-radius: 10px;
-  }
-
-  .track-name {
-    font-size: 18px;
-    font-weight: 700;
-    color: #272727;
-  }
-
-  .track-name:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .cards {
-    flex-direction: row;
-    gap: 8px;
-  }
-
-  .card {
-    flex-direction: column;
-    align-items: center;
-    width: 153px;
-    padding-top: 4px;
-    padding-bottom: 5px;
-    padding-left: 4px;
-    padding-right: 4px;
-    gap: 3px;
-    border-radius: 10px;
-    border-width: 2px;
-    border-color: rgba(128, 128, 128, 0.35);
-    cursor: pointer;
-  }
-
-  .card-picture {
-    flex-shrink: 0;
-    width: 141px;
-    height: 79px;
-    border-radius: 6px;
-  }
-
-  .card-name {
-    width: 141px;
-    text-align: center;
-    word-break: break-word;
-    font-size: 12px;
-    font-weight: 700;
-    color: #272727;
-  }
-
-  .card-name:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .page-number {
-    width: 110px;
-    text-align: center;
-    font-size: 14px;
-    color: #3a3a3a;
-  }
-
-  .page-number:dark {
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .name-box {
-    padding-top: 6px;
-    padding-bottom: 6px;
-    padding-left: 12px;
-    padding-right: 12px;
-    border-radius: 8px;
-    border-width: 2px;
-    border-color: rgba(128, 128, 128, 0.6);
-    font-size: 22px;
-    font-weight: 700;
-    color: #272727;
-  }
-
-  .name-box:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .keys {
-    flex-direction: row;
-    justify-content: center;
-    gap: 5px;
-  }
-
-  .key {
     width: 42px;
-    min-width: 0;
-    flex-shrink: 0;
-    justify-content: center;
-    text-align: center;
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  .space {
-    width: 180px;
-    flex-shrink: 0;
-    justify-content: center;
-    text-align: center;
+    height: 42px;
+    border-radius: 21px;
+    border-width: 4px;
+    border-color: #0a2b35;
   }
 </style>
-<Panel id="menu-root" class="root">
-  <div class="header">
-    <div id="menu-title" class="title">Bright Sparkz</div>
-    <Button id="menu-close" size="sm" variant="secondary">Close</Button>
-  </div>
-  <div class="tabs">
-    <Button id="tab-race" class="choice" size="sm" variant="secondary">Race</Button>
-    <Button id="tab-track" class="choice" size="sm" variant="secondary">Track</Button>
-    <Button id="tab-car" class="choice" size="sm" variant="secondary">Car</Button>
-    <Button id="tab-you" class="choice" size="sm" variant="secondary">You</Button>
-    <Button id="tab-view" class="choice" size="sm" variant="secondary">More</Button>
-  </div>
-  <Divider></Divider>
-
-  <div id="page-race" class="section">
-    <div id="row-mode" class="setting">
-      <div id="row-mode-label" class="label">Setting</div>
-      <div id="row-mode-choices" class="choices">
-        <Button id="row-mode-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-mode-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-mode-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-mode-3" class="choice" size="sm" variant="secondary">Choice</Button>
+<div id="menu-root" class="root">
+  <div id="menu-page-main" class="page">
+    <div class="head">
+      <div id="menu-title" class="title">Paused</div>
+      <div class="space"></div>
+      <div id="menu-company" class="words">-</div>
+    </div>
+    <div id="menu-now" class="well">
+      <div id="menu-track" class="big">Track</div>
+      <div id="menu-about" class="words">About</div>
+    </div>
+    <div id="menu-results" class="well" style="display: none">
+      <div id="result-0" class="result">
+        <div id="result-0-place" class="place">1</div>
+        <div id="result-0-name" class="who">-</div>
+        <div id="result-0-time" class="time">-</div>
+        <div id="result-0-best" class="words">-</div>
+      </div>
+      <div id="result-1" class="result">
+        <div id="result-1-place" class="place">2</div>
+        <div id="result-1-name" class="who">-</div>
+        <div id="result-1-time" class="time">-</div>
+        <div id="result-1-best" class="words">-</div>
       </div>
     </div>
-    <div id="row-laps" class="setting">
-      <div id="row-laps-label" class="label">Setting</div>
-      <div id="row-laps-choices" class="choices">
-        <Button id="row-laps-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laps-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laps-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laps-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
+    <div class="grid">
+      <div id="menu-close" class="item">close</div>
+      <div id="menu-again" class="item">again</div>
+      <div id="menu-put-back" class="item">put-back</div>
+      <div id="menu-restart" class="item">restart</div>
+      <div id="menu-setup" class="item">setup</div>
+      <div id="menu-design" class="item">design</div>
+      <div id="menu-undo" class="item">undo</div>
+      <div id="menu-redo" class="item">redo</div>
+      <div id="menu-loop" class="item">loop</div>
+      <div id="menu-clear" class="item">clear</div>
+      <div id="menu-finish" class="item">finish</div>
+      <div id="menu-cancel" class="item">cancel</div>
+      <div id="menu-tracks" class="item">tracks</div>
+      <div id="menu-settings" class="item">settings</div>
+      <div id="menu-mute" class="item">mute</div>
+      <div id="menu-start" class="item">start</div>
     </div>
-    <div id="row-halves" class="setting">
-      <div id="row-halves-label" class="label">Setting</div>
-      <div id="row-halves-choices" class="choices">
-        <Button id="row-halves-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-halves-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-halves-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-halves-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-laneButton" class="setting">
-      <div id="row-laneButton-label" class="label">Setting</div>
-      <div id="row-laneButton-choices" class="choices">
-        <Button id="row-laneButton-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laneButton-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laneButton-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-laneButton-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-sameMagnet" class="setting">
-      <div id="row-sameMagnet-label" class="label">Setting</div>
-      <div id="row-sameMagnet-choices" class="choices">
-        <Button id="row-sameMagnet-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sameMagnet-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sameMagnet-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sameMagnet-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-rivals" class="setting">
-      <div id="row-rivals-label" class="label">Setting</div>
-      <div id="row-rivals-choices" class="choices">
-        <Button id="row-rivals-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-rivals-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-rivals-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-rivals-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-skill" class="setting">
-      <div id="row-skill-label" class="label">Setting</div>
-      <div id="row-skill-choices" class="choices">
-        <Button id="row-skill-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-skill-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-skill-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-skill-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div class="footer">
-      <Button id="menu-restart" class="wide" variant="primary">Restart</Button>
-      <Button id="menu-clear" class="wide" variant="secondary">Forget the record</Button>
-      <Button id="menu-stop" class="wide" variant="secondary">Stop the race</Button>
-    </div>
-    <div class="section-title">PRACTICE</div>
-    <div class="setting">
-      <div class="label">Your car</div>
-      <div class="choices">
-        <Button id="menu-crash" class="choice" size="sm" variant="secondary">Knock it off</Button>
-        <Button id="menu-put-back" class="choice" size="sm" variant="secondary">Put it back</Button>
-      </div>
-    </div>
-    <div class="setting">
-      <div class="label">A second player</div>
-      <div class="choices">
-        <Button id="menu-practice-bot" class="choice" size="sm" variant="secondary">Practice opponent on a PC</Button>
-      </div>
-    </div>
-    <div id="practice-race" class="setting">
-      <div class="label">The race</div>
-      <div class="choices">
-        <Button id="menu-last-lap" class="choice" size="sm" variant="secondary">Skip to the last lap</Button>
-      </div>
-    </div>
+    <div id="menu-note" class="small foot">-</div>
   </div>
 
-  <div id="page-build" class="section" style="display: none">
-    <div class="section-title">BUILDING</div>
-    <div id="build-about" class="hint">About</div>
-    <div id="build-lanes" class="hint" style="display: none">Lanes</div>
-    <div class="tabs">
-        <Button id="build-undo" class="choice" size="sm" variant="secondary">Undo</Button>
-        <Button id="build-redo" class="choice" size="sm" variant="secondary">Redo</Button>
-        <Button id="build-close" class="choice" size="sm" variant="secondary">Close the loop</Button>
-        <Button id="build-clear" class="choice" size="sm" variant="secondary">Clear the table</Button>
+  <div id="menu-page-settings" class="page" style="display: none">
+    <div class="head">
+      <div id="settings-back" class="button">Back</div>
+      <div class="title">Settings</div>
+      <div class="space"></div>
+      <div id="settings-version" class="small">Version</div>
     </div>
-    <div class="footer">
-      <Button id="build-finish" class="wide" variant="primary">Race on it</Button>
-      <Button id="build-cancel" class="wide" variant="secondary">Put the old track back</Button>
+    <div class="middle">
+      <div class="rail">
+        <div id="settings-tab-moving" class="tab">Moving</div>
+        <div id="settings-tab-controls" class="tab">Controls</div>
+        <div id="settings-tab-look" class="tab">Sound and look</div>
+        <div id="settings-tab-developer" class="tab" style="display: none">Developer</div>
+      </div>
+      <div id="settings-moving" class="rows">
+        <div id="row-seated" class="row">
+          <div id="row-seated-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-seated-0" class="choice">Choice</div>
+            <div id="row-seated-1" class="choice">Choice</div>
+            <div id="row-seated-2" class="choice">Choice</div>
+            <div id="row-seated-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label">Character height</div>
+          <div class="choices">
+            <div id="height-down" class="step">-</div>
+            <div id="height-value" class="amount">-</div>
+            <div id="height-up" class="step">+</div>
+            <div id="height-own" class="choice">Your own</div>
+          </div>
+        </div>
+        <div id="row-turn" class="row">
+          <div id="row-turn-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-turn-0" class="choice">Choice</div>
+            <div id="row-turn-1" class="choice">Choice</div>
+            <div id="row-turn-2" class="choice">Choice</div>
+            <div id="row-turn-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-turnStick" class="row">
+          <div id="row-turnStick-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-turnStick-0" class="choice">Choice</div>
+            <div id="row-turnStick-1" class="choice">Choice</div>
+            <div id="row-turnStick-2" class="choice">Choice</div>
+            <div id="row-turnStick-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-walk" class="row">
+          <div id="row-walk-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-walk-0" class="choice">Choice</div>
+            <div id="row-walk-1" class="choice">Choice</div>
+            <div id="row-walk-2" class="choice">Choice</div>
+            <div id="row-walk-3" class="choice">Choice</div>
+          </div>
+        </div>
+      </div>
+      <div id="settings-controls" class="rows" style="display: none">
+        <div id="row-throttleHand" class="row">
+          <div id="row-throttleHand-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-throttleHand-0" class="choice">Choice</div>
+            <div id="row-throttleHand-1" class="choice">Choice</div>
+            <div id="row-throttleHand-2" class="choice">Choice</div>
+            <div id="row-throttleHand-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-crunch" class="row">
+          <div id="row-crunch-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-crunch-0" class="choice">Choice</div>
+            <div id="row-crunch-1" class="choice">Choice</div>
+            <div id="row-crunch-2" class="choice">Choice</div>
+            <div id="row-crunch-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-autoReturn" class="row">
+          <div id="row-autoReturn-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-autoReturn-0" class="choice">Choice</div>
+            <div id="row-autoReturn-1" class="choice">Choice</div>
+            <div id="row-autoReturn-2" class="choice">Choice</div>
+            <div id="row-autoReturn-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-tips" class="row">
+          <div id="row-tips-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-tips-0" class="choice">Choice</div>
+            <div id="row-tips-1" class="choice">Choice</div>
+            <div id="row-tips-2" class="choice">Choice</div>
+            <div id="row-tips-3" class="choice">Choice</div>
+          </div>
+        </div>
+      </div>
+      <div id="settings-look" class="rows" style="display: none">
+        <div id="row-sounds" class="row">
+          <div id="row-sounds-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-sounds-0" class="choice">Choice</div>
+            <div id="row-sounds-1" class="choice">Choice</div>
+            <div id="row-sounds-2" class="choice">Choice</div>
+            <div id="row-sounds-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-sparks" class="row">
+          <div id="row-sparks-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-sparks-0" class="choice">Choice</div>
+            <div id="row-sparks-1" class="choice">Choice</div>
+            <div id="row-sparks-2" class="choice">Choice</div>
+            <div id="row-sparks-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label">Your hands</div>
+          <div class="choices">
+            <div id="skin-0" class="swatch"><div id="skin-0-dot" class="dot"></div></div>
+            <div id="skin-1" class="swatch"><div id="skin-1-dot" class="dot"></div></div>
+            <div id="skin-2" class="swatch"><div id="skin-2-dot" class="dot"></div></div>
+            <div id="skin-3" class="swatch"><div id="skin-3-dot" class="dot"></div></div>
+            <div id="skin-4" class="swatch"><div id="skin-4-dot" class="dot"></div></div>
+          </div>
+        </div>
+        <div id="row-mic" class="row">
+          <div id="row-mic-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-mic-0" class="choice">Choice</div>
+            <div id="row-mic-1" class="choice">Choice</div>
+            <div id="row-mic-2" class="choice">Choice</div>
+            <div id="row-mic-3" class="choice">Choice</div>
+            <div id="row-mic-note" class="small" style="display: none">-</div>
+          </div>
+        </div>
+        <div id="row-opponent" class="row">
+          <div id="row-opponent-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-opponent-0" class="choice">Choice</div>
+            <div id="row-opponent-1" class="choice">Choice</div>
+            <div id="row-opponent-2" class="choice">Choice</div>
+            <div id="row-opponent-3" class="choice">Choice</div>
+          </div>
+        </div>
+      </div>
+      <div id="settings-developer" class="rows" style="display: none">
+        <div id="row-hud" class="row">
+          <div id="row-hud-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-hud-0" class="choice">Choice</div>
+            <div id="row-hud-1" class="choice">Choice</div>
+            <div id="row-hud-2" class="choice">Choice</div>
+            <div id="row-hud-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-hz" class="row">
+          <div id="row-hz-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-hz-0" class="choice">Choice</div>
+            <div id="row-hz-1" class="choice">Choice</div>
+            <div id="row-hz-2" class="choice">Choice</div>
+            <div id="row-hz-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-foveation" class="row">
+          <div id="row-foveation-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-foveation-0" class="choice">Choice</div>
+            <div id="row-foveation-1" class="choice">Choice</div>
+            <div id="row-foveation-2" class="choice">Choice</div>
+            <div id="row-foveation-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-voice" class="row">
+          <div id="row-voice-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-voice-0" class="choice">Choice</div>
+            <div id="row-voice-1" class="choice">Choice</div>
+            <div id="row-voice-2" class="choice">Choice</div>
+            <div id="row-voice-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div id="row-shadows" class="row">
+          <div id="row-shadows-label" class="label">Setting</div>
+          <div class="choices">
+            <div id="row-shadows-0" class="choice">Choice</div>
+            <div id="row-shadows-1" class="choice">Choice</div>
+            <div id="row-shadows-2" class="choice">Choice</div>
+            <div id="row-shadows-3" class="choice">Choice</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label">Try it out</div>
+          <div class="choices">
+            <div id="menu-crash" class="choice">Knock it off</div>
+            <div id="menu-last-lap" class="choice">Last lap</div>
+            <div id="menu-practice-bot" class="choice">Test opponent</div>
+          </div>
+        </div>
+      </div>
     </div>
+    <div id="settings-note" class="small foot">-</div>
   </div>
-
-  <div id="page-track" class="section" style="display: none">
-    <div class="on-table">
-      <img id="track-picture" class="table-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-      <div class="beside">
-        <div id="track-name" class="track-name">Track</div>
-        <div id="track-size" class="hint">Length</div>
-        <div id="track-about" class="hint">About</div>
-      </div>
-    </div>
-    <div class="tabs">
-      <Button id="build-start" class="choice" size="sm" variant="primary">Change it</Button>
-      <Button id="build-new" class="choice" size="sm" variant="secondary">New layout</Button>
-      <Button id="track-save" class="choice" size="sm" variant="secondary">Save it</Button>
-      <Button id="track-link" class="choice" size="sm" variant="secondary">Copy a link</Button>
-    </div>
-    <div class="section-title">READY-MADE TRACKS</div>
-    <div class="tabs">
-      <Button id="track-0" class="choice" size="sm" variant="secondary">Oval</Button>
-      <Button id="track-1" class="choice" size="sm" variant="secondary">Speed Bowl</Button>
-      <Button id="track-2" class="choice" size="sm" variant="secondary">Peanut</Button>
-    </div>
-    <div class="tabs">
-      <Button id="track-3" class="choice" size="sm" variant="secondary">Crossroads</Button>
-      <Button id="track-4" class="choice" size="sm" variant="secondary">Grand Tour</Button>
-      <Button id="track-5" class="choice" size="sm" variant="secondary">Flyover</Button>
-    </div>
-    <div class="section-title">YOUR TRACKS</div>
-    <div class="tabs">
-      <Button id="lib-open" class="choice" size="sm" variant="secondary">Your saved tracks</Button>
-    </div>
-  </div>
-
-  <div id="page-library" class="section" style="display: none">
-    <div class="header">
-      <div id="lib-title" class="track-name">Your tracks</div>
-      <Button id="lib-back" class="own" size="sm" variant="secondary">Back</Button>
-    </div>
-    <div id="lib-row-0" class="cards">
-      <div id="lib-0" class="card">
-        <img id="lib-0-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-0-name" class="card-name">Track</div>
-      </div>
-      <div id="lib-1" class="card">
-        <img id="lib-1-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-1-name" class="card-name">Track</div>
-      </div>
-      <div id="lib-2" class="card">
-        <img id="lib-2-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-2-name" class="card-name">Track</div>
-      </div>
-    </div>
-    <div id="lib-row-1" class="cards">
-      <div id="lib-3" class="card">
-        <img id="lib-3-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-3-name" class="card-name">Track</div>
-      </div>
-      <div id="lib-4" class="card">
-        <img id="lib-4-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-4-name" class="card-name">Track</div>
-      </div>
-      <div id="lib-5" class="card">
-        <img id="lib-5-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-        <div id="lib-5-name" class="card-name">Track</div>
-      </div>
-    </div>
-    <div id="lib-pager" class="footer">
-      <Button id="lib-previous" class="own" size="sm" variant="secondary">Previous</Button>
-      <div id="lib-page" class="page-number">Page 1 of 1</div>
-      <Button id="lib-next" class="own" size="sm" variant="secondary">Next</Button>
-    </div>
-    <div id="lib-files" class="tabs">
-      <Button id="lib-export" class="choice" size="sm" variant="secondary">Export them all</Button>
-      <Button id="lib-import" class="choice" size="sm" variant="secondary">Import from a file</Button>
-    </div>
-    <div id="lib-note" class="hint">Note</div>
-  </div>
-
-  <div id="page-saved" class="section" style="display: none">
-    <div class="header">
-      <div id="saved-name" class="track-name">Track</div>
-      <Button id="saved-back" class="own" size="sm" variant="secondary">Back</Button>
-    </div>
-    <img id="saved-picture" class="big-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-    <div id="saved-about" class="hint">About</div>
-    <div class="tabs">
-      <Button id="saved-race" class="choice" size="sm" variant="primary">Put it on the table</Button>
-      <Button id="saved-link" class="choice" size="sm" variant="secondary">Copy a link</Button>
-    </div>
-    <div class="tabs">
-      <Button id="saved-rename" class="choice" size="sm" variant="secondary">Rename</Button>
-      <Button id="saved-export" class="choice" size="sm" variant="secondary">Export</Button>
-      <Button id="saved-delete" class="choice" size="sm" variant="secondary">Delete</Button>
-    </div>
-    <div id="saved-note" class="hint">Note</div>
-  </div>
-
-  <div id="page-name" class="section" style="display: none">
-    <div id="name-title" class="section-title">NAME THIS TRACK</div>
-    <div id="name-value" class="name-box">_</div>
-    <div class="keys">
-      <Button id="type-1" class="key" size="sm" variant="secondary">1</Button>
-      <Button id="type-2" class="key" size="sm" variant="secondary">2</Button>
-      <Button id="type-3" class="key" size="sm" variant="secondary">3</Button>
-      <Button id="type-4" class="key" size="sm" variant="secondary">4</Button>
-      <Button id="type-5" class="key" size="sm" variant="secondary">5</Button>
-      <Button id="type-6" class="key" size="sm" variant="secondary">6</Button>
-      <Button id="type-7" class="key" size="sm" variant="secondary">7</Button>
-      <Button id="type-8" class="key" size="sm" variant="secondary">8</Button>
-      <Button id="type-9" class="key" size="sm" variant="secondary">9</Button>
-      <Button id="type-0" class="key" size="sm" variant="secondary">0</Button>
-    </div>
-    <div class="keys">
-      <Button id="type-q" class="key" size="sm" variant="secondary">Q</Button>
-      <Button id="type-w" class="key" size="sm" variant="secondary">W</Button>
-      <Button id="type-e" class="key" size="sm" variant="secondary">E</Button>
-      <Button id="type-r" class="key" size="sm" variant="secondary">R</Button>
-      <Button id="type-t" class="key" size="sm" variant="secondary">T</Button>
-      <Button id="type-y" class="key" size="sm" variant="secondary">Y</Button>
-      <Button id="type-u" class="key" size="sm" variant="secondary">U</Button>
-      <Button id="type-i" class="key" size="sm" variant="secondary">I</Button>
-      <Button id="type-o" class="key" size="sm" variant="secondary">O</Button>
-      <Button id="type-p" class="key" size="sm" variant="secondary">P</Button>
-    </div>
-    <div class="keys">
-      <Button id="type-a" class="key" size="sm" variant="secondary">A</Button>
-      <Button id="type-s" class="key" size="sm" variant="secondary">S</Button>
-      <Button id="type-d" class="key" size="sm" variant="secondary">D</Button>
-      <Button id="type-f" class="key" size="sm" variant="secondary">F</Button>
-      <Button id="type-g" class="key" size="sm" variant="secondary">G</Button>
-      <Button id="type-h" class="key" size="sm" variant="secondary">H</Button>
-      <Button id="type-j" class="key" size="sm" variant="secondary">J</Button>
-      <Button id="type-k" class="key" size="sm" variant="secondary">K</Button>
-      <Button id="type-l" class="key" size="sm" variant="secondary">L</Button>
-    </div>
-    <div class="keys">
-      <Button id="type-z" class="key" size="sm" variant="secondary">Z</Button>
-      <Button id="type-x" class="key" size="sm" variant="secondary">X</Button>
-      <Button id="type-c" class="key" size="sm" variant="secondary">C</Button>
-      <Button id="type-v" class="key" size="sm" variant="secondary">V</Button>
-      <Button id="type-b" class="key" size="sm" variant="secondary">B</Button>
-      <Button id="type-n" class="key" size="sm" variant="secondary">N</Button>
-      <Button id="type-m" class="key" size="sm" variant="secondary">M</Button>
-    </div>
-    <div class="keys">
-      <Button id="type-clear" class="own" size="sm" variant="secondary">Clear</Button>
-      <Button id="type-dash" class="key" size="sm" variant="secondary">-</Button>
-      <Button id="type-space" class="space" size="sm" variant="secondary">Space</Button>
-      <Button id="type-quote" class="key" size="sm" variant="secondary">'</Button>
-      <Button id="type-del" class="own" size="sm" variant="secondary">Delete</Button>
-    </div>
-    <div id="name-note" class="hint">Note</div>
-    <div class="footer">
-      <Button id="name-save" class="choice" variant="primary">Save</Button>
-      <Button id="name-cancel" class="choice" variant="secondary">Cancel</Button>
-    </div>
-  </div>
-
-  <div id="page-car" class="section" style="display: none">
-    <div id="row-style" class="setting">
-      <div id="row-style-label" class="label">Setting</div>
-      <div id="row-style-choices" class="choices">
-        <Button id="row-style-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-style-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-style-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-style-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="style-about" class="hint">About</div>
-    <div id="row-car" class="setting">
-      <div id="row-car-label" class="label">Setting</div>
-      <div id="row-car-choices" class="choices">
-        <Button id="row-car-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-car-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-car-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-car-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="car-about" class="hint">About</div>
-    <div class="setting">
-      <div class="label">Race number</div>
-      <div class="choices">
-        <Button id="number-down" class="stepper" size="sm" variant="secondary">-</Button>
-        <div id="number-value" class="amount">7</div>
-        <Button id="number-up" class="stepper" size="sm" variant="secondary">+</Button>
-        <Button id="number-ten" class="own" size="sm" variant="secondary">+10</Button>
-      </div>
-    </div>
-    <div id="row-magnet" class="setting">
-      <div id="row-magnet-label" class="label">Setting</div>
-      <div id="row-magnet-choices" class="choices">
-        <Button id="row-magnet-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-magnet-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-magnet-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-magnet-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-throttleHand" class="setting">
-      <div id="row-throttleHand-label" class="label">Setting</div>
-      <div id="row-throttleHand-choices" class="choices">
-        <Button id="row-throttleHand-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-throttleHand-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-throttleHand-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-throttleHand-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-crunch" class="setting">
-      <div id="row-crunch-label" class="label">Setting</div>
-      <div id="row-crunch-choices" class="choices">
-        <Button id="row-crunch-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-crunch-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-crunch-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-crunch-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-autoReturn" class="setting">
-      <div id="row-autoReturn-label" class="label">Setting</div>
-      <div id="row-autoReturn-choices" class="choices">
-        <Button id="row-autoReturn-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-autoReturn-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-autoReturn-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-autoReturn-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-sparks" class="setting">
-      <div id="row-sparks-label" class="label">Setting</div>
-      <div id="row-sparks-choices" class="choices">
-        <Button id="row-sparks-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sparks-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sparks-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sparks-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-  </div>
-
-  <div id="page-you" class="section" style="display: none">
-    <div class="setting">
-      <div class="label">Your colour</div>
-      <div class="swatches">
-        <div id="coat-0" class="swatch"><div id="coat-0-dot" class="dot"></div></div>
-        <div id="coat-1" class="swatch"><div id="coat-1-dot" class="dot"></div></div>
-        <div id="coat-2" class="swatch"><div id="coat-2-dot" class="dot"></div></div>
-        <div id="coat-3" class="swatch"><div id="coat-3-dot" class="dot"></div></div>
-        <div id="coat-4" class="swatch"><div id="coat-4-dot" class="dot"></div></div>
-        <div id="coat-5" class="swatch"><div id="coat-5-dot" class="dot"></div></div>
-        <div id="coat-6" class="swatch"><div id="coat-6-dot" class="dot"></div></div>
-        <div id="coat-7" class="swatch"><div id="coat-7-dot" class="dot"></div></div>
-      </div>
-    </div>
-    <div class="setting">
-      <div class="label">Your hands</div>
-      <div class="swatches">
-        <div id="skin-0" class="swatch"><div id="skin-0-dot" class="dot"></div></div>
-        <div id="skin-1" class="swatch"><div id="skin-1-dot" class="dot"></div></div>
-        <div id="skin-2" class="swatch"><div id="skin-2-dot" class="dot"></div></div>
-        <div id="skin-3" class="swatch"><div id="skin-3-dot" class="dot"></div></div>
-        <div id="skin-4" class="swatch"><div id="skin-4-dot" class="dot"></div></div>
-      </div>
-    </div>
-    <div id="row-seated" class="setting">
-      <div id="row-seated-label" class="label">Playing</div>
-      <div id="row-seated-choices" class="choices">
-        <Button id="row-seated-0" class="choice" size="sm" variant="secondary">Detect</Button>
-        <Button id="row-seated-1" class="choice" size="sm" variant="secondary">Seated</Button>
-        <Button id="row-seated-2" class="choice" size="sm" variant="secondary">Standing</Button>
-      </div>
-    </div>
-    <div class="setting">
-      <div class="label">Character height</div>
-      <div class="choices">
-        <Button id="height-down" class="stepper" size="sm" variant="secondary">-</Button>
-        <div id="height-value" class="amount">-</div>
-        <Button id="height-up" class="stepper" size="sm" variant="secondary">+</Button>
-        <Button id="height-own" class="own" size="sm" variant="secondary">Your own</Button>
-      </div>
-    </div>
-    <div id="row-turn" class="setting">
-      <div id="row-turn-label" class="label">Setting</div>
-      <div id="row-turn-choices" class="choices">
-        <Button id="row-turn-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turn-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turn-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turn-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-turnStick" class="setting">
-      <div id="row-turnStick-label" class="label">Setting</div>
-      <div id="row-turnStick-choices" class="choices">
-        <Button id="row-turnStick-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turnStick-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turnStick-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-turnStick-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-walk" class="setting">
-      <div id="row-walk-label" class="label">Setting</div>
-      <div id="row-walk-choices" class="choices">
-        <Button id="row-walk-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-walk-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-walk-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-walk-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-  </div>
-
-  <div id="page-view" class="section" style="display: none">
-    <div id="row-sounds" class="setting">
-      <div id="row-sounds-label" class="label">Setting</div>
-      <div id="row-sounds-choices" class="choices">
-        <Button id="row-sounds-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sounds-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sounds-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-sounds-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-tips" class="setting">
-      <div id="row-tips-label" class="label">Setting</div>
-      <div id="row-tips-choices" class="choices">
-        <Button id="row-tips-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-tips-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-tips-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-tips-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-hud" class="setting">
-      <div id="row-hud-label" class="label">Setting</div>
-      <div id="row-hud-choices" class="choices">
-        <Button id="row-hud-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hud-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hud-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hud-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-hz" class="setting">
-      <div id="row-hz-label" class="label">Setting</div>
-      <div id="row-hz-choices" class="choices">
-        <Button id="row-hz-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hz-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hz-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-hz-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-    <div id="row-foveation" class="setting">
-      <div id="row-foveation-label" class="label">Setting</div>
-      <div id="row-foveation-choices" class="choices">
-        <Button id="row-foveation-0" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-foveation-1" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-foveation-2" class="choice" size="sm" variant="secondary">Choice</Button>
-        <Button id="row-foveation-3" class="choice" size="sm" variant="secondary">Choice</Button>
-      </div>
-    </div>
-  </div>
-
-  <div id="menu-lobby" class="section" style="display: none">
-    <div class="section-title">LOBBY</div>
-    <div id="menu-lobby-status" class="hint">Lobby</div>
-    <div id="row-mic" class="setting">
-      <div id="row-mic-label" class="label">My microphone</div>
-      <div id="row-mic-choices" class="choices">
-        <Button id="row-mic-0" class="choice" size="sm" variant="secondary">On</Button>
-        <Button id="row-mic-1" class="choice" size="sm" variant="secondary">Muted</Button>
-        <div id="row-mic-note" class="note" style="display: none">Off</div>
-      </div>
-    </div>
-    <div id="row-opponent" class="setting">
-      <div id="row-opponent-label" class="label">Opponent's voice</div>
-      <div id="row-opponent-choices" class="choices">
-        <Button id="row-opponent-0" class="choice" size="sm" variant="secondary">On</Button>
-        <Button id="row-opponent-1" class="choice" size="sm" variant="secondary">Muted</Button>
-      </div>
-    </div>
-  </div>
-  <Divider></Divider>
-
-  <div class="footer">
-    <Button id="menu-start" class="wide" variant="secondary">Back to the main menu</Button>
-    <Button id="menu-exit" class="wide" variant="negative">Exit VR</Button>
-  </div>
-  <div id="menu-hint" class="hint">Y or B: close. X: perf HUD.</div>
-</Panel>
+</div>

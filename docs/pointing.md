@@ -16,7 +16,7 @@ One set of rules for the hands, the same while racing, building and in the menus
 
 Things light up in amber when pointed at or in reach, new pieces show green, or red where they don't fit. A new target gives a light tick.
 
-A label stands over the target, facing the player. It names the thing and says what the buttons do. **Button hints** on the menu's More page takes the instructions off and leaves the names.
+A label stands over the target, facing the player. It names the thing and says what the buttons do. **Button hints** in Settings takes the instructions off and leaves the names.
 
 ## Everything there is to do
 

@@ -1,4 +1,4 @@
-import { createSystem, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
+import { createSystem, InputComponent, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
 import { codeShown, lobbyScreen, type PlayMode, type StartPage, typeCode } from '../game-flow.js';
 import { onSettingChange, setSetting } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
@@ -53,7 +53,14 @@ export const startScreen = {
   up: false,
   /** The game menu is open: this screen stands aside for it. Set by the game menu. */
   aside: false,
+  /** It is up over a game that goes on: Back returns to that. */
+  inGame: false,
+  /** The main menu, leaving any game with a friend. */
   show: (): void => undefined,
+  /** The set-up screen over the game being played, on Design or as it stands. */
+  setup: (_design: boolean): void => undefined,
+  /** One screen back. */
+  back: (): void => undefined,
   /** Start a game for the practice opponent to join. */
   practice: (): void => undefined,
 };
@@ -69,12 +76,13 @@ export const startScreen = {
  *   it on the flat page). On the flat page, the code can also be joined as
  *   the practice opponent, which reloads the page as the bot
  *   (src/systems/opponent-bot-system.ts).
- * - Settings: the game menu, which this screen stands aside for.
+ * - Settings: the game menu's Settings, which this screen stands aside for.
  *
  * With a code it waits on the lobby page until the opponent has joined, then
  * gets out of the way by itself; "Start playing" doesn't wait. Once a game
  * has started nothing is shown in front of the player; the game menu (the
- * left controller's menu button) can bring this screen back. A page opened
+ * left controller's menu button) can bring this screen back, or its set-up
+ * screen over a game that goes on, with a friend or without. A page opened
  * from a link with a code goes straight to the lobby page, one with a track
  * in its link to the set-up screen, and the practice opponent's own page
  * never shows it.
@@ -101,10 +109,18 @@ export class StartScreenSystem extends createSystem({}) {
     dress(ui, 'start-root');
     const cars = new PanelCars(ui, 'start-root', this.cleanupFuncs);
     this.cars = cars;
-    const setup = new SetupPages(ui, cars, () => this.playAs('solo'), this.cleanupFuncs);
+    const setup = new SetupPages(
+      ui,
+      cars,
+      () => {
+        if (startScreen.inGame) this.close();
+        else this.playAs('solo');
+      },
+      this.cleanupFuncs,
+    );
     this.setup = setup;
-    const openSetup = (design: boolean) => {
-      setup.open(design);
+    const openSetup = (design: boolean, inGame = false) => {
+      setup.open(design, inGame);
       this.go('setup');
     };
 
@@ -113,7 +129,7 @@ export class StartScreenSystem extends createSystem({}) {
     ui.on('start-designer', () => openSetup(true));
     ui.on('start-settings', () => window.dispatchEvent(new Event(OPEN_MENU_EVENT)));
     ui.on('start-exit', () => this.world.exitXR());
-    ui.on('setup-back', () => this.go('home'));
+    ui.on('setup-back', () => this.back());
     ui.on('start-host', () => this.startLobby('host'));
     ui.on('start-join', () => {
       this.typed = '';
@@ -124,7 +140,7 @@ export class StartScreenSystem extends createSystem({}) {
       ui.on(`key-${key}`, () => this.type(key));
     }
     ui.on('key-del', () => this.type('del'));
-    ui.on('start-join-back', () => this.go('home'));
+    ui.on('start-join-back', () => this.back());
     ui.on('start-join-go', () => this.joinTyped(false));
     ui.on('start-join-bot', () => this.joinTyped(true));
     ui.on('start-lobby-back', () => {
@@ -134,6 +150,11 @@ export class StartScreenSystem extends createSystem({}) {
     });
     ui.on('start-lobby-play', () => this.close());
 
+    startScreen.setup = (design) => {
+      openSetup(design, true);
+      startScreen.inGame = true;
+    };
+    startScreen.back = () => this.back();
     startScreen.show = () => {
       if (lobbyControls.room) {
         lobbyControls.leave();
@@ -252,6 +273,7 @@ export class StartScreenSystem extends createSystem({}) {
     if (this.page === null) {
       return;
     }
+    if (shown && this.input.xr.gamepads.right?.getButtonDown(InputComponent.B_Button)) this.back();
     if (this.readySince > 0 && performance.now() - this.readySince > READY_MS) {
       this.close();
       return;
@@ -264,6 +286,12 @@ export class StartScreenSystem extends createSystem({}) {
       this.needsPlace = false;
       ui.place(head, DISTANCE, DROP);
     }
+  }
+
+  /** One screen back, as B does: to the main menu, or the game this is over. A lobby is left only with its own button. */
+  private back(): void {
+    if (startScreen.inGame) this.close();
+    else if (this.page === 'setup' || this.page === 'join') this.go('home');
   }
 
   private playAs(mode: PlayMode): void {
@@ -325,11 +353,13 @@ export class StartScreenSystem extends createSystem({}) {
 
   private close(): void {
     this.page = null;
+    startScreen.inGame = false;
     this.readySince = 0;
     this.render();
   }
 
   private go(page: StartPage): void {
+    startScreen.inGame = false;
     this.page = page;
     this.readySince = 0;
     this.render();

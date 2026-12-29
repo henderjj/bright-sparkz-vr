@@ -47,11 +47,16 @@ const SCENES = [
     setup:
       "window.__startScreen.skip(); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
-  // Six saved tracks and their pictures in the menu.
+  // Six saved tracks and their pictures.
   {
     name: 'tracks',
     setup:
-      "window.__startScreen.skip(); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('tab-track'); m.click('track-save'); m.click('name-save'); } m.click('lib-open')",
+      "window.__startScreen.skip(); const m = window.__gameMenu; m.toggle(true); for (let i = 1; i <= 6; i++) { window.__track.choose(String(i)); m.click('menu-tracks'); m.click('track-save'); m.click('name-save'); m.click('track-back'); } m.click('menu-tracks'); m.click('lib-open')",
+  },
+  // The game menu over a game.
+  {
+    name: 'menu',
+    setup: "window.__startScreen.skip(); window.__gameMenu.toggle(true); window.__gameMenu.click('menu-settings')",
   },
   // Building on that track, with the racks out and a gap in it.
   {

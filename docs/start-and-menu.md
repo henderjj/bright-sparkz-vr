@@ -4,7 +4,7 @@ How players get into a game and change settings without leaving VR. The rules he
 
 ## Getting into a game
 
-The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the lobby is doing, a **Game menu** button and the **Start-up settings** that reload the page. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a lobby connects.
+The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the lobby is doing, and a **Game menu** button. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a lobby connects.
 
 When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands 1.3 m in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen. While the game menu is open it stands aside.
 
@@ -12,7 +12,7 @@ When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-scr
 - **Single player** opens the set-up screen; **Track designer** opens the same screen on its Design tab.
 - **Host a game** makes a four-letter code to give a friend.
 - **Join a game** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice opponent** reloads the page as the bot in that game.
-- **Settings** opens the game menu.
+- **Settings** opens the game menu's [Settings](#settings).
 
 Host and Join lead to a page that says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the opponent has joined it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave this game** goes back. A page opened from a link with a code goes straight there, one opened from a link to a friend's track goes to the set-up screen, and the practice opponent's page never shows any of it.
 
@@ -45,47 +45,62 @@ In code, what is offered and said is `src/setup.ts` (no engine, unit-tested), an
 
 ## The game menu
 
-**Y** on the left controller opens and closes the game menu (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) in front of the player. The menu button (≡) does too where the browser passes it on, but SteamVR and others often keep that button, so Y is the one to rely on. **B** on the right controller also closes it. On a PC page, **M** or the **Game menu** button opens it and **Escape** closes it. Nothing pauses while it is open.
+**Y** on the left controller opens and closes the game menu (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) in front of the player. The menu button (≡) does too where the browser passes it on, but SteamVR and others often keep that button, so Y is the one to rely on. **B** on the right controller goes one page back, and closes the menu from its first page; it goes back on the main menu's pages too. On a PC page, **M** or the **Game menu** button opens it and **Escape** goes back.
 
-How it should look and work (each rule fixed something a headset playtest found hard):
+It is one panel in the main menu's look that never changes size. Its first page says what is going on and has only the buttons that fit it (`src/game-menu.ts`, no engine, unit-tested):
+
+| While | Buttons |
+| --- | --- |
+| Playing alone | Carry on, Restart the race (or Back to the grid), Change set-up, Design a track, My tracks, Settings, Main menu |
+| Playing with a friend | The same, with **Mute me** and **Leave this game** instead of Main menu |
+| Your car is off the track | **Put my car back** as well |
+| Building | Carry on building, Undo, Redo, Finish the loop, Clear the table, Race on it (red once the track can be raced), Stop building, Settings, Main menu. Above them, what is wrong with the track, or its length and how its lanes compare |
+| The race is over | Who won, everyone's time and best lap, over **Race again**, Change set-up, Design a track, Main menu |
+
+- **Change set-up** and **Design a track** open the set-up screen over the game, on what is being played. **Back**, B or Y returns to the game. With a friend it leaves out the computer opponent, adds whose magnets count, and either player's choices reach both.
+- **My tracks** says **Save this track** while the one on the table isn't kept yet, and goes straight to its name ([saved-tracks.md](saved-tracks.md)).
+- **Leaving a friend** and **throwing away what you have built** ask first: the button turns red and says so, and a second press does it.
+
+### Pausing
+
+Playing alone, everything stands still while a menu is open: the cars, the race and lap clocks, the sparks and the motors (`src/sim/pause.ts`, `src/systems/pause-system.ts`). When it closes and a car was moving, **3, 2, 1** counts down first, so nobody drives off a bend with the menu still in their eyes. Lining up for a race gives its own warning, so then it goes straight on. The headset's own menu, or taking the headset off, opens the menu by itself while you play alone.
+
+A game with a friend never pauses for a menu. It does wait when one of you steps away ([racing.md](racing.md)).
+
+### Results
+
+A second after the race is over and your car has driven itself home, the results come up by themselves, for both players. Either player can press **Race again**, which closes them for both. Closed with Y or B, they stay away until you open the menu.
+
+### Settings
+
+What each player has for themselves, whatever they play. From the main menu, **Settings** opens these pages straight away.
+
+| Page | Row | Choices |
+| --- | --- | --- |
+| Moving | Playing | Detect, Seated, Standing ([below](#sitting-or-standing)) |
+| Moving | Character height | − and + in 5 cm steps, Your own |
+| Moving | Snap turn, turning stick, stick walking | Angle or off; which hand; speed or off ([moving.md](moving.md)) |
+| Controls | Throttle hand, trigger feel, after a crash | see [driving.md](driving.md) |
+| Controls | Button hints | On, Off: what the buttons do, on the labels over what you point at ([pointing.md](pointing.md)) |
+| Sound and look | Sounds, sparks | [sounds.md](sounds.md), [sparks.md](sparks.md) |
+| Sound and look | Your hands | Five skin tones |
+| Sound and look | My microphone, opponent's voice | On, Muted (their voice for you only) |
+| Developer | Performance (X), frame rate, foveation, voice position, shadows | The last two load the page again, which leaves VR and the game |
+| Developer | Knock it off, Last lap, Test opponent | Straight to a crash, the flag, or a game for the practice opponent |
+
+**Developer** is for testing and is hidden. Press the version, at the top right of Settings, five times to show it, and five times to put it away; or open the game with `?dev=1`. The wrist's performance display is off until it is turned on there, and **X** (H on a PC page) shows and hides it only while Developer is on.
+
+How a page of settings should look and work (each rule fixed something a headset playtest found hard):
 
 - **See every choice, pick it in one press.** A controller ray is less precise than a mouse. Every setting with up to four choices shows them all as a row of buttons with the one in effect filled in. No drop-down lists: they need two accurate presses and open over the rows below.
-- **Show things as what they are.** Your colours are round swatches with a ring round the one you wear. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
-- **Numbers step.** Character height is **−** and **+** in 5 cm steps (1.40 to 2.00 m) with a **Your own** button.
-- **Changes apply at once and are kept** in the browser. Settings that need a reload stay on the page's Start-up settings.
-- **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level. One panel, with its rows on five pages picked by tabs along the top: Race, Track, Car, You and View.
+- **Show things as what they are.** Colours and skin tones are round swatches with a ring round the one in effect. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
+- **Numbers step.** Character height is **−** and **+** with a **Your own** button.
+- **Changes apply at once and are kept** in the browser.
+- **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level.
 
-| Group | Row | Choices |
-| --- | --- | --- |
-| Lobby (only in a lobby) | My microphone | On, Muted |
-| Lobby | Opponent's voice | On, Muted (for you only) |
-| Race | Driving | Free running, Race, Time trial ([time-trial.md](time-trial.md)) |
-| Race | Laps, Lanes, Computer car, It drives | see [racing.md](racing.md); shown when they apply |
-| Race | Start the race (or Back to the grid), Stop the race | For everyone |
-| Race | Lane button, Magnets | On or classic; own choice or all the host's ([cars-and-magnets.md](cars-and-magnets.md)) |
-| Race | Forget the record | In a time trial |
-| Race, Practice | Your car | Knock it off, Put it back |
-| Race, Practice | A second player | Hosts a game and shows its code with a link (`?room=CODE&bot=1`) to open on a PC, which then plays the second player |
-| Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
-| Track | Change it, New layout | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
-| Track | Save it, Copy a link, Your saved tracks | Named tracks with pictures, export and import: [saved-tracks.md](saved-tracks.md) |
-| Car | Style, car, race number | Traditional or modern (shared), two cars in each, 1 to 99 ([cars-and-magnets.md](cars-and-magnets.md)) |
-| More | Sounds | Full, Quiet, Off ([sounds.md](sounds.md)) |
-| Car | Magnet, throttle hand, put back by itself, sparks | see [driving.md](driving.md) and [sparks.md](sparks.md) |
-| You | Your colour, your hands | Eight colours for your car, helmet and controller; five skin tones |
-| You | Playing | Detect, Seated, Standing ([below](#sitting-or-standing)) |
-| You | Snap turn, turning stick, stick walking | Angle or off; which hand; speed or off ([moving.md](moving.md)) |
-| You | Character height | − and + in 5 cm steps, Your own |
-| More | Button hints | On, Off: what the buttons do, on the labels over what you point at ([pointing.md](pointing.md)) |
-| More | Perf HUD (X) | On, Off |
-| More | Frame rate (Hz) | 72, 80, 90, 120 |
-| More | Foveation | Off, Half, Full |
+Add a Developer button for each feature whose headset check would otherwise mean playing your way there. In a lobby, a guest's button asks the host, who sets it up for both.
 
-Below them, **Back to the main menu** leaves any game with a friend and shows the main menu, and **Exit VR** ends the session.
-
-Add a Practice button for each feature that jumps straight to the situation its headset check needs. In a lobby, a guest's Practice button asks the host, who sets it up for both.
-
-In code, the lobby, Playing and live-setting rows are `CHOICE_ROWS` in the menu system; the live settings come from `LIVE_ITEMS` in `src/live-settings.ts`, applied by the system that owns each from `onSettingChange`. A new live setting is one `LIVE_ITEMS` entry (up to four choices) plus a `row-<key>` row in the panel. Start-up settings are `MENU_ITEMS` in `src/settings-menu.ts`.
+In code, the voices, Playing and live-setting rows are `CHOICE_ROWS` in the menu system; the live settings come from `LIVE_ITEMS` in `src/live-settings.ts`, applied by the system that owns each from `onSettingChange`. A new one is a `LIVE_ITEMS` entry (up to four choices), its place in `SETTINGS_PAGES`, and a `row-<key>` row in the panel. What a game is made of (the way to play, the rules, the track, the car) belongs on the set-up screen instead.
 
 ## Sitting or standing
 
@@ -93,15 +108,17 @@ Seated lifts your view to an eye height of 1.45 m, so the table is where it woul
 
 ## Checks
 
-Unit tests cover the words on the main menu, set-up screen, lobby page and game menu, which rules each way to play shows, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, the ray picks a car, Practice and no opponent on the set-up screen and **Start driving** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a colour, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
+Unit tests cover the words on the main menu, set-up screen, lobby page and game menu, which rules each way to play shows, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, the ray picks a car, Practice and no opponent on the set-up screen and **Start driving** closes it, Y opens the menu in front of the player and stops the game, the ray changes the sparks, picks seated and standing play, steps the height and picks a skin tone, Y closes it and B goes back a page at a time. Later it changes the magnet, the track and the car from Change set-up over the game, checks a race stands still behind the menu and is counted back in, turns the Developer page on, and waits for the results. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, Change set-up over a shared game, the results coming up for both and closing for both, muting yourself and the opponent, the colour reaching the opponent, settings saving at once, and one that loads the page again keeping the others.
 
 ## Headset check
 
 1. Open the game in Quest Browser and press **Enter VR** on the page. The main menu should stand in front of you, all of it in view without turning your head. Say whether the smallest words are easy to read.
-2. Press **Quick race**. You should be on the grid of the Oval with one other car and the lights about to start. Press **Y**, then **Back to the main menu**: the big button now says **Race again**.
+2. Press **Quick race**. You should be on the grid of the Oval with one other car and the lights about to start. Press **Y**, then **Main menu**: the big button now says **Race again**.
 3. Press **Single player** and go through the tabs and the three slots. The panel should never change size or move. Look at the turning car from the front and from either side: it should look like a model standing on the panel, with no flicker and nothing poking out at you.
 4. Pick a car, a colour and a number, then a track and some rules, and press the red button. What you raced should be what you picked. Say whether anything took more presses than you expected.
 5. Press **Track designer**, start from a ready-made track, and check you are building on it. Go back to the main menu: **Keep building** should take you back to it.
-6. Press **Y**. Pick a colour (your hand controller and car change), **Seated**, **Standing** and **Detect**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
+6. In a race against the computer, press **Y** in the middle of a bend. Everything should stop, cars and sound. Press **Y** again: 3, 2, 1, and you are off again. Say whether three seconds is right. Then do the same with the headset's own menu button.
+   Finish the race. The results should come up once your car has driven home. Say whether that is too soon or too late, and press **Race again**.
+   Press **Y**, **Settings**, and go through the pages. Say whether anything is hard to hit with the ray or hard to read, and whether anything you want is missing. Press the version five times: a **Developer** page should appear, and with it X shows the wrist display.
 7. Start once from a chair and once standing, without touching the setting. Each time the table should be at a natural height. Then get up or sit down while the start screen is showing: your view should glide to match.
-8. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.
+8. With a second player or the practice opponent, try **Mute me** and, in Settings, **Opponent's voice: Muted**. Then change the set-up from either side, race, and press **Race again** on one of them.

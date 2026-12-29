@@ -25,9 +25,11 @@ import { ROOM, TABLE } from '../sim/play-area.js';
 import { lapTime, LIGHTS, MAX_CARS, Race, type RacePhase } from '../sim/race.js';
 import { createTrackPoint, LINE_AT, TRACK_THICKNESS } from '../sim/track.js';
 import { compareLanes } from '../sim/builder.js';
+import type { Result } from '../game-menu.js';
 import { building } from './build-state.js';
 import { drawSignBackground } from './floating-sign.js';
 import { playerLook, netLink } from './net-system.js';
+import { pause } from './pause-state.js';
 import { gridWait, raceInfo } from './race-info.js';
 import { SlotCarSystem } from './slot-car-system.js';
 import { trial } from './trial-system.js';
@@ -101,6 +103,10 @@ export function startRace(): void {
 /** One lap to go for every car, starting a race if none is on (Practice). */
 export function lastLap(): void {
   active?.ask('last');
+}
+/** How each car did in the race just run, the winner first, and which is this player's. */
+export function raceResults(): Result[] {
+  return active?.results() ?? [];
 }
 /** Give up the race and run free. */
 export function stopRace(): void {
@@ -258,7 +264,7 @@ export class RaceSystem extends createSystem({}) {
         this.sendRules();
       }
     }
-    raceInfo.held = opponentPresence.paused && raceInfo.phase !== 'open';
+    raceInfo.held = pause.on || (opponentPresence.paused && raceInfo.phase !== 'open');
     if (netLink.isHost) this.judge(now, delta);
     this.drawLamps(now);
     this.drawReady(now);
@@ -268,6 +274,13 @@ export class RaceSystem extends createSystem({}) {
       this.drawnAt = now;
       this.drawBoard();
     }
+  }
+
+  results(): Result[] {
+    const me = this.fleet?.me ?? 0;
+    return this.news.lines
+      .map((l) => ({ me: l.id === me, place: l.place, finish: l.finish, best: l.best }))
+      .sort((a, b) => a.place - b.place);
   }
 
   ask(what: 'start' | 'stop' | 'last'): void {
@@ -655,7 +668,7 @@ export class RaceSystem extends createSystem({}) {
       // The parked cars don't answer the trigger: say how to get going again.
       ctx.textAlign = 'left';
       ctx.font = '500 32px sans-serif';
-      ctx.fillText('In the menu: Start the race again, or Stop the race to drive freely', 44, 352, w - 88);
+      ctx.fillText('In the menu: race again, or change the set-up', 44, 352, w - 88);
       ctx.textAlign = 'right';
     }
     const lines = [...news.lines].sort((a, b) => a.place - b.place || a.id - b.id);

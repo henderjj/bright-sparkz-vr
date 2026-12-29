@@ -537,9 +537,9 @@ async function lobbyChecks(browser, host, guest) {
   const colors = async () =>
     Promise.all([host, guest].map((p) => p.page.evaluate(() => ({ mine: window.__net.color, theirs: window.__net.remoteColor }))));
   const [h0, g0] = await colors();
-  // The game menu's coat swatches pick a colour.
+  // The set-up screen's swatches pick a colour.
   const pick = (g0.mine + 1) % 8;
-  await guest.page.evaluate((i) => window.__gameMenu.click(`coat-${i}`), pick);
+  await guest.page.evaluate((i) => window.__startScreen.click(`setup-colour-${i}`), pick);
   const recolored = await waitFor(
     'the host to see the new coat',
     async () => {
@@ -708,28 +708,30 @@ async function lobbyChecks(browser, host, guest) {
     JSON.stringify(height),
   );
 
-  // The start-up settings on the page's panel: turning shadows on saves the
-  // choice in the browser and reloads the page with it.
-  await solo.page.evaluate(() => {
-    document.getElementById('settings-menu').open = true;
-    document.getElementById('setting-shadows').value = '1';
-  });
+  // One that is read as the game loads: turning shadows on saves the choice and loads the page again with it.
   await Promise.all([
     solo.page.waitForNavigation({ waitUntil: 'load' }),
-    solo.page.evaluate(() => document.getElementById('settings-save').click()),
+    solo.page.evaluate(() => {
+      window.__gameMenu.toggle(true);
+      // Not before this reply is out: the page goes with it.
+      setTimeout(() => window.__gameMenu.click('row-shadows-1'), 50);
+    }),
   ]);
   await waitFor('the game to reload', async () => (await state(solo.page).catch(() => 'loading')) !== 'loading', 60000);
-  const saved = await solo.page.evaluate(() => ({
-    shadows: window.__settings.shadows,
-    hz: window.__settings.hz,
-    url: location.search,
-    stored: localStorage.getItem('bright-sparkz.settings'),
-    shown: document.getElementById('setting-shadows').value,
-  }));
+  const saved = await solo.page.evaluate(() => {
+    window.__gameMenu.toggle(true);
+    return {
+      shadows: window.__settings.shadows,
+      hz: window.__settings.hz,
+      url: location.search,
+      stored: localStorage.getItem('bright-sparkz.settings'),
+      shown: window.__gameMenu.selected('row-shadows-1'),
+    };
+  });
   check(
-    "The start-up settings save a choice and reload the game with it, keeping the game menu's",
-    saved.shadows === true && saved.shown === '1' && saved.hz === 72 && !saved.url.includes('shadows') && saved.url.includes('name=Di'),
-    `shadows ${saved.shadows ? 'on' : 'off'} (menu shows ${saved.shown}), ${saved.hz} Hz, URL ${saved.url}, saved ${saved.stored}`,
+    'A setting read as the game loads is saved and loads the page again, keeping the others',
+    saved.shadows === true && saved.shown && saved.hz === 72 && !saved.url.includes('shadows') && saved.url.includes('name=Di'),
+    `shadows ${saved.shadows ? 'on' : 'off'} (${saved.shown ? '' : 'not '}lit in the menu), ${saved.hz} Hz, URL ${saved.url}, saved ${saved.stored}`,
   );
   await solo.context.close();
 }
@@ -947,7 +949,7 @@ async function raceChecks(host, guest) {
 
   // The guest turns the table to the traditional style: every car changes to its opposite number, on plain track.
   // Computer cars, left on from playing alone, stay away: two cars race, never more.
-  await guest.page.evaluate(() => window.__gameMenu.click('row-style-0'));
+  await guest.page.evaluate(() => window.__startScreen.click('setup-car-grandprix'));
   await Promise.all([host, guest].map((n) => n.page.evaluate(() => void (window.__settings.rivals = 1))));
   const models = () => Promise.all([host, guest].map((n) => n.page.evaluate(() => window.__car.all().map((c) => c.model))));
   const small = await waitFor(
@@ -963,17 +965,17 @@ async function raceChecks(host, guest) {
     small.every((cars) => cars.length === 2 && cars.every((c) => c === 'grandprix')),
     small.map((cars) => cars.join(', ')).join(' / '),
   );
-  await guest.page.evaluate(() => window.__gameMenu.click('row-style-1'));
+  await guest.page.evaluate(() => window.__startScreen.click('setup-car-hypercar'));
 
   // The guest picks another car and number, and the host puts everyone on their magnet.
   await guest.page.evaluate(() => {
-    const m = window.__gameMenu;
-    m.click('row-car-1');
-    m.click('number-ten');
-    m.click('row-magnet-0');
+    const m = window.__startScreen;
+    m.click('setup-car-eighties');
+    m.click('setup-number-ten');
+    m.click('setup-magnet-none');
   });
-  await host.page.evaluate(() => window.__gameMenu.click('row-magnet-2'));
-  await guest.page.evaluate(() => window.__gameMenu.click('row-sameMagnet-1'));
+  await host.page.evaluate(() => window.__startScreen.click('setup-magnet-strong'));
+  await guest.page.evaluate(() => window.__startScreen.click('setup-sameMagnet-1'));
   const looks = () =>
     Promise.all(
       [host, guest].map((n) =>
@@ -993,20 +995,35 @@ async function raceChecks(host, guest) {
     `host ${JSON.stringify(hC)}, guest ${JSON.stringify(gC)}`,
   );
   await guest.page.evaluate(() => {
-    const m = window.__gameMenu;
-    m.click('row-sameMagnet-0');
-    m.click('row-car-0');
-    m.click('row-magnet-1');
+    const m = window.__startScreen;
+    m.click('setup-sameMagnet-0');
+    m.click('setup-car-hypercar');
+    m.click('setup-magnet-standard');
   });
-  await host.page.evaluate(() => window.__gameMenu.click('row-magnet-1'));
+  await host.page.evaluate(() => window.__startScreen.click('setup-magnet-standard'));
 
-  // A race of two laps, set up by the guest.
-  await guest.page.evaluate(() => {
-    const m = window.__gameMenu;
+  // A race of two laps, set up by the guest from the menu, with nothing on the screen that is only for playing alone.
+  const guestSetup = await guest.page.evaluate(() => {
+    const [m, s] = [window.__gameMenu, window.__startScreen];
     m.toggle(true);
-    m.click('row-mode-1');
-    m.toggle(false);
+    const paused = window.__pause.on;
+    m.click('menu-setup');
+    s.click('setup-mode-race');
+    s.click('setup-tab-rules');
+    const seen = {
+      paused,
+      title: s.text('setup-title'),
+      opponent: s.shown('setup-rule-opponent'),
+      magnets: s.shown('setup-rule-sameMagnet'),
+    };
+    s.click('setup-back');
+    return { ...seen, page: s.page };
   });
+  check(
+    'Change set-up opens over a shared game, with the rules two players have, and Back returns to it',
+    !guestSetup.paused && guestSetup.page === null && guestSetup.title.startsWith('Playing') && !guestSetup.opponent && guestSetup.magnets,
+    JSON.stringify(guestSetup),
+  );
   const agreed = await waitFor('race mode on the host', () => host.page.evaluate(() => window.__settings.mode === 'race'), 5000).catch(
     () => false,
   );
@@ -1090,9 +1107,47 @@ async function raceChecks(host, guest) {
   const after = await bothSee(host, guest);
   check('Once the race is over neither trigger drives', after.every(parked), `host ${where(after[0])}, guest ${where(after[1])}`);
   await Promise.all([host.page.evaluate(() => window.__car.drive(null)), guest.page.evaluate(() => window.__car.drive(null))]);
+  // The results come up for both by themselves, and go for both when one of them races again.
+  const menus = () =>
+    Promise.all(
+      [host, guest].map((n) =>
+        n.page.evaluate(() => {
+          const m = window.__gameMenu;
+          return {
+            open: m.open,
+            title: m.text('menu-title'),
+            names: [m.text('result-0-name'), m.text('result-1-name')],
+            phase: window.__race.phase,
+          };
+        }),
+      ),
+    );
+  const results = await waitFor(
+    'the results',
+    async () => {
+      const m = await menus();
+      return m.every((n) => n.open && n.names.includes('You')) && m;
+    },
+    15000,
+  ).catch(menus);
+  await guest.page.evaluate(() => window.__gameMenu.click('menu-again'));
+  const again = await waitFor(
+    'another race',
+    async () => {
+      const m = await menus();
+      return m.every((n) => !n.open && n.phase === 'lights') && m;
+    },
+    5000,
+  ).catch(menus);
+  check(
+    'The results come up for both players, and either one racing again closes them for both',
+    results.every((n) => n.open && n.names.includes('You')) &&
+      results.map((n) => n.title).includes('You won!') &&
+      again.every((n) => !n.open && n.phase === 'lights'),
+    `${results.map((n) => `${n.title} ${n.names.join(', ')}`).join(' / ')}, then ${again.map((n) => `${n.phase}${n.open ? ' behind the menu' : ''}`).join(' / ')}`,
+  );
   await host.page.evaluate(() => {
-    const m = window.__gameMenu;
-    m.click('row-mode-0');
+    window.__startScreen.click('setup-mode-free');
     window.__settings.rivals = 0;
   });
   await guest.page.evaluate(() => void (window.__settings.rivals = 0));
@@ -1152,10 +1207,10 @@ async function buildChecks(host, guest) {
   // Named on the host's page, it has that name on both; the guest keeps it too, and moves it through a backup file.
   const press = (p, ...ids) => p.page.evaluate((list) => list.forEach((id) => window.__gameMenu.click(id)), ids);
   await host.page.evaluate(() => window.__gameMenu.toggle(true));
-  await press(host, 'tab-track', 'track-save', 'type-clear', 'type-o', 'type-u', 'type-r', 'type-s', 'name-save');
+  await press(host, 'menu-tracks', 'type-clear', 'type-o', 'type-u', 'type-r', 'type-s', 'name-save');
   const named = await until('the name', (h, g) => h.name === 'Ours' && g.name === 'Ours');
   await guest.page.evaluate(() => window.__gameMenu.toggle(true));
-  await press(guest, 'tab-track', 'track-save', 'name-save', 'lib-open');
+  await press(guest, 'menu-tracks', 'name-save', 'lib-open');
   const [download] = await Promise.all([guest.page.waitForEvent('download'), press(guest, 'lib-export')]);
   const file = await download.path();
   await press(guest, 'lib-0', 'saved-delete', 'saved-delete');
@@ -1183,7 +1238,9 @@ async function buildChecks(host, guest) {
   const fresh = await until('the new track', (h, g) => !h.on && !g.on && h.track === bowl && g.track === bowl);
   const names = [];
   for (const p of [host, guest]) {
-    await press(p, 'tab-track', 'track-save');
+    await p.page.evaluate(() => window.__gameMenu.toggle(false));
+    await p.page.evaluate(() => window.__gameMenu.toggle(true));
+    await press(p, 'menu-tracks');
     names.push(await p.page.evaluate(() => window.__gameMenu.text('name-value')));
     await press(p, 'name-cancel');
   }
@@ -1493,6 +1550,12 @@ async function main() {
     const voicePeak = await peakVoiceLevel(b.page, 2500);
     check('Opponent voice arrives', voicePeak > 0.01, `peak level ${voicePeak.toFixed(3)}`);
     // The game menu's mute buttons: Ann mutes her microphone, then Bo turns Ann's voice off.
+    for (const p of [a, b]) {
+      await p.page.evaluate(() => {
+        window.__gameMenu.toggle(true);
+        window.__gameMenu.click('menu-settings');
+      });
+    }
     await a.page.evaluate(() => window.__gameMenu.click('row-mic-1'));
     await new Promise((r) => setTimeout(r, 500));
     const mutedPeak = await peakVoiceLevel(b.page, 2500);
@@ -1509,6 +1572,7 @@ async function main() {
     await b.page.evaluate(() => window.__gameMenu.click('row-opponent-0'));
     await new Promise((r) => setTimeout(r, 500));
     const opponentBackPeak = await peakVoiceLevel(b.page, 2500);
+    for (const p of [a, b]) await p.page.evaluate(() => window.__gameMenu.toggle(false));
     check(
       'Muting the opponent silences their voice, and unmuting brings it back',
       opponentMutedPeak < 0.002 && opponentBackPeak > 0.01,

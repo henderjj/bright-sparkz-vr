@@ -1,9 +1,8 @@
 import { DEFAULT_SETTINGS, SAVED_SETTINGS_KEY, type Settings, settings } from './settings.js';
-import { carIn } from './sim/slot-car.js';
 
 /**
- * One choice in the in-game Settings menu (src/systems/game-menu-system.ts):
- * a setting that takes effect straight away, without reloading the page.
+ * One choice in Settings (src/systems/game-menu-system.ts): a setting that
+ * takes effect straight away, without reloading the page, unless it says so.
  * `key` is the setting's name in the URL and in the saved settings, which for
  * these is also its name in `Settings`.
  */
@@ -13,105 +12,21 @@ export interface LiveItem {
   options: readonly (readonly [value: string, label: string])[];
   /** The value in effect, as the URL would spell it. */
   current: (s: Settings) => string;
+  /** Read only as the game loads: changing it loads the page again, which leaves VR. */
+  reloads?: boolean;
 }
 
 const onOff = (s: boolean) => (s ? '1' : '0');
 
 /**
- * The in-game menu's settings, in the order shown, each a row of buttons
- * with one per choice. Each is applied by the system that owns it, listening
- * with `onSettingChange`. Adding one here needs a row for it in
- * public/ui/menu.uikitml (`row-<key>`, with up to four choices).
+ * The settings each player has for themselves, whatever they play, each a row
+ * of buttons with one per choice. Each is applied by the system that owns it,
+ * listening with `onSettingChange`. Adding one here needs its page in
+ * SETTINGS_PAGES and a row for it in public/ui/menu.uikitml (`row-<key>`,
+ * with up to four choices). What a game is made of (the way to play, the
+ * rules, the track and the car) is on the set-up screen instead (src/setup.ts).
  */
 export const LIVE_ITEMS: readonly LiveItem[] = [
-  {
-    key: 'mode',
-    label: 'Driving',
-    options: [
-      ['free', 'Free running'],
-      ['race', 'Race'],
-      ['trial', 'Time trial'],
-    ],
-    current: (s) => s.mode,
-  },
-  {
-    key: 'laps',
-    label: 'Laps',
-    options: [
-      ['5', '5'],
-      ['10', '10'],
-      ['25', '25'],
-      ['50', '50'],
-    ],
-    current: (s) => String(s.laps),
-  },
-  {
-    key: 'halves',
-    label: 'Lanes',
-    options: [
-      ['0', 'Keep yours'],
-      ['1', 'Swap halfway'],
-    ],
-    current: (s) => onOff(s.halves),
-  },
-  {
-    key: 'laneButton',
-    label: 'Lane button',
-    options: [
-      ['1', 'On'],
-      ['0', 'Off (classic)'],
-    ],
-    current: (s) => onOff(s.laneButton),
-  },
-  {
-    key: 'sameMagnet',
-    label: 'Magnets',
-    options: [
-      ['0', 'Own choice'],
-      ['1', "All the host's"],
-    ],
-    current: (s) => onOff(s.sameMagnet),
-  },
-  {
-    key: 'rivals',
-    label: 'Computer car',
-    options: [
-      ['0', 'Off'],
-      ['1', 'On'],
-    ],
-    current: (s) => String(s.rivals),
-  },
-  {
-    key: 'skill',
-    label: 'It drives',
-    options: [
-      ['easy', 'Easy'],
-      ['medium', 'Medium'],
-      ['hard', 'Hard'],
-    ],
-    current: (s) => s.skill,
-  },
-  {
-    key: 'style',
-    label: 'Style',
-    options: [
-      ['traditional', 'Traditional'],
-      ['modern', 'Modern'],
-    ],
-    current: (s) => s.style,
-  },
-  {
-    // The menu shows the two that belong to the style.
-    key: 'car',
-    label: 'Car',
-    options: [
-      ['hypercar', 'Hypercar'],
-      ['eighties', 'Eighties'],
-      ['grandprix', 'Grand prix'],
-      ['sixties', 'Coupe'],
-    ],
-    current: (s) => carIn(s.style, s.car),
-  },
   {
     key: 'sounds',
     label: 'Sounds',
@@ -121,16 +36,6 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
       ['off', 'Off'],
     ],
     current: (s) => s.sounds,
-  },
-  {
-    key: 'magnet',
-    label: 'Magnet',
-    options: [
-      ['none', 'None'],
-      ['standard', 'Standard'],
-      ['strong', 'Strong'],
-    ],
-    current: (s) => s.magnet,
   },
   {
     key: 'throttleHand',
@@ -213,7 +118,7 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
   },
   {
     key: 'hud',
-    label: 'Perf HUD (X)',
+    label: 'Performance (X)',
     options: [
       ['1', 'On'],
       ['0', 'Off'],
@@ -241,7 +146,37 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     ],
     current: (s) => String(s.foveation),
   },
+  {
+    key: 'voice',
+    label: 'Voice position',
+    options: [
+      ['spatial', 'At their head'],
+      ['plain', 'All round'],
+      ['off', 'Off'],
+    ],
+    current: (s) => s.voice,
+    reloads: true,
+  },
+  {
+    key: 'shadows',
+    label: 'Shadows',
+    options: [
+      ['0', 'Off'],
+      ['1', 'On'],
+    ],
+    current: (s) => onOff(s.shadows),
+    reloads: true,
+  },
 ];
+
+/** Settings' pages, and the rows on each (docs/start-and-menu.md). A row with no setting of its own here belongs to the menu system. */
+export const SETTINGS_PAGES = {
+  moving: ['turn', 'turnStick', 'walk'],
+  controls: ['throttleHand', 'crunch', 'autoReturn', 'tips'],
+  look: ['sounds', 'sparks'],
+  developer: ['hud', 'hz', 'foveation', 'voice', 'shadows'],
+} as const satisfies Record<string, readonly LiveItem['key'][]>;
+export type SettingsPage = keyof typeof SETTINGS_PAGES;
 
 /** Most choices a setting may offer: the buttons in a menu row. */
 export const MAX_OPTIONS = 4;

@@ -7,6 +7,7 @@ import { ghostAt, type GhostLap, LapTimer, readGhost } from '../sim/ghost-lap.js
 import { CARS } from '../sim/slot-car.js';
 import { LINE_AT } from '../sim/track.js';
 import { building } from './build-state.js';
+import { pause } from './pause-state.js';
 import { SlotCarSystem } from './slot-car-system.js';
 import { course } from './track-system.js';
 
@@ -114,7 +115,7 @@ export class TrialSystem extends createSystem({}) {
     this.pose.path = place === 'slot' ? car.path.id : -1;
     this.pose.distance = car.distance;
     this.pose.angle = car.angle;
-    const done = this.timer.move(by, delta, car.speed, this.pose);
+    const done = this.timer.move(by, pause.on ? 0 : delta, car.speed, this.pose);
     if (done) this.finished(done === 'best');
     const { best, time: now } = this.timer;
     if (!best || now < 0 || !ghostAt(best, now, this.shown)) return;

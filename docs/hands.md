@@ -47,7 +47,7 @@ Run it again after changing it: `python3 scripts/hand-model/bake.py` (about a mi
 
 One draw call a hand, with a standard (lit per pixel) material. The left hand is the right one mirrored. The CPU cost is setting 15 bone rotations per hand per frame from three numbers; skinning runs on the GPU. No two fingers close quite alike, and an open hand is never quite flat.
 
-The You page has five skin tones under **Your hands**, kept in the browser and sent to the opponent with the colour, car and number.
+Settings' Sound and look page has five skin tones under **Your hands**, kept in the browser and sent to the opponent with the colour, car and number.
 
 The opponent's hands take the three curls too: three bytes per hand at the end of the pose packet. A packet without them draws fists.
 
@@ -84,7 +84,7 @@ Checks: unit tests for the easing, the turn onto the handle and the kept twist (
 ## Headset check
 
 1. Hold your hands up and turn them over. Say whether they look and move like yours, and whether the size is right.
-2. Pick your skin tone on the You page.
+2. Pick your skin tone in Settings.
 3. Race with the controller in your hand. The drawn trigger should move with the real one, and the handle should lie where the real controller's does. Try it in each hand (Car page, **Throttle hand**).
 4. Walk round the table. The lead should trail behind you without getting in the way.
 5. With an opponent, look at their helmet and hands as they race.

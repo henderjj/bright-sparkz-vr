@@ -4,8 +4,8 @@ Two cars on the same track, yours and an opponent's or a computer's, with start 
 
 ## What the player does
 
-- **Your car**, its number and its magnet are on the menu's Car page ([cars-and-magnets.md](cars-and-magnets.md)), and its colour on the You page. Two cars race at most, and they always start side by side in different lanes, the host's (or yours, alone) in the outside one. They can share a slot after that, by changing lanes at a crossover.
-- **Free running** (the menu's Race page) counts laps and times with nothing at stake. **Race** adds the lights and a finish. **Time trial** is you against your own record ([time-trial.md](time-trial.md)).
+- **Your car**, its number and its magnet and its colour are on the set-up screen's Car slot ([cars-and-magnets.md](cars-and-magnets.md)). Two cars race at most, and they always start side by side in different lanes, the host's (or yours, alone) in the outside one. They can share a slot after that, by changing lanes at a crossover.
+- **Practice** counts laps and times with nothing at stake. **Race** adds the lights and a finish. **Time trial** is you against your own record ([time-trial.md](time-trial.md)).
 - **Start the race** puts everyone on the grid. For three seconds no light is on and no car has power, whatever the trigger does: a sign over the gantry says **Get ready** and two low notes sound. Power comes on with the first light. Five red lights come on a second apart and go out after a moment that differs each time. Move once they are coming on but before they go out, and your power is cut for one second.
 - **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, and the same wait before the second, as slot-car clubs do.
 - **The finish:** when a car has done its laps, chequered flags come up on the start gantry and the board gets a chequered band. The throttle hand feels a tap, and the game takes that car: it drives slowly round to its own place at the start and stops, whatever the trigger does ([below](#the-slow-lap)).
@@ -16,7 +16,7 @@ Two cars on the same track, yours and an opponent's or a computer's, with start 
 
 ## The computer car
 
-Alone, turn on **Computer car** on the Race page. With an opponent there is none, so the row is hidden.
+Alone, choose an **Opponent** among the set-up screen's rules. With a friend there is none, so the row is hidden.
 
 Easy, medium and hard drive it at 72, 86 and 95 % of what the tyres can take, and it makes a mistake now and then. It is the same type of car as yours, in the next colour, with the same physics, with no extra grip and no catching up. It brakes for a slower car ahead and changes lane where the track lets it. The practice opponent drives the same way, and puts your car back if you leave it lying for nine seconds.
 
@@ -26,7 +26,7 @@ Easy, medium and hard drive it at 72, 86 and 95 % of what the tyres can take, an
 - **A car on its slow lap can't spoil another's race:** until both have finished, the two pass through each other. After that they touch as usual, and one queues behind the other if they share a lane.
 - **It goes back to its own lane** at a lane changer, if the track has one that leads there and the lane button is on.
 - **A car that is off the track** when the flag comes out does the rest of its slow lap once someone puts it back.
-- **Nobody can drive once their race is over.** The trigger and the lane button do nothing from the moment a car finishes, on its slow lap and after it has parked. Everyone drives again when the next race starts, or after **Stop the race** on the menu's Race page; the board says so. A parked car that someone lifts out and puts down elsewhere drives itself back.
+- **Nobody can drive once their race is over.** The trigger and the lane button do nothing from the moment a car finishes, on its slow lap and after it has parked. Everyone drives again when the next race starts, or another way to play is chosen in **Change set-up**. The results come up by themselves with **Race again** on them ([start-and-menu.md](start-and-menu.md#results)). A parked car that someone lifts out and puts down elsewhere drives itself back.
 - The flags turn to face you as they come up and then keep still, but for the wind.
 
 ## Numbers
@@ -60,11 +60,11 @@ This is the one planned departure from the template's rule that the host decides
 
 ## Headset check
 
-1. Alone, Race page: **Race**, five laps, **Computer car: On**, **Start the race**. Watch the lights and go when they go out. Say whether Easy, Medium and Hard feel right.
+1. Single player, **Race**, five laps, an opponent, **Start the race**. Watch the lights and go when they go out. Say whether Easy, Medium and Hard feel right.
 2. Squeeze the trigger as soon as you press **Start the race**, and let go before the first light. The car should not move, and you should see the **Get ready** sign and hear two low notes. Say whether three seconds is the right length. Then go early once, with some of the lights on. Your car should stop for a second and the board should say you jumped.
 3. With a second player, race ten laps. The other car should move smoothly, and bumps should look the same to both of you.
 4. Crash, and have the other player put your car back.
 5. Lean back and point at a car across the table and squeeze the grip. It should come to your hand.
 6. Take the headset off in the middle of a race. The other player's race should wait.
-7. In a race, open the menu's Race page and press **Skip to the last lap** under Practice. Cross the line with the trigger held. The flags should come up, your hand should feel a tap, and your car should slow down and drive itself round to the start. Say whether the pace is right, and whether the flags are easy to see and not in your way.
-8. Let go of the trigger and pull it again, both on the slow lap and once the car has stopped. Nothing should happen. Then press **Stop the race**: you should be driving.
+7. In a race, open the menu's Developer page ([how](start-and-menu.md#settings)) and press **Last lap**. Cross the line with the trigger held. The flags should come up, your hand should feel a tap, and your car should slow down and drive itself round to the start. Say whether the pace is right, and whether the flags are easy to see and not in your way.
+8. Let go of the trigger and pull it again, both on the slow lap and once the car has stopped. Nothing should happen. Then choose **Practice** in Change set-up: you should be driving.

@@ -15,6 +15,7 @@ import { MenuPointerSystem } from './systems/menu-pointer-system.js';
 import { NetSystem } from './systems/net-system.js';
 import { OwnHandsSystem } from './systems/own-hands-system.js';
 import { patchPanelUiScan } from './systems/panel-ui-scan.js';
+import { PauseSystem } from './systems/pause-system.js';
 import { PerfHudSystem } from './systems/perf-hud-system.js';
 import { PlatformSystem } from './systems/platform-system.js';
 import { RaceSystem } from './systems/race-system.js';
@@ -56,6 +57,8 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   // The track first, for the cars on it; the race last, as it counts where they have got to.
   world.registerSystem(TrackSystem);
   world.registerSystem(EditorSystem);
+  // Before the cars and the race, which it stops while a menu is open in a game played alone.
+  world.registerSystem(PauseSystem);
   world.registerSystem(SlotCarSystem);
   world.registerSystem(RaceSystem);
   world.registerSystem(TrialSystem);

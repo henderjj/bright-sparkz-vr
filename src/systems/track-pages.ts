@@ -38,10 +38,9 @@ const PAGES: Record<View, string> = { table: 'page-track', library: 'page-librar
 type Naming = { code: string; was: null } | { code: string; was: string };
 
 /**
- * The menu's Track pages (docs/saved-tracks.md): the track on the table,
+ * The Tracks panel's pages (docs/saved-tracks.md): the track on the table,
  * the player's saved tracks as a page of pictures, one saved track with what
- * can be done with it, and a keyboard for its name. The game menu shows them
- * while nothing is being built.
+ * can be done with it, and a keyboard for its name. Opened from the game menu.
  */
 export class TrackPages {
   private view: View = 'table';
@@ -63,12 +62,15 @@ export class TrackPages {
   constructor(
     private readonly ui: PanelUi,
     private readonly rerender: () => void,
+    /** Back to the menu they were opened from. */
+    private readonly close: () => void,
     cleanups: (() => void)[],
   ) {
     this.table = new TrackThumb(ui, 'track-picture', 384, 216);
     this.big = new TrackThumb(ui, 'saved-picture', 952, 536);
     this.cards = Array.from({ length: CARDS }, (_, i) => new TrackThumb(ui, `lib-${i}-picture`, 282, 158));
 
+    ui.on('track-back', () => this.close());
     ui.on('track-save', () => this.nameTable());
     ui.on('track-link', () => this.copyLink(course.code, course.ready >= 0 ? course.name : course.title));
     ui.on('lib-open', () => {
@@ -144,6 +146,19 @@ export class TrackPages {
     );
   }
 
+  /** Straight to a name for the track on the table. */
+  saveTable(): void {
+    this.nameTable();
+  }
+
+  /** One page back. */
+  back(): void {
+    if (this.view === 'saved') this.go('library');
+    else if (this.view === 'library') this.go('table');
+    else if (this.view === 'name') this.go(this.naming.was === null ? 'table' : 'saved');
+    else this.close();
+  }
+
   /** Back to the track on the table, for the next time the menu opens. */
   reset(): void {
     this.view = 'table';
@@ -156,8 +171,8 @@ export class TrackPages {
     const { ui } = this;
     this.shown = shown;
     this.inVr = inVr;
-    for (const view of Object.keys(PAGES) as View[]) ui.show(PAGES[view], shown && view === this.view);
     if (!shown) return;
+    for (const view of Object.keys(PAGES) as View[]) ui.show(PAGES[view], view === this.view);
     if (this.view === 'table') this.renderTable();
     else if (this.view === 'library') this.renderLibrary();
     else if (this.view === 'saved') this.renderSaved();

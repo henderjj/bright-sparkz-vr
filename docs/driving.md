@@ -21,7 +21,7 @@ In an old hand controller the trigger drags a contact over a [coil of resistance
 - **The slide warning comes first.** A controller plays one buzz at a time, so a tick in a slide is added on top of the rumble, which carries straight on. A crash's buzz is never cut short.
 - **Only while the hand controller is in the hand**, so not while building, holding a car or using a menu. It works before the start lights too, as a real one would.
 
-The number of turns and the strengths are guesses to tune by feel. The menu's Car page has **Trigger feel**: Crunchy, Light or Smooth (the slide rumble stays). It can only be felt where the browser lets a page vibrate the controllers: Chrome on a PC may not, and the perf HUD's `buzz` entry says.
+The number of turns and the strengths are guesses to tune by feel. Settings' Controls page has **Trigger feel**: Crunchy, Light or Smooth (the slide rumble stays). It can only be felt where the browser lets a page vibrate the controllers: Chrome on a PC may not, and the perf HUD's `buzz` entry says.
 
 ## Numbers
 
@@ -48,7 +48,7 @@ The motor, grip and slide figures are starting points to tune by feel in the hea
 1. Enter VR, choose **Single player**, then **Practice**, and press **Start driving**. You stand at the long side of a table with an oval track. Your car waits behind the gantry.
 2. Squeeze the right trigger gently, then harder. The car should answer at once and stop within a hand's length or two when you let go.
 3. Find the fastest speed through a bend. You should see and feel the tail go before the car comes off.
-4. Open the game menu (Y) and set the magnet to **None**. Bends should be slower, with long slides you can catch by easing off.
+4. Open the game menu (Y), then **Change set-up**, and set the magnet to **None**. Bends should be slower, with long slides you can catch by easing off.
 5. Crash. Pick the car up, hold it over the slot by the ring until the ghost shows, and let go. It should click in and drive.
 6. Say whether the car feels too fast, too slow or too grippy, with and without the magnet.
 7. With the car off the track or the start lights still red, squeeze the trigger slowly, then quickly, then let it snap back. You should feel separate ticks, a rasp, and a knock at each end. Hold it still half way: nothing. Say whether the ticks are too strong, too weak, too many or too few, and whether you can still feel the tail slide through them.

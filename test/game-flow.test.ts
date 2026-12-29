@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeShown, lobbyScreen, heightShown, menuLobbyLine, stepHeight, typeCode } from '../src/game-flow.js';
+import { codeShown, lobbyScreen, heightShown, stepHeight, typeCode } from '../src/game-flow.js';
 
 describe('start screen', () => {
   it('types a four-letter lobby code', () => {
@@ -30,18 +30,6 @@ describe('start screen', () => {
   it('explains a full lobby or a failed join', () => {
     expect(lobbyScreen('join', 'full', 'QRST', '', '', 'x').status).toContain('already has two players');
     expect(lobbyScreen('join', 'error', 'QRST', 'lobby unreachable', '', 'x').status).toContain('lobby unreachable');
-  });
-});
-
-describe('game menu', () => {
-  it('says nothing about a lobby when playing solo', () => {
-    expect(menuLobbyLine('idle', '', '', false)).toBe('');
-    expect(menuLobbyLine('closed', 'QRST', '', false)).toBe('');
-  });
-
-  it('names the lobby and the opponent', () => {
-    expect(menuLobbyLine('connected', 'QRST', 'Ann', false)).toBe('Lobby QRST: playing with Ann.');
-    expect(menuLobbyLine('waiting', 'QRST', '', true)).toBe('Lobby QRST: waiting for the practice opponent.');
   });
 });
 

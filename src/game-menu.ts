@@ -1,0 +1,138 @@
+import type { Settings } from './settings.js';
+import { lapTime } from './sim/race.js';
+
+/**
+ * What the in-game menu offers and says for whatever the player is doing
+ * (docs/start-and-menu.md). Pure TypeScript, so it can be tested; the menu is
+ * src/systems/game-menu-system.ts.
+ */
+
+export interface MenuState {
+  mode: Settings['mode'];
+  building: boolean;
+  /** Something has been changed on the track being built. */
+  changed: boolean;
+  /** The race is over and its results are up. */
+  results: boolean;
+  /** A friend is playing; `code` alone: waiting for one. */
+  together: boolean;
+  code: string;
+  opponent: string;
+  /** The player's car is lying off the track. */
+  carOff: boolean;
+  /** The track on the table isn't kept anywhere. */
+  unsaved: boolean;
+  micOn: boolean;
+  muted: boolean;
+  /** The button that has been pressed once and asks to be sure. */
+  asking: MenuButton | '';
+}
+
+/** The buttons, in the order they stand. */
+export const MENU_BUTTONS = [
+  'close',
+  'again',
+  'put-back',
+  'restart',
+  'setup',
+  'design',
+  'undo',
+  'redo',
+  'loop',
+  'clear',
+  'finish',
+  'cancel',
+  'tracks',
+  'settings',
+  'mute',
+  'start',
+] as const;
+export type MenuButton = (typeof MENU_BUTTONS)[number];
+
+/** The words on each button that is offered. The rest are hidden. */
+export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
+  const friend = s.code !== '';
+  const leave = !friend ? 'Main menu' : s.asking === 'start' ? 'Yes, leave' : 'Leave this game';
+  const mute = s.micOn ? { mute: s.muted ? 'Unmute me' : 'Mute me' } : {};
+  if (s.building) {
+    return {
+      close: 'Carry on building',
+      undo: 'Undo',
+      redo: 'Redo',
+      loop: 'Finish the loop',
+      clear: 'Clear the table',
+      finish: 'Race on it',
+      cancel: s.asking === 'cancel' ? 'Yes, throw it away' : 'Stop building',
+      settings: 'Settings',
+      ...mute,
+      start: leave,
+    };
+  }
+  const tracks = s.unsaved ? { tracks: 'Save this track' } : {};
+  if (s.results)
+    return {
+      again: 'Race again',
+      setup: 'Change set-up',
+      design: 'Design a track',
+      ...tracks,
+      ...mute,
+      start: leave,
+    };
+  return {
+    close: s.together ? 'Back to the game' : 'Carry on',
+    ...(s.carOff ? { 'put-back': 'Put my car back' } : {}),
+    restart: s.mode === 'race' ? 'Restart the race' : 'Back to the grid',
+    setup: 'Change set-up',
+    design: 'Design a track',
+    tracks: s.unsaved ? 'Save this track' : 'My tracks',
+    settings: 'Settings',
+    ...mute,
+    start: leave,
+  };
+}
+
+export interface Result {
+  me: boolean;
+  /** 1 for the winner. */
+  place: number;
+  /** Race time, s; 0 if it didn't finish. */
+  finish: number;
+  best: number;
+}
+
+/** The menu's title. */
+export function menuTitle(s: MenuState, results: readonly Result[]): string {
+  if (s.building) return 'Building';
+  if (s.results) return resultTitle(results);
+  return s.together ? { race: 'Racing', trial: 'Time trial', free: 'Practice' }[s.mode] : 'Paused';
+}
+
+function resultTitle(results: readonly Result[]): string {
+  const mine = results.find((r) => r.me);
+  if (!mine || mine.finish === 0) return 'Out of time';
+  if (results.length < 2) return 'Finished';
+  return mine.place === 1 ? 'You won!' : 'Second place';
+}
+
+/** Who else is here, beside the title. */
+export function menuCompany(s: MenuState): string {
+  if (s.together) return `${s.opponent || 'Your friend'} is here`;
+  return s.code ? `Code ${s.code}: waiting for a friend` : '';
+}
+
+/** One line of the results: its place, whose it is, and its times. */
+export function resultLine(r: Result, name: string): { place: string; name: string; time: string; best: string } {
+  return {
+    place: String(r.place || '-'),
+    name: r.me ? 'You' : name,
+    time: r.finish > 0 ? lapTime(r.finish) : 'Not home',
+    best: r.best > 0 ? `best lap ${lapTime(r.best)}` : 'no full lap',
+  };
+}
+
+/** What a button that asks first would lose. */
+export function askingNote(s: MenuState): string {
+  if (s.asking === 'cancel') return 'What you have changed will be gone, and the track goes back to how it was.';
+  if (s.asking === 'start') return `${s.opponent || 'Your friend'} keeps the table. You can come back with the code ${s.code}.`;
+  return '';
+}

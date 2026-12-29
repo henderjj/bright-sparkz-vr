@@ -65,6 +65,7 @@ import { buzz } from './haptics.js';
 import { holdsThrottle } from './held-throttle.js';
 import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
+import { pause } from './pause-state.js';
 import { gridWait, raceInfo } from './race-info.js';
 import { course } from './track-system.js';
 import { worldPointer } from './world-pointer.js';
@@ -313,11 +314,13 @@ export class SlotCarSystem extends createSystem({}) {
       this.followFlag(c);
       if (settings.bot && netLink.connected && c.id !== this.me) this.helpOut(c, dt);
       if (!this.ownership.owns(c.id)) this.drawRemote(c, now, dt);
-      else if (c.place === 'slot') this.drive(c, now, dt);
-      else if (c.place === 'held') this.carry(c, dt);
-      else this.watchLoose(c, dt);
+      // Paused, a car in its slot stands still, and nothing is counted against one lying off the track.
+      else if (c.place === 'slot') {
+        if (!pause.on) this.drive(c, now, dt);
+      } else if (c.place === 'held') this.carry(c, dt);
+      else this.watchLoose(c, pause.on ? 0 : dt);
     }
-    if (netLink.isHost) this.touching(now);
+    if (netLink.isHost && !pause.on) this.touching(now);
     for (const c of this.cars) {
       if (!c.active) continue;
       if (c.place !== 'loose' || !this.ownership.owns(c.id)) this.physics?.setBodyTransform(c.entity, c.mesh);
@@ -325,7 +328,7 @@ export class SlotCarSystem extends createSystem({}) {
     }
     this.drawGhost();
     this.drawArrow(mine, time);
-    this.feel(mine, dt);
+    if (!pause.on) this.feel(mine, dt);
     if (netLink.connected) this.sendCars(now, dt);
   }
 

@@ -5,6 +5,7 @@ import { LIGHTS, MAX_CARS } from '../sim/race.js';
 import { createTrackPoint, LINE_AT } from '../sim/track.js';
 import { TABLE } from '../sim/play-area.js';
 import { audible, audioBus, moveListener, movePanner, placed, setSoundLevel, wakeAudio } from './audio-bus.js';
+import { pause } from './pause-state.js';
 import { gridWait, raceInfo } from './race-info.js';
 import { CarVoice, voiceLoops } from './car-voice.js';
 import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
@@ -112,7 +113,7 @@ export class SoundSystem extends createSystem({}) {
 
     const motor = this.motors[id];
     if (!motor || !heard) return;
-    const running = car.active && car.place === 'slot';
+    const running = car.active && car.place === 'slot' && !pause.on;
     const { voice } = motor;
     if (!running) {
       voice.update(null, t);

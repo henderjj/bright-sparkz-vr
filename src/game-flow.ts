@@ -99,27 +99,6 @@ export function typeCode(typed: string, key: string): string {
   return typed.length < 4 && /^[A-Z]$/.test(key) ? typed + key : typed;
 }
 
-/** The menu's line about the lobby, '' when playing solo. */
-export function menuLobbyLine(state: SessionState, room: string, opponent: string, practice: boolean): string {
-  if (!room || state === 'idle' || state === 'closed') {
-    return '';
-  }
-  const who = opponent || (practice ? 'the practice opponent' : 'your opponent');
-  switch (state) {
-    case 'connected':
-      return `Lobby ${room}: playing with ${who}.`;
-    case 'waiting':
-      return `Lobby ${room}: waiting for ${practice ? 'the practice opponent' : 'an opponent'}.`;
-    case 'connecting':
-    case 'lobby':
-      return `Lobby ${room}: connecting...`;
-    case 'full':
-      return `Lobby ${room} already has two players.`;
-    case 'error':
-      return `Lobby ${room}: connection problem.`;
-  }
-}
-
 /** The game menu's character height steps, m. */
 export const HEIGHT_STEP = 0.05;
 
