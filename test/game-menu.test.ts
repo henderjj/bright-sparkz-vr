@@ -5,6 +5,7 @@ const alone: MenuState = {
   mode: 'race',
   building: false,
   changed: false,
+  ready: false,
   results: false,
   together: false,
   host: true,
@@ -35,7 +36,6 @@ describe('in-game menu', () => {
       'Restart the race',
       'Change set-up',
       'Design a track',
-      'My tracks',
       'Settings',
       'Main menu',
     ]);
@@ -58,6 +58,10 @@ describe('in-game menu', () => {
       start: 'Leave this game',
     });
     expect(build.restart ?? build.setup).toBeUndefined();
+    // A track can be saved once it is one, and has something in it to save.
+    expect(build.save).toBeUndefined();
+    expect(menuButtons({ ...alone, building: true, ready: true, changed: true }).save).toBe('Save this track');
+    expect(menuButtons({ ...alone, unsaved: true }).save).toBe('Save this track');
   });
 
   it('gives the results with one press to race again', () => {
@@ -82,7 +86,15 @@ describe('in-game menu', () => {
   it('asks before a press that would lose something', () => {
     expect(menuButtons({ ...friend, asking: 'start' }).start).toBe('Yes, leave');
     expect(askingNote({ ...friend, asking: 'start' })).toContain('Racer 412 keeps the table');
-    expect(menuButtons({ ...alone, building: true, asking: 'cancel' }).cancel).toBe('Yes, throw it away');
+    const stopping = { ...alone, building: true, changed: true, asking: 'cancel' } as const;
+    expect(Object.values(menuButtons(stopping))).toEqual(['Carry on building', 'Finish it later', 'Throw it away']);
+    expect(askingNote(stopping)).toContain('once its loop is closed');
+    expect(Object.values(menuButtons({ ...stopping, ready: true }))).toEqual([
+      'Carry on building',
+      'Save it',
+      'Finish it later',
+      'Throw it away',
+    ]);
     expect(askingNote(alone)).toBe('');
   });
 

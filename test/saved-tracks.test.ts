@@ -3,9 +3,11 @@ import {
   aboutTrack,
   backupFileName,
   cleanName,
+  draftCode,
   exportTracks,
   findTrack,
   freeName,
+  keepDraft,
   keepTracks,
   MAX_NAME,
   mergeTracks,
@@ -13,6 +15,7 @@ import {
   type SavedTrack,
   savedTracks,
   trackLink,
+  trackWithCode,
   typeName,
   withTrack,
 } from '../src/saved-tracks.js';
@@ -32,11 +35,34 @@ function storage(limit = Infinity) {
       if (value.length > limit) throw new Error('full');
       kept.set(key, value);
     },
+    removeItem: (key: string) => void kept.delete(key),
   };
 }
 
 describe('saved tracks', () => {
   beforeEach(() => vi.stubGlobal('localStorage', storage()));
+
+  it('keeps the track half built, though it can not be raced', () => {
+    expect(draftCode()).toBe('');
+    const half = encodeLayout(layReady(0).slice(0, 5));
+    keepDraft(half);
+    expect(draftCode()).toBe(half);
+    // It isn't one of the saved tracks.
+    expect(savedTracks()).toEqual([]);
+    // An empty table is nothing to come back to.
+    keepDraft(encodeLayout([]));
+    expect(draftCode()).toBe('');
+    keepDraft('nonsense!');
+    expect(draftCode()).toBe('');
+    keepDraft(half);
+    keepDraft('');
+    expect(draftCode()).toBe('');
+  });
+
+  it('knows a layout that is saved already, under any name', () => {
+    expect(trackWithCode([track('Monza', 1)], CODES[1])?.name).toBe('Monza');
+    expect(trackWithCode([track('Monza', 1)], CODES[2])).toBeUndefined();
+  });
 
   it('keeps any number, in order of name', () => {
     let list: SavedTrack[] = [];

@@ -74,6 +74,7 @@ import { frameDelta } from '../sim/frame-clock.js';
 import { TABLE } from '../sim/play-area.js';
 import { AIM, aimScore, KEEP_NEAR, offRay, sideways } from '../sim/pointing.js';
 import { TRACK_THICKNESS } from '../sim/track.js';
+import { keepDraft, savedTracks, trackWithCode } from '../saved-tracks.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
@@ -168,9 +169,9 @@ interface Pointing {
 
 let active: EditorSystem | null = null;
 
-/** Start building on the track that is on the table. */
-export function startBuilding(): void {
-  active?.ask('start');
+/** Start building on the track that is on the table, or on the layout with this share code, finished or not. */
+export function startBuilding(code = ''): void {
+  active?.ask('start', code);
 }
 /** Start building on an empty table. */
 export function startNewLayout(): void {
@@ -183,6 +184,10 @@ export function finishBuilding(): void {
 /** Put the track back as it was before building. */
 export function cancelBuilding(): void {
   active?.ask('cancel');
+}
+/** What is being built, as a share code, and a name to offer for it ('' for none). */
+export function beingBuilt(): { code: string; name: string } {
+  return active?.built() ?? { code: '', name: '' };
 }
 export function buildStep(what: 'undo' | 'redo' | 'close' | 'clear'): void {
   active?.ask(what);
@@ -298,8 +303,9 @@ export class EditorSystem extends createSystem({}) {
     const events: Record<string, (e: Record<string, unknown>) => void> = {
       build: (e) => this.onState(e),
       'build-ask': (e) => {
-        if (netLink.isHost && ASKS.includes(e.what as string)) this.ask(e.what as Ask);
+        if (netLink.isHost && ASKS.includes(e.what as string)) this.ask(e.what as Ask, typeof e.code === 'string' ? e.code : '');
       },
+      'build-done': () => this.tellFinished(),
       'build-edit': (e) => this.onEdit(e),
       'build-no': (e) => this.onRefused(e),
       'build-held': (e) => this.onHeld(e),
@@ -353,15 +359,17 @@ export class EditorSystem extends createSystem({}) {
 
   // --- Starting, finishing and the menu's buttons ---------------------------
 
-  ask(what: Ask): void {
+  ask(what: Ask, code = ''): void {
     if (netLink.connected && !netLink.isHost) {
-      netLink.sendEvent({ t: 'build-ask', what } as { t: string });
+      netLink.sendEvent({ t: 'build-ask', what, code } as { t: string });
       return;
     }
     if (what === 'start' || what === 'new') {
       if (building.on) return;
-      this.fresh = what === 'new';
-      this.builder.start(this.fresh ? [] : course.sections);
+      // Picked up again half built, it is a track of its own, whatever is on the table now.
+      const draft = code ? decodeLayout(code) : null;
+      this.fresh = what === 'new' || draft !== null;
+      this.builder.start(draft ?? (this.fresh ? [] : course.sections));
       this.setOn(true);
       this.publish();
     } else if (!building.on) return;
@@ -397,8 +405,21 @@ export class EditorSystem extends createSystem({}) {
     const code = encodeLayout(this.builder.sections);
     this.setOn(false);
     this.publish();
-    // Nothing changed after all: it is still the track of that name.
-    chooseCode(code, code === course.code ? course.title : '', this.fresh);
+    // Saved while it was being built, or not changed after all: it is the track of that name.
+    const name = code === course.code ? course.title : (trackWithCode(savedTracks(), code)?.name ?? '');
+    chooseCode(code, name, this.fresh);
+    this.tellFinished();
+    if (netLink.connected) netLink.sendEvent({ t: 'build-done' });
+  }
+
+  /** It has been made into a track: there is nothing left half built. */
+  private tellFinished(): void {
+    if (!settings.bot) keepDraft('');
+    for (const tell of building.finished) tell();
+  }
+
+  built(): { code: string; name: string } {
+    return { code: encodeLayout(this.builder.sections), name: this.fresh ? '' : course.title || course.from };
   }
 
   private say(hint: string): void {
@@ -495,6 +516,7 @@ export class EditorSystem extends createSystem({}) {
     }
     building.canUndo = e.undo === true;
     building.canRedo = e.redo === true;
+    if (e.on === true && !building.on) this.fresh = encodeLayout(this.builder.sections) !== course.code;
     this.setOn(e.on === true);
     if (typeof e.hint === 'string') {
       building.hint = e.hint.slice(0, 80);
@@ -555,6 +577,8 @@ export class EditorSystem extends createSystem({}) {
       building.canUndo = this.builder.canUndo;
       building.canRedo = this.builder.canRedo;
     }
+    // Kept as it goes, so it is still there after a closed page, a flat battery or joining a friend's game.
+    if (building.canUndo && sections.length > 0 && !settings.bot) keepDraft(encodeLayout(sections));
     // Open ends have their plus; everything else that is wrong glows.
     const bad = new Set(report.problems.filter((p) => !p.text.startsWith('Join')).flatMap((p) => p.sections));
     this.reshape(

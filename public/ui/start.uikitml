@@ -294,6 +294,7 @@
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
+    max-width: 200px;
     gap: 2px;
     padding-top: 4px;
     padding-right: 3px;
@@ -498,6 +499,25 @@
     color: #f6cb1c;
   }
 
+  .typed {
+    height: 62px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background-color: #0a2b35;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    color: #f6cb1c;
+  }
+
+  .small-keys {
+    height: 58px;
+  }
+
+  .wide-key {
+    flex-grow: 3;
+  }
+
   .centred {
     text-align: center;
     font-size: 24px;
@@ -558,7 +578,7 @@
     <div class="row">
       <div id="start-designer" class="tile">
         <div class="tile-title">Track designer</div>
-        <div class="words">Build a track, or change one.</div>
+        <div id="start-designer-about" class="words">Build a track, or change one.</div>
       </div>
       <div id="start-settings" class="tile">
         <div class="tile-title">Settings</div>
@@ -574,6 +594,8 @@
       <div id="setup-code" class="head-code">-</div>
       <div id="setup-news" class="words">-</div>
       <div class="space"></div>
+      <div id="setup-import" class="button" style="display: none">Import from a file</div>
+      <div id="setup-export-all" class="button" style="display: none">Export them all</div>
       <div id="setup-mute" class="button" style="display: none">Mute me</div>
       <div id="setup-leave" class="button" style="display: none">Leave this game</div>
     </div>
@@ -613,6 +635,12 @@
             <div class="slot-name">Empty table</div>
           </div>
         </div>
+        <div id="setup-from-draft" class="slot" style="display: none">
+          <div class="slot-wide">
+            <div class="small">Carry on with</div>
+            <div class="slot-name">Unfinished track</div>
+          </div>
+        </div>
         <div id="setup-from-mine" class="slot">
           <div class="slot-wide">
             <div class="small">Start from</div>
@@ -634,6 +662,15 @@
             <div id="setup-track-size" class="words">-</div>
             <div id="setup-track-about" class="words">-</div>
             <div class="space"></div>
+            <div id="setup-keep" class="choices" style="display: none">
+              <div id="setup-save" class="choice">Save it</div>
+              <div id="setup-rename" class="choice" style="display: none">Rename</div>
+              <div id="setup-delete" class="choice" style="display: none">Delete</div>
+            </div>
+            <div id="setup-share" class="choices" style="display: none">
+              <div id="setup-link" class="choice">Copy a link</div>
+              <div id="setup-export" class="choice" style="display: none">Export</div>
+            </div>
             <div id="setup-lists" class="choices">
               <div id="setup-list-ready" class="choice">Ready-made</div>
               <div id="setup-list-mine" class="choice">My tracks</div>
@@ -873,6 +910,67 @@
     <div class="foot">
       <div class="space"></div>
       <div id="start-lobby-play" class="go">Play while waiting</div>
+    </div>
+  </div>
+  <div id="start-name-page" class="page" style="display: none">
+    <div class="head">
+      <div id="name-cancel" class="button">Back</div>
+      <div id="name-title" class="title">Name this track</div>
+    </div>
+    <div id="name-value" class="typed">_</div>
+    <div id="name-note" class="centred">-</div>
+    <div class="keys small-keys">
+      <div id="type-1" class="key">1</div>
+      <div id="type-2" class="key">2</div>
+      <div id="type-3" class="key">3</div>
+      <div id="type-4" class="key">4</div>
+      <div id="type-5" class="key">5</div>
+      <div id="type-6" class="key">6</div>
+      <div id="type-7" class="key">7</div>
+      <div id="type-8" class="key">8</div>
+      <div id="type-9" class="key">9</div>
+      <div id="type-0" class="key">0</div>
+    </div>
+    <div class="keys small-keys">
+      <div id="type-q" class="key">Q</div>
+      <div id="type-w" class="key">W</div>
+      <div id="type-e" class="key">E</div>
+      <div id="type-r" class="key">R</div>
+      <div id="type-t" class="key">T</div>
+      <div id="type-y" class="key">Y</div>
+      <div id="type-u" class="key">U</div>
+      <div id="type-i" class="key">I</div>
+      <div id="type-o" class="key">O</div>
+      <div id="type-p" class="key">P</div>
+    </div>
+    <div class="keys small-keys">
+      <div id="type-a" class="key">A</div>
+      <div id="type-s" class="key">S</div>
+      <div id="type-d" class="key">D</div>
+      <div id="type-f" class="key">F</div>
+      <div id="type-g" class="key">G</div>
+      <div id="type-h" class="key">H</div>
+      <div id="type-j" class="key">J</div>
+      <div id="type-k" class="key">K</div>
+      <div id="type-l" class="key">L</div>
+    </div>
+    <div class="keys small-keys">
+      <div id="type-z" class="key">Z</div>
+      <div id="type-x" class="key">X</div>
+      <div id="type-c" class="key">C</div>
+      <div id="type-v" class="key">V</div>
+      <div id="type-b" class="key">B</div>
+      <div id="type-n" class="key">N</div>
+      <div id="type-m" class="key">M</div>
+      <div id="type-dash" class="key">-</div>
+      <div id="type-quote" class="key">'</div>
+      <div id="type-del" class="key">Del</div>
+    </div>
+    <div class="space"></div>
+    <div class="foot">
+      <div id="type-clear" class="magnet">Clear</div>
+      <div id="type-space" class="magnet wide-key">Space</div>
+      <div id="name-save" class="go">Save</div>
     </div>
   </div>
 </div>

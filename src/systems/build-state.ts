@@ -14,4 +14,6 @@ export const building = {
   sideways: { left: false, right: false },
   /** Any of the above changed. */
   changed: new Set<() => void>(),
+  /** Either player chose Race on it: the track is on the table, for both to set a race up on. */
+  finished: new Set<() => void>(),
 };

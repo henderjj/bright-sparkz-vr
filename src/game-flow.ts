@@ -15,7 +15,7 @@ import type { SessionState } from './net/net-session.js';
 export type PlayMode = 'solo' | 'practice' | 'host' | 'join' | 'link';
 
 /** The start screen's pages. */
-export type StartPage = 'home' | 'setup' | 'join' | 'lobby';
+export type StartPage = 'home' | 'setup' | 'join' | 'lobby' | 'name';
 
 /** What the start screen's lobby page says. */
 export interface LobbyScreen {

@@ -1061,32 +1061,36 @@ async function main() {
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-setup-in-game.png'], {});
   await rayClick(elementPosition('start-panel', 'setup-card-0'));
   check('Change set-up, over the game, lays another track', other === 'Flyover' && evalInApp('window.__track.name') === 'Oval', other);
-  // Name the track on the table with the panel's keys, and find it among the saved ones.
+  // Name a track of their own with the panel's keys, and find it among the saved ones.
+  await rayClick(elementPosition('start-panel', 'setup-back'));
+  evalInApp("(window.__track.choose('2'), window.__track.choose(window.__track.code), true)");
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'menu-save'));
+  await rayClick(elementPosition('start-panel', 'type-clear'));
+  await rayClick(elementPosition('start-panel', 'type-x'));
+  await rayClick(elementPosition('start-panel', 'type-r'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-name-track.png'], {});
+  await rayClick(elementPosition('start-panel', 'name-save'));
+  // Back on the game menu, which has nothing left to save.
+  const saveGone = !evalInApp("window.__gameMenu.shown('menu-save')");
+  await rayClick(elementPosition('menu-panel', 'menu-design'));
+  await rayClick(elementPosition('start-panel', 'setup-from-mine'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-saved-tracks.png'], {});
+  evalInApp("(window.__track.choose('1'), true)");
+  await rayClick(elementPosition('start-panel', 'setup-card-0'));
+  const mine = evalInApp(
+    '({ title: window.__track.title, card: window.__startScreen.chosen("setup-card-0"), files: window.__startScreen.shown("setup-import"), rename: window.__startScreen.shown("setup-rename") })',
+  );
+  check(
+    'A track is named with the ray, shows among the saved ones on Design, and goes on the table from there; no file buttons in VR',
+    saveGone && mine.title === 'Xr' && mine.card && mine.rename && !mine.files,
+    `${saveGone ? 'saved' : 'still to save'}, ${JSON.stringify(mine)}`,
+  );
+  await rayClick(elementPosition('start-panel', 'setup-delete'));
+  await rayClick(elementPosition('start-panel', 'setup-delete'));
+  evalInApp("(window.__track.choose('1'), true)");
   await rayClick(elementPosition('start-panel', 'setup-back'));
   await menuButtonPress();
-  await rayClick(elementPosition('menu-panel', 'menu-tracks'));
-  await rayClick(elementPosition('tracks-panel', 'track-save'));
-  await rayClick(elementPosition('tracks-panel', 'type-clear'));
-  await rayClick(elementPosition('tracks-panel', 'type-x'));
-  await rayClick(elementPosition('tracks-panel', 'type-r'));
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-name-track.png'], {});
-  await rayClick(elementPosition('tracks-panel', 'name-save'));
-  await rayClick(elementPosition('tracks-panel', 'lib-open'));
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-saved-tracks.png'], {});
-  const files = evalInApp("window.__gameMenu.shown('lib-files')");
-  await rayClick(elementPosition('tracks-panel', 'lib-0'));
-  await rayClick(elementPosition('tracks-panel', 'saved-race'));
-  const mine = evalInApp('({ title: window.__track.title, note: window.__gameMenu.text("saved-note") })');
-  check(
-    'A track is named with the ray, shows among the saved ones, and goes on the table from there; no file buttons in VR',
-    mine.title === 'Xr' && mine.note === 'This track is on the table.' && !files,
-    JSON.stringify(mine),
-  );
-  await rayClick(elementPosition('tracks-panel', 'saved-delete'));
-  await rayClick(elementPosition('tracks-panel', 'saved-delete'));
-  evalInApp("(window.__track.choose('1'), true)");
-  await rayClick(elementPosition('tracks-panel', 'lib-back'));
-  await rayClick(elementPosition('tracks-panel', 'track-back'));
   await rayClick(elementPosition('menu-panel', 'menu-restart'));
   const restarted = await waitFor(
     'the restart',

@@ -17,6 +17,8 @@ export interface SavedTrack {
 const KEY = 'bright-sparkz.library';
 /** Where the first release kept four tracks without names. Read once, and left alone. */
 const OLD_KEY = 'bright-sparkz.tracks';
+/** The track being built, or left half built. */
+const DRAFT_KEY = 'bright-sparkz.draft';
 export const MAX_NAME = 24;
 /** The biggest backup read, bytes: far more than a browser can keep. */
 export const MAX_FILE = 10_000_000;
@@ -154,6 +156,11 @@ export function aboutTrack(code: string): string {
   return `${track.lap.toFixed(1)} m a lap, ${sections.length} sections${extra}`;
 }
 
+/** A saved track with this very layout, under any name. */
+export function trackWithCode(list: readonly SavedTrack[], code: string): SavedTrack | undefined {
+  return list.find((t) => t.code === code);
+}
+
 /** A link that opens the game with this track on the table, under its name. */
 export function trackLink(code: string, name: string, here: string): string {
   const url = new URL(here);
@@ -180,6 +187,26 @@ export function savedTracks(): SavedTrack[] {
   } catch {
     // Nothing readable: nothing saved.
     return [];
+  }
+}
+
+/** The share code of the track left half built in this browser, or ''. It may well not be one that can be raced. */
+export function draftCode(): string {
+  try {
+    const code = localStorage.getItem(DRAFT_KEY) ?? '';
+    return (decodeLayout(code)?.length ?? 0) > 0 ? code : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Keep this layout as the track half built, in place of any other; '' forgets it. */
+export function keepDraft(code: string): void {
+  try {
+    if (code) localStorage.setItem(DRAFT_KEY, code);
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Full, or private browsing: it lasts as long as the page.
   }
 }
 

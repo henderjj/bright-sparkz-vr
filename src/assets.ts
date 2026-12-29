@@ -24,9 +24,4 @@ export default defineAssets({
     type: AssetType.UIKitML,
     name: 'Game Menu',
   },
-  'tracks-panel': {
-    url: publicAssetUrl('ui/tracks.uikitml'),
-    type: AssetType.UIKitML,
-    name: 'Tracks',
-  },
 });
