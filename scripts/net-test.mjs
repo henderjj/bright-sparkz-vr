@@ -627,7 +627,7 @@ async function lobbyChecks(browser, host, guest) {
     'The start screen joins a lobby typed on its keypad',
     typed !== null &&
       typed.page === 'lobby' &&
-      typed.title === 'Lobby SWRT' &&
+      typed.title === 'SWRT' &&
       typed.status === 'Waiting for your opponent.' &&
       typed.url.includes('room=SWRT'),
     JSON.stringify(typed),

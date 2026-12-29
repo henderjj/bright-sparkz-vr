@@ -63,7 +63,7 @@ To see how a check fares on a slow machine, run the test on two cores (`taskset 
 
 ## Performance budget
 
-The headset has 11 to 14 ms a frame, and the runners can't time one: they draw in software, several times slower than a Quest and by a different amount each hour. So CI checks what a frame costs by counting instead. `npm run test:budget` (`scripts/perf-budget.mjs`) loads the built game in a 640 × 360 page in each scene listed in the script (`start`, the start screen over the play area; `play`, a solo game; `race`, the biggest track with a computer car; `tracks`, the saved tracks' pictures in the menu; `build`, building on it). Once the scene has run for 3 s it samples for 6 s and keeps each count's highest:
+The headset has 11 to 14 ms a frame, and the runners can't time one: they draw in software, several times slower than a Quest and by a different amount each hour. So CI checks what a frame costs by counting instead. `npm run test:budget` (`scripts/perf-budget.mjs`) loads the built game in a 640 × 360 page in each scene listed in the script (`start`, the main menu over the play area; `setup`, the set-up screen with all its cars; `play`, a solo game; `race`, the biggest track with a computer car; `tracks`, the saved tracks' pictures in the menu; `build`, building on it). Once the scene has run for 3 s it samples for 6 s and keeps each count's highest:
 
 - **drawCalls**, **triangles**: what the renderer drew in the main view (`renderer.info`, which counts the frame's last render);
 - **sceneTriangles**, **visibleMeshes**: every visible mesh's triangles and count, wherever the camera looks, so a model added behind the player still counts;

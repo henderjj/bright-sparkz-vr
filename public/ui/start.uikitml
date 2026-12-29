@@ -1,179 +1,862 @@
 <!--
-  The start screen (src/systems/start-screen-system.ts): how to play, chosen
-  in VR with a controller ray or on the flat page with the mouse. Three pages,
-  shown one at a time: home (the choices), join (type a lobby code) and lobby
-  (waiting for the opponent). Panel, Divider, Button, ButtonLabel and
-  ButtonLabelSubtext come from the bundled Horizon kit.
+  The main menu and the set-up screen (src/systems/start-screen-system.ts,
+  src/systems/setup-pages.ts; docs/start-and-menu.md): one panel that never
+  changes size, with a page for the main menu, one for setting up a game, one
+  for typing a friend's code and one for waiting in a lobby. The cars on it
+  are models that stand in front of it (src/systems/panel-car.ts). Its two
+  typefaces, colours and what a chosen button looks like are in
+  src/systems/panel-look.ts: weight 600 is upright, 700 the slanted one.
 -->
 <style>
   .root {
     flex-direction: column;
-    width: 440px;
-    padding-top: 20px;
-    padding-bottom: 20px;
-    padding-left: 24px;
-    padding-right: 24px;
-    gap: 12px;
-  }
-
-  .title {
-    text-align: center;
-    font-size: 26px;
-    font-weight: 700;
-    color: #272727;
-  }
-
-  .title:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .text {
-    font-size: 14px;
-    line-height: 1.35;
-    color: #3a3a3a;
-  }
-
-  .text:dark {
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .hint {
-    font-size: 12px;
-    line-height: 1.35;
-    color: #5a5a5a;
-  }
-
-  .hint:dark {
-    color: rgba(255, 255, 255, 0.6);
+    width: 1000px;
+    height: 606px;
+    padding-top: 16px;
+    padding-right: 16px;
+    padding-bottom: 16px;
+    padding-left: 16px;
+    border-radius: 14px;
+    border-width: 3px;
+    border-color: #0b2028;
+    background-color: #0f3c49;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 600;
   }
 
   .page {
     flex-direction: column;
-    gap: 10px;
+    flex-grow: 1;
+    gap: 12px;
   }
 
-  .choice {
-    height: 64px;
-    justify-content: flex-start;
-    padding-left: 24px;
-    padding-right: 24px;
-  }
-
-  .choice-subtext {
-    font-size: 12px;
-  }
-
-  .code {
-    text-align: center;
-    font-size: 36px;
-    font-weight: 700;
-    letter-spacing: 6px;
-    color: #272727;
-  }
-
-  .code:dark {
-    color: rgba(255, 255, 255, 0.95);
-  }
-
-  .keys {
+  .head {
     flex-direction: row;
-    justify-content: space-between;
+    align-items: center;
+    height: 48px;
+    flex-shrink: 0;
+    gap: 14px;
   }
 
-  .key {
-    width: 46px;
-    min-width: 46px;
-    height: 46px;
+  .title {
+    font-size: 32px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .space {
+    flex-grow: 1;
+  }
+
+  .button {
+    height: 48px;
+    flex-shrink: 0;
+    padding-left: 18px;
+    padding-right: 18px;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 20px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .go {
+    width: 320px;
+    height: 60px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background-color: #d9372b;
+    text-align: center;
+    font-size: 31px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .words {
+    font-size: 20px;
+    line-height: 1.25;
+    color: #b5d3da;
+  }
+
+  .small {
     font-size: 18px;
+    line-height: 1.2;
+    color: #b5d3da;
+  }
+
+  .name {
+    font-size: 32px;
+    line-height: 1.05;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .middle {
+    flex-direction: row;
+    gap: 12px;
+    flex-grow: 1;
+  }
+
+  .wide {
+    flex-direction: row;
+    gap: 12px;
+    height: 344px;
+    flex-shrink: 0;
+  }
+
+  .again {
+    flex-direction: column;
+    width: 604px;
+    flex-shrink: 0;
+    gap: 8px;
+    padding-top: 14px;
+    padding-right: 18px;
+    padding-bottom: 14px;
+    padding-left: 18px;
+    border-radius: 10px;
+    background-color: #0a2b35;
+    border-width: 4px;
+    border-color: #f6cb1c;
+    cursor: pointer;
+  }
+
+  .again-pictures {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    flex-grow: 1;
+  }
+
+  .again-track {
+    width: 330px;
+    height: 186px;
+    flex-shrink: 0;
+  }
+
+  .again-car {
+    width: 220px;
+    height: 186px;
+  }
+
+  .again-title {
+    font-size: 50px;
+    line-height: 1;
+    font-weight: 700;
+    color: #f6cb1c;
+  }
+
+  .stack {
+    flex-direction: column;
+    gap: 10px;
+    flex-grow: 1;
+  }
+
+  .tile {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    flex-grow: 1;
+    flex-basis: 0;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 10px;
+    background-color: #0a2b35;
+    cursor: pointer;
+  }
+
+  .tile-title {
+    font-size: 29px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: #ffffff;
   }
 
   .row {
     flex-direction: row;
+    gap: 12px;
+    flex-grow: 1;
+  }
+
+  .tabs {
+    flex-direction: row;
+    gap: 6px;
+    height: 56px;
+    flex-shrink: 0;
+  }
+
+  .tab {
+    flex-grow: 1;
+    flex-basis: 0;
+    border-radius: 6px;
+    background-color: #0a2b35;
+    text-align: center;
+    font-size: 27px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .rail {
+    flex-direction: column;
+    width: 264px;
+    flex-shrink: 0;
     gap: 10px;
+  }
+
+  .slot {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    flex-grow: 1;
+    flex-basis: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-radius: 10px;
+    border-width: 4px;
+    border-color: #0a2b35;
+    background-color: #0a2b35;
+    cursor: pointer;
+  }
+
+  .slot-picture {
+    width: 104px;
+    height: 58px;
+    flex-shrink: 0;
+  }
+
+  .slot-words {
+    flex-direction: column;
+    width: 124px;
+  }
+
+  .slot-wide {
+    flex-direction: column;
+    width: 228px;
+  }
+
+  .slot-name {
+    font-size: 24px;
+    line-height: 1.05;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .stage {
+    flex-direction: column;
+    gap: 10px;
+    width: 692px;
+  }
+
+  .hero {
+    flex-direction: row;
+    height: 246px;
+    flex-shrink: 0;
+    gap: 18px;
+    padding-top: 14px;
+    padding-right: 16px;
+    padding-bottom: 14px;
+    padding-left: 16px;
+    border-radius: 10px;
+    background-color: #0a2b35;
+  }
+
+  .hero-picture {
+    width: 388px;
+    height: 218px;
+    flex-shrink: 0;
+  }
+
+  .hero-words {
+    flex-direction: column;
+    width: 254px;
+    gap: 7px;
+  }
+
+  .strip {
+    flex-direction: row;
+    gap: 8px;
+    flex-grow: 1;
+  }
+
+  .card {
+    flex-direction: column;
+    align-items: center;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    gap: 2px;
+    padding-top: 4px;
+    padding-right: 3px;
+    padding-bottom: 4px;
+    padding-left: 3px;
+    border-radius: 8px;
+    border-width: 4px;
+    border-color: #0a2b35;
+    background-color: #0a2b35;
+    cursor: pointer;
+  }
+
+  .card-picture {
+    width: 92px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+
+  .card-name {
+    width: 96px;
+    flex-grow: 1;
+    text-align: center;
+    font-size: 18px;
+    line-height: 1;
+    word-break: break-word;
+    color: #ffffff;
+  }
+
+  .turn {
+    width: 40px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .choices {
+    flex-direction: row;
+    gap: 4px;
+    flex-grow: 1;
+  }
+
+  .choice {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    height: 48px;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 20px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .rules {
+    flex-direction: column;
+    gap: 14px;
+    flex-grow: 1;
+    padding-top: 18px;
+    padding-right: 26px;
+    padding-bottom: 18px;
+    padding-left: 26px;
+    border-radius: 10px;
+    background-color: #0a2b35;
+  }
+
+  .rule {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    flex-shrink: 0;
+  }
+
+  .label {
+    width: 130px;
+    flex-shrink: 0;
+    color: #b5d3da;
+  }
+
+  .bar {
+    flex-direction: row;
+    align-items: center;
+    height: 20px;
+    gap: 8px;
+  }
+
+  .bar-label {
+    width: 88px;
+    flex-shrink: 0;
+    color: #b5d3da;
+  }
+
+  .bar-back {
+    flex-direction: row;
+    width: 150px;
+    height: 10px;
+    border-radius: 2px;
+    background-color: #0b2028;
+  }
+
+  .bar-fill {
+    height: 10px;
+    border-radius: 2px;
+    background-color: #f6cb1c;
+  }
+
+  .swatches {
+    flex-direction: row;
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .swatch {
+    width: 30px;
+    height: 44px;
+    flex-shrink: 0;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .dot {
+    width: 29px;
+    height: 29px;
+    border-radius: 15px;
+    border-width: 3px;
+    border-color: #0a2b35;
+  }
+
+  .fit {
+    flex-direction: column;
+    width: 246px;
+    flex-shrink: 0;
+    gap: 8px;
     justify-content: center;
   }
+
+  .number {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .step {
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 30px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .roundel {
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+    border-radius: 27px;
+    background-color: #ffffff;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 700;
+    color: #111111;
+  }
+
+  .magnet {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    height: 48px;
+    border-radius: 6px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 18px;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .foot {
+    flex-direction: row;
+    align-items: center;
+    height: 60px;
+    flex-shrink: 0;
+    gap: 14px;
+  }
+
+  .code {
+    text-align: center;
+    font-size: 84px;
+    line-height: 1.1;
+    letter-spacing: 8px;
+    font-weight: 700;
+    color: #f6cb1c;
+  }
+
+  .centred {
+    text-align: center;
+    font-size: 24px;
+    line-height: 1.3;
+    color: #ffffff;
+  }
+
+  .keys {
+    flex-direction: row;
+    gap: 8px;
+    height: 72px;
+    flex-shrink: 0;
+  }
+
+  .key {
+    flex-grow: 1;
+    flex-basis: 0;
+    border-radius: 8px;
+    background-color: #1c5564;
+    text-align: center;
+    font-size: 32px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
 </style>
-<Panel id="start-root" class="root">
-  <div class="title">Bright Sparkz</div>
-  <Divider></Divider>
-
+<div id="start-root" class="root">
   <div id="start-home" class="page">
-    <div class="text">How do you want to play?</div>
-    <Button id="start-solo" class="choice" variant="primary">
-      <ButtonLabel>
-        Play solo
-        <ButtonLabelSubtext class="choice-subtext">Play on your own.</ButtonLabelSubtext>
-      </ButtonLabel>
-    </Button>
-    <Button id="start-practice" class="choice" variant="secondary">
-      <ButtonLabel>
-        Solo with the practice opponent
-        <ButtonLabelSubtext class="choice-subtext">A bot on a PC page plays your opponent.</ButtonLabelSubtext>
-      </ButtonLabel>
-    </Button>
-    <Button id="start-host" class="choice" variant="secondary">
-      <ButtonLabel>
-        Start a lobby
-        <ButtonLabelSubtext class="choice-subtext">Get a code to give a friend.</ButtonLabelSubtext>
-      </ButtonLabel>
-    </Button>
-    <Button id="start-join" class="choice" variant="secondary">
-      <ButtonLabel>
-        Join a lobby
-        <ButtonLabelSubtext class="choice-subtext">Type your friend's code.</ButtonLabelSubtext>
-      </ButtonLabel>
-    </Button>
-    <div id="start-home-hint" class="hint">While you play, Y on the left controller opens the game menu, and X shows the perf HUD.</div>
+    <div class="head">
+      <div class="title">Bright Sparkz</div>
+      <div class="space"></div>
+      <div id="start-exit" class="button" style="display: none">Exit VR</div>
+    </div>
+    <div class="wide">
+      <div id="start-again" class="again">
+        <div id="start-again-title" class="again-title">Quick race</div>
+        <div class="again-pictures">
+          <img id="start-again-track" class="again-track" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          <div id="start-again-car" class="again-car"></div>
+        </div>
+        <div id="start-again-about" class="words">Oval, 5 laps</div>
+      </div>
+      <div class="stack">
+        <div id="start-single" class="tile">
+          <div class="tile-title">Single player</div>
+          <div class="words">Race the computer, or the clock.</div>
+        </div>
+        <div id="start-host" class="tile">
+          <div class="tile-title">Host a game</div>
+          <div class="words">Get a code to give a friend.</div>
+        </div>
+        <div id="start-join" class="tile">
+          <div class="tile-title">Join a game</div>
+          <div class="words">Type your friend's code.</div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div id="start-designer" class="tile">
+        <div class="tile-title">Track designer</div>
+        <div class="words">Build a track, or change one.</div>
+      </div>
+      <div id="start-settings" class="tile">
+        <div class="tile-title">Settings</div>
+        <div class="words">Moving, controls, sound.</div>
+      </div>
+    </div>
+    <div id="start-home-hint" class="words">While you play, Y on the left controller opens the game menu.</div>
   </div>
-
+  <div id="start-setup-page" class="page" style="display: none">
+    <div class="head">
+      <div id="setup-back" class="button">Back</div>
+      <div id="setup-title" class="title">Single player</div>
+    </div>
+    <div class="tabs">
+      <div id="setup-mode-race" class="tab">Race</div>
+      <div id="setup-mode-trial" class="tab">Time trial</div>
+      <div id="setup-mode-free" class="tab">Practice</div>
+      <div id="setup-mode-design" class="tab">Design</div>
+    </div>
+    <div class="middle">
+      <div id="setup-rail-race" class="rail">
+        <div id="setup-tab-track" class="slot">
+          <img id="setup-tab-track-picture" class="slot-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          <div class="slot-words">
+            <div id="setup-tab-track-kind" class="small">Track</div>
+            <div id="setup-tab-track-name" class="slot-name">-</div>
+          </div>
+        </div>
+        <div id="setup-tab-car" class="slot">
+          <div id="setup-tab-car-picture" class="slot-picture"></div>
+          <div class="slot-words">
+            <div id="setup-tab-car-kind" class="small">Car</div>
+            <div id="setup-tab-car-name" class="slot-name">-</div>
+          </div>
+        </div>
+        <div id="setup-tab-rules" class="slot">
+          <div class="slot-wide">
+            <div class="small">Rules</div>
+            <div id="setup-tab-rules-name" class="slot-name">-</div>
+          </div>
+        </div>
+      </div>
+      <div id="setup-rail-design" class="rail" style="display: none">
+        <div id="setup-from-new" class="slot">
+          <div class="slot-wide">
+            <div class="small">Start from</div>
+            <div class="slot-name">Empty table</div>
+          </div>
+        </div>
+        <div id="setup-from-mine" class="slot">
+          <div class="slot-wide">
+            <div class="small">Start from</div>
+            <div class="slot-name">My tracks</div>
+          </div>
+        </div>
+        <div id="setup-from-ready" class="slot">
+          <div class="slot-wide">
+            <div class="small">Start from</div>
+            <div class="slot-name">Ready-made</div>
+          </div>
+        </div>
+      </div>
+      <div id="setup-stage-track" class="stage">
+        <div class="hero">
+          <img id="setup-track-picture" class="hero-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          <div class="hero-words">
+            <div id="setup-track-name" class="name">Oval</div>
+            <div id="setup-track-size" class="words">-</div>
+            <div id="setup-track-about" class="words">-</div>
+            <div class="space"></div>
+            <div id="setup-lists" class="choices">
+              <div id="setup-list-ready" class="choice">Ready-made</div>
+              <div id="setup-list-mine" class="choice">My tracks</div>
+            </div>
+          </div>
+        </div>
+        <div class="strip">
+          <div id="setup-cards-back" class="turn" style="display: none">&lt;</div>
+          <div id="setup-card-0" class="card">
+            <img id="setup-card-0-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-0-name" class="card-name">-</div>
+          </div>
+          <div id="setup-card-1" class="card">
+            <img id="setup-card-1-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-1-name" class="card-name">-</div>
+          </div>
+          <div id="setup-card-2" class="card">
+            <img id="setup-card-2-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-2-name" class="card-name">-</div>
+          </div>
+          <div id="setup-card-3" class="card">
+            <img id="setup-card-3-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-3-name" class="card-name">-</div>
+          </div>
+          <div id="setup-card-4" class="card">
+            <img id="setup-card-4-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-4-name" class="card-name">-</div>
+          </div>
+          <div id="setup-card-5" class="card">
+            <img id="setup-card-5-picture" class="card-picture" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+            <div id="setup-card-5-name" class="card-name">-</div>
+          </div>
+          <div id="setup-cards-none" class="words" style="display: none">-</div>
+          <div id="setup-cards-on" class="turn" style="display: none">&gt;</div>
+        </div>
+      </div>
+      <div id="setup-stage-car" class="stage" style="display: none">
+        <div class="hero">
+          <div id="setup-car-picture" class="hero-picture"></div>
+          <div class="hero-words">
+            <div id="setup-car-name" class="name">Hypercar</div>
+            <div id="setup-car-about" class="small">-</div>
+            <div class="bar">
+              <div class="bar-label">Grip</div>
+              <div class="bar-back">
+                <div id="setup-bar-grip" class="bar-fill"></div>
+              </div>
+            </div>
+            <div class="bar">
+              <div class="bar-label">Pull</div>
+              <div class="bar-back">
+                <div id="setup-bar-pull" class="bar-fill"></div>
+              </div>
+            </div>
+            <div class="bar">
+              <div class="bar-label">Top speed</div>
+              <div class="bar-back">
+                <div id="setup-bar-speed" class="bar-fill"></div>
+              </div>
+            </div>
+            <div class="swatches">
+              <div id="setup-colour-0" class="swatch">
+                <div id="setup-colour-0-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-1" class="swatch">
+                <div id="setup-colour-1-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-2" class="swatch">
+                <div id="setup-colour-2-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-3" class="swatch">
+                <div id="setup-colour-3-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-4" class="swatch">
+                <div id="setup-colour-4-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-5" class="swatch">
+                <div id="setup-colour-5-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-6" class="swatch">
+                <div id="setup-colour-6-dot" class="dot"></div>
+              </div>
+              <div id="setup-colour-7" class="swatch">
+                <div id="setup-colour-7-dot" class="dot"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="strip">
+          <div id="setup-car-hypercar" class="card">
+            <div id="setup-car-hypercar-picture" class="card-picture"></div>
+            <div class="card-name">Hypercar</div>
+          </div>
+          <div id="setup-car-eighties" class="card">
+            <div id="setup-car-eighties-picture" class="card-picture"></div>
+            <div class="card-name">Eighties</div>
+          </div>
+          <div id="setup-car-grandprix" class="card">
+            <div id="setup-car-grandprix-picture" class="card-picture"></div>
+            <div class="card-name">Grand prix</div>
+          </div>
+          <div id="setup-car-sixties" class="card">
+            <div id="setup-car-sixties-picture" class="card-picture"></div>
+            <div class="card-name">Coupe</div>
+          </div>
+          <div class="fit">
+            <div class="number">
+              <div id="setup-number-down" class="step">-</div>
+              <div id="setup-number" class="roundel">7</div>
+              <div id="setup-number-up" class="step">+</div>
+              <div id="setup-number-ten" class="step">+10</div>
+            </div>
+            <div class="choices">
+              <div id="setup-magnet-none" class="magnet">No magnet</div>
+              <div id="setup-magnet-standard" class="magnet">Standard</div>
+              <div id="setup-magnet-strong" class="magnet">Strong</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="setup-stage-rules" class="stage" style="display: none">
+        <div class="rules">
+          <div id="setup-rules-title" class="name">Race</div>
+          <div id="setup-rules-about" class="words">-</div>
+          <div id="setup-rule-opponent" class="rule">
+            <div class="label">Opponent</div>
+            <div class="choices">
+              <div id="setup-opponent-none" class="choice">None</div>
+              <div id="setup-opponent-easy" class="choice">Easy</div>
+              <div id="setup-opponent-medium" class="choice">Medium</div>
+              <div id="setup-opponent-hard" class="choice">Hard</div>
+            </div>
+          </div>
+          <div id="setup-rule-laps" class="rule">
+            <div class="label">Laps</div>
+            <div class="choices">
+              <div id="setup-laps-5" class="choice">5</div>
+              <div id="setup-laps-10" class="choice">10</div>
+              <div id="setup-laps-25" class="choice">25</div>
+              <div id="setup-laps-50" class="choice">50</div>
+            </div>
+          </div>
+          <div id="setup-rule-halves" class="rule">
+            <div class="label">Lanes</div>
+            <div class="choices">
+              <div id="setup-halves-0" class="choice">Keep yours</div>
+              <div id="setup-halves-1" class="choice">Swap halfway</div>
+            </div>
+          </div>
+          <div id="setup-rule-laneButton" class="rule">
+            <div class="label">Lane button</div>
+            <div class="choices">
+              <div id="setup-laneButton-1" class="choice">On</div>
+              <div id="setup-laneButton-0" class="choice">Off (classic)</div>
+            </div>
+          </div>
+          <div id="setup-record" class="rule" style="display: none">
+            <div class="label">Your record</div>
+            <div id="setup-record-time" class="name">-</div>
+            <div class="space"></div>
+            <div id="setup-record-clear" class="button">Forget it</div>
+          </div>
+        </div>
+      </div>
+      <div id="setup-stage-new" class="stage" style="display: none">
+        <div class="rules">
+          <div class="name">An empty table</div>
+          <div class="words">The cars go away and every part comes out along both sides of the table. Join parts up until the loop closes, then open the menu with Y and choose Race on it.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <div id="setup-summary" class="words">-</div>
+      <div class="space"></div>
+      <div id="setup-go" class="go">Start the race</div>
+    </div>
+  </div>
   <div id="start-join-page" class="page" style="display: none">
-    <div class="text">Type your opponent's four-letter code.</div>
+    <div class="head">
+      <div id="start-join-back" class="button">Back</div>
+      <div class="title">Join a game</div>
+      <div class="space"></div>
+      <div id="start-join-bot" class="button" style="display: none">Join as practice opponent</div>
+    </div>
+    <div class="centred">Type your friend's four-letter code.</div>
     <div id="start-code" class="code">_ _ _ _</div>
     <div class="keys">
-      <Button id="key-A" class="key" variant="secondary">A</Button>
-      <Button id="key-B" class="key" variant="secondary">B</Button>
-      <Button id="key-C" class="key" variant="secondary">C</Button>
-      <Button id="key-D" class="key" variant="secondary">D</Button>
-      <Button id="key-E" class="key" variant="secondary">E</Button>
-      <Button id="key-F" class="key" variant="secondary">F</Button>
-      <Button id="key-G" class="key" variant="secondary">G</Button>
-      <Button id="key-H" class="key" variant="secondary">H</Button>
+      <div id="key-A" class="key">A</div>
+      <div id="key-B" class="key">B</div>
+      <div id="key-C" class="key">C</div>
+      <div id="key-D" class="key">D</div>
+      <div id="key-E" class="key">E</div>
+      <div id="key-F" class="key">F</div>
+      <div id="key-G" class="key">G</div>
+      <div id="key-H" class="key">H</div>
     </div>
     <div class="keys">
-      <Button id="key-J" class="key" variant="secondary">J</Button>
-      <Button id="key-K" class="key" variant="secondary">K</Button>
-      <Button id="key-M" class="key" variant="secondary">M</Button>
-      <Button id="key-N" class="key" variant="secondary">N</Button>
-      <Button id="key-P" class="key" variant="secondary">P</Button>
-      <Button id="key-Q" class="key" variant="secondary">Q</Button>
-      <Button id="key-R" class="key" variant="secondary">R</Button>
-      <Button id="key-S" class="key" variant="secondary">S</Button>
+      <div id="key-J" class="key">J</div>
+      <div id="key-K" class="key">K</div>
+      <div id="key-M" class="key">M</div>
+      <div id="key-N" class="key">N</div>
+      <div id="key-P" class="key">P</div>
+      <div id="key-Q" class="key">Q</div>
+      <div id="key-R" class="key">R</div>
+      <div id="key-S" class="key">S</div>
     </div>
     <div class="keys">
-      <Button id="key-T" class="key" variant="secondary">T</Button>
-      <Button id="key-U" class="key" variant="secondary">U</Button>
-      <Button id="key-V" class="key" variant="secondary">V</Button>
-      <Button id="key-W" class="key" variant="secondary">W</Button>
-      <Button id="key-X" class="key" variant="secondary">X</Button>
-      <Button id="key-Y" class="key" variant="secondary">Y</Button>
-      <Button id="key-Z" class="key" variant="secondary">Z</Button>
-      <Button id="key-del" class="key" variant="tertiary">Del</Button>
+      <div id="key-T" class="key">T</div>
+      <div id="key-U" class="key">U</div>
+      <div id="key-V" class="key">V</div>
+      <div id="key-W" class="key">W</div>
+      <div id="key-X" class="key">X</div>
+      <div id="key-Y" class="key">Y</div>
+      <div id="key-Z" class="key">Z</div>
+      <div id="key-del" class="key">Del</div>
     </div>
-    <div class="row">
-      <Button id="start-join-back" variant="tertiary">Back</Button>
-      <Button id="start-join-go" variant="primary">Join</Button>
+    <div class="space"></div>
+    <div class="foot">
+      <div id="start-join-error" class="words" style="display: none">Codes are four letters.</div>
+      <div class="space"></div>
+      <div id="start-join-go" class="go">Join</div>
     </div>
-    <Button id="start-join-bot" variant="secondary" style="display: none">Join as practice opponent</Button>
-    <div id="start-join-error" class="hint" style="display: none">Lobby codes are four letters.</div>
   </div>
-
   <div id="start-lobby-page" class="page" style="display: none">
+    <div class="head">
+      <div id="start-lobby-back" class="button">Leave this game</div>
+    </div>
+    <div class="space"></div>
     <div id="start-lobby-title" class="code">Lobby</div>
-    <div id="start-lobby-status" class="text">Joining...</div>
-    <div id="start-lobby-help" class="hint">Tell your opponent the code.</div>
-    <div class="row">
-      <Button id="start-lobby-back" variant="tertiary">Leave lobby</Button>
-      <Button id="start-lobby-play" variant="primary">Start playing</Button>
+    <div id="start-lobby-status" class="centred">Joining...</div>
+    <div id="start-lobby-help" class="centred">Tell your opponent the code.</div>
+    <div class="space"></div>
+    <div class="foot">
+      <div class="space"></div>
+      <div id="start-lobby-play" class="go">Start playing</div>
     </div>
   </div>
-</Panel>
+</div>

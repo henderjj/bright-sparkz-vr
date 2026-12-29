@@ -97,6 +97,8 @@ export interface Settings {
   number: number;
   /** This player's skin tone, by its number in SKIN_TONES (src/scene-assets/hand.scene-asset.ts). */
   skin: number;
+  /** This player has raced before: the main menu offers their last race again, not a first one. */
+  raced: boolean;
   /** How loud the game's own sounds are (src/systems/audio-bus.ts). */
   sounds: SoundLevel;
 }
@@ -155,6 +157,7 @@ export const DEFAULT_SETTINGS: Settings = {
   car: 'hypercar',
   number: 7,
   skin: 1,
+  raced: false,
   sounds: 'full',
 };
 
@@ -227,6 +230,7 @@ export function parseSettings(search: string): Settings {
     car: oneOf(params, 'car', CAR_MODELS, d.car),
     number: Math.round(num(params, 'number', d.number, 1, 99)),
     skin: Math.round(num(params, 'skin', d.skin, 0, 4)),
+    raced: bool(params, 'raced', d.raced),
     sounds: oneOf(params, 'sounds', ['full', 'quiet', 'off'], d.sounds),
   };
 }

@@ -4,23 +4,51 @@ import { TRACK_WIDTH } from './sim/track.js';
 
 /** Draws a track's plan on a canvas, for the menu (docs/saved-tracks.md). Every track fills its picture, whatever its size on the table. */
 
-const BACKGROUND = '#dfe5dc';
-const EDGE = '#ffffff';
-const BANK_EDGE = '#e8a33d';
-/** Road at table height, and higher up: lighter the higher it is. */
-const ROADS = ['#33363b', '#3f4a5c', '#4b5f7f', '#5a76a3', '#6b8fc6', '#7fa8e6'];
-const SLOT = '#c4cad2';
-const CHANGE_SLOT = '#5fe0c4';
-const START = '#d8342b';
+export interface PicturePalette {
+  background: string;
+  edge: string;
+  bankEdge: string;
+  /** Road at table height, and higher up: lighter the higher it is. */
+  roads: readonly string[];
+  slot: string;
+  changeSlot: string;
+  start: string;
+}
+
+const LIGHT: PicturePalette = {
+  background: '#dfe5dc',
+  edge: '#ffffff',
+  bankEdge: '#e8a33d',
+  roads: ['#33363b', '#3f4a5c', '#4b5f7f', '#5a76a3', '#6b8fc6', '#7fa8e6'],
+  slot: '#c4cad2',
+  changeSlot: '#5fe0c4',
+  start: '#d8342b',
+};
+/** For the dark panels (src/systems/panel-look.ts). */
+export const DARK: PicturePalette = {
+  background: '#0a2b35',
+  edge: '#ffffff',
+  bankEdge: '#f6cb1c',
+  roads: ['#2b3a40', '#41555d', '#566f78', '#6b858e', '#7f9aa3', '#94afb8'],
+  slot: '#c9d6da',
+  changeSlot: '#39d3ac',
+  start: '#e8402f',
+};
 /** Clear space round the track, and the edging each side of the road, as shares of the picture's height. */
 const MARGIN = 0.07;
 const EDGING = 0.016;
 /** Lane changers' slots stand out. */
 const CHANGERS = new Set(['change', 'changeCurve', 'swap', 'squeeze']);
 
-export function drawTrackPicture(ctx: CanvasRenderingContext2D, sections: readonly Section[], width: number, height: number): void {
+export function drawTrackPicture(
+  ctx: CanvasRenderingContext2D,
+  sections: readonly Section[],
+  width: number,
+  height: number,
+  palette = LIGHT,
+): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = BACKGROUND;
+  ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, width, height);
   const picture = pictureOf(sections);
   if (picture.roads.length === 0) return;
@@ -60,12 +88,12 @@ export function drawTrackPicture(ctx: CanvasRenderingContext2D, sections: readon
   // One height at a time, edging first, so a bridge's edging cuts across the road beneath and never across its own.
   for (const level of new Set(picture.roads.map((r) => r.height))) {
     const here = picture.roads.filter((r) => r.height === level);
-    for (const r of here) stroke(r.middle, r.bank ? BANK_EDGE : EDGE, road);
+    for (const r of here) stroke(r.middle, r.bank ? palette.bankEdge : palette.edge, road);
     // Its ends lap over the joints, or a hairline shows at each.
-    for (const r of here) stroke(r.middle, ROADS[Math.min(level, ROADS.length - 1)], road - 2 * edging, 1);
+    for (const r of here) stroke(r.middle, palette.roads[Math.min(level, palette.roads.length - 1)], road - 2 * edging, 1);
     for (const r of here) {
       const changer = CHANGERS.has(r.kind);
-      for (const slot of r.slots) stroke(slot, changer ? CHANGE_SLOT : SLOT, changer ? thin * 1.5 : thin);
+      for (const slot of r.slots) stroke(slot, changer ? palette.changeSlot : palette.slot, changer ? thin * 1.5 : thin);
     }
   }
   const { start } = picture;
@@ -75,7 +103,7 @@ export function drawTrackPicture(ctx: CanvasRenderingContext2D, sections: readon
   ctx.rotate(-start.yaw);
   // Big enough to see on a small picture.
   const mark = Math.max(road, height * 0.13);
-  ctx.fillStyle = START;
+  ctx.fillStyle = palette.start;
   ctx.fillRect(-mark * 0.62, -thin * 1.5, mark * 1.24, thin * 3);
   ctx.beginPath();
   ctx.moveTo(0, -mark * 0.85);

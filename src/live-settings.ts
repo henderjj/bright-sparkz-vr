@@ -288,7 +288,7 @@ export function onSettingChange(listener: Listener): () => void {
  * update the settings everyone reads, keep the choice in this browser for
  * next time, and tell the systems that apply it.
  */
-export function changeSetting(item: LiveItem, value: string): void {
+export function changeSetting(item: Pick<LiveItem, 'key' | 'current'>, value: string): void {
   (settings as unknown as Record<string, unknown>)[item.key] = typed(item.key, value);
   try {
     const saved = localStorage.getItem(SAVED_SETTINGS_KEY) ?? '';
@@ -305,6 +305,13 @@ export function changeSetting(item: LiveItem, value: string): void {
   for (const listener of listeners) {
     listener(item.key);
   }
+}
+
+/** Change setting `key` to `value`, as `changeSetting` does, if it isn't that already. */
+export function setSetting<K extends LiveItem['key']>(key: K, value: Settings[K]): void {
+  if (settings[key] === value) return;
+  const spell = (v: Settings[keyof Settings]) => (typeof v === 'boolean' ? onOff(v) : String(v));
+  changeSetting({ key, current: (s) => spell(s[key]) }, spell(value));
 }
 
 /** Take over settings the opponent chose, for this visit only, and tell the systems and the menu. */

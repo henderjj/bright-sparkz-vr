@@ -3,53 +3,63 @@
   "scenes": {
     "start": {
       "drawCalls": 18,
-      "triangles": 9598,
-      "sceneTriangles": 9631,
-      "visibleMeshes": 34,
-      "programs": 10,
+      "triangles": 11367,
+      "sceneTriangles": 11438,
+      "visibleMeshes": 55,
+      "programs": 11,
       "geometries": 19,
       "textures": 6,
-      "objects": 994
+      "objects": 1426
+    },
+    "setup": {
+      "drawCalls": 26,
+      "triangles": 22766,
+      "sceneTriangles": 22837,
+      "visibleMeshes": 63,
+      "programs": 11,
+      "geometries": 27,
+      "textures": 7,
+      "objects": 1426
     },
     "play": {
       "drawCalls": 12,
       "triangles": 8952,
-      "sceneTriangles": 8984,
-      "visibleMeshes": 28,
-      "programs": 9,
-      "geometries": 15,
-      "textures": 3,
-      "objects": 991
+      "sceneTriangles": 9023,
+      "visibleMeshes": 48,
+      "programs": 10,
+      "geometries": 17,
+      "textures": 4,
+      "objects": 1424
     },
     "race": {
       "drawCalls": 17,
       "triangles": 18865,
       "sceneTriangles": 18897,
-      "visibleMeshes": 33,
-      "programs": 9,
-      "geometries": 20,
-      "textures": 3,
-      "objects": 1011
+      "visibleMeshes": 51,
+      "programs": 10,
+      "geometries": 22,
+      "textures": 5,
+      "objects": 1445
     },
     "tracks": {
       "drawCalls": 25,
       "triangles": 17292,
-      "sceneTriangles": 17324,
-      "visibleMeshes": 41,
-      "programs": 11,
-      "geometries": 21,
-      "textures": 13,
-      "objects": 1017
+      "sceneTriangles": 17363,
+      "visibleMeshes": 60,
+      "programs": 12,
+      "geometries": 22,
+      "textures": 14,
+      "objects": 1451
     },
     "build": {
       "drawCalls": 17,
-      "triangles": 22354,
-      "sceneTriangles": 22386,
-      "visibleMeshes": 30,
-      "programs": 10,
-      "geometries": 20,
-      "textures": 4,
-      "objects": 1011
+      "triangles": 22791,
+      "sceneTriangles": 22862,
+      "visibleMeshes": 52,
+      "programs": 13,
+      "geometries": 25,
+      "textures": 6,
+      "objects": 1445
     }
   }
 }

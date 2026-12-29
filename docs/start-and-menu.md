@@ -6,14 +6,42 @@ How players get into a game and change settings without leaving VR. The rules he
 
 The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the lobby is doing, a **Game menu** button and the **Start-up settings** that reload the page. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a lobby connects.
 
-When VR starts, the start screen (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands a metre in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen.
+When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands 1.3 m in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen. While the game menu is open it stands aside.
 
-- **Play solo** closes it and the game is on.
-- **Solo with the practice opponent** starts a lobby and shows its code with a link (`?room=CODE&bot=1`) to open on a PC, which then plays the second player.
-- **Start a lobby** makes a four-letter code to give a friend.
-- **Join a lobby** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice opponent** reloads the page as the bot in that lobby.
+- **The big button** is one press from racing. On a device that has never raced it is **Quick race**: the Oval, five laps, an easy driver. After that it is the last game again, with a picture of its track and car: **Race again**, **Beat the clock** or **Keep practising**. With a track half built on the table it is **Keep building**.
+- **Single player** opens the set-up screen; **Track designer** opens the same screen on its Design tab.
+- **Host a game** makes a four-letter code to give a friend.
+- **Join a game** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice opponent** reloads the page as the bot in that game.
+- **Settings** opens the game menu.
 
-In a lobby the lobby page says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the opponent has joined it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave lobby** goes back. A page opened from a link with a lobby code goes straight to the lobby page, and the practice opponent's page never shows the screen.
+Host and Join lead to a page that says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the opponent has joined it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave this game** goes back. A page opened from a link with a code goes straight there, one opened from a link to a friend's track goes to the set-up screen, and the practice opponent's page never shows any of it.
+
+## Setting up a game
+
+John chose this layout, "Garage", from four on 29 December 2026. One panel, always the same size, whichever way to play and whatever is being chosen:
+
+- **Tabs** along the top for the ways to play: **Race**, **Time trial**, **Practice** and **Design**.
+- **A rail** on the left with a slot for each thing to choose, showing what is chosen now. For driving they are Track, Car and Rules; for Design they are what to start from: an empty table, one of my tracks, or a ready-made one.
+- **A stage** that shows the picked slot large, with the choices as cards below it.
+- **A line** saying all of what is about to happen, and one red button that does it: **Start the race**, **Start the clock**, **Start driving** or **Start building**.
+
+| Slot | On the stage |
+| --- | --- |
+| Track | Its plan, name, length and what it is like; cards for the six ready-made tracks, or for the player's own ([saved-tracks.md](saved-tracks.md)), with arrows when there are more than six |
+| Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the four cars, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
+| Rules | Only the rows the game has. Race: Opponent (None, Easy, Medium, Hard), Laps, Lanes (with an even number of laps, as two halves need one), Lane button (on a track that has lane changers worked by it). Time trial: the record, and **Forget it**. Practice: Opponent |
+
+Everything picked is on the table at once, behind the panel. Picking a car also picks its style, so the track changes to suit. A track left half built is put away when another is picked or a game is started.
+
+The first time, Single player opens as Quick race's race. After that it opens as it was left. The setting `raced` remembers which it is.
+
+### Its look
+
+Dark petrol panels, yellow for what is chosen, red for the one button that starts things (`src/systems/panel-look.ts`), and Barlow Condensed, upright for reading and slanted for names and buttons. Text is at least 18 px on a panel 1,000 px and 1.35 m wide, which at 1.3 m is about 19 thousandths of the distance high; buttons are at least 44 px. The font's two atlases in `public/fonts/` hold only the characters the game writes: add to them (`msdf-bmfont-xml`, 512 × 256) before writing a new one.
+
+The cars are the game's own models (`src/systems/panel-car.ts`), squashed to three tenths of their depth like a coin's relief, so one can turn without reaching out at the player or sinking through the panel. They are lit from the panel's upper left as if they weren't squashed. The panel is drawn over the world, so the depth buffer is cleared before its cars are drawn, and anything drawn after them that tests depth would show through walls: keep the pointer's beam, which doesn't, last.
+
+In code, what is offered and said is `src/setup.ts` (no engine, unit-tested), and the screen is `src/systems/setup-pages.ts`.
 
 ## The game menu
 
@@ -37,6 +65,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | Race | Lane button, Magnets | On or classic; own choice or all the host's ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Race | Forget the record | In a time trial |
 | Race, Practice | Your car | Knock it off, Put it back |
+| Race, Practice | A second player | Hosts a game and shows its code with a link (`?room=CODE&bot=1`) to open on a PC, which then plays the second player |
 | Track | Ready-made tracks | Six, see [track-sections.md](track-sections.md) |
 | Track | Change it, New layout | see [course-editor.md](course-editor.md); while building, the page has its buttons instead |
 | Track | Save it, Copy a link, Your saved tracks | Named tracks with pictures, export and import: [saved-tracks.md](saved-tracks.md) |
@@ -52,7 +81,7 @@ How it should look and work (each rule fixed something a headset playtest found 
 | More | Frame rate (Hz) | 72, 80, 90, 120 |
 | More | Foveation | Off, Half, Full |
 
-Below them, **Back to start screen** leaves any lobby and shows the start screen, and **Exit VR** ends the session.
+Below them, **Back to the main menu** leaves any game with a friend and shows the main menu, and **Exit VR** ends the session.
 
 Add a Practice button for each feature that jumps straight to the situation its headset check needs. In a lobby, a guest's Practice button asks the host, who sets it up for both.
 
@@ -64,12 +93,15 @@ Seated lifts your view to an eye height of 1.45 m, so the table is where it woul
 
 ## Checks
 
-Unit tests cover the words on the lobby page and the menu, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, a ray click on **Play solo** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a colour, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
+Unit tests cover the words on the main menu, set-up screen, lobby page and game menu, which rules each way to play shows, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, the ray picks a car, Practice and no opponent on the set-up screen and **Start driving** closes it, Y opens the menu in front of the player, the ray turns the HUD off and on, picks seated and standing play, steps the height and picks a colour, and Y and B close it. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, muting yourself and the opponent, the colour reaching the opponent, the HUD and height settings saving at once, and the start-up settings keeping the menu's choices when they reload the page.
 
 ## Headset check
 
-1. Open the game in Quest Browser and press **Enter VR** on the page. The start screen should stand in front of you.
-2. Point at **Play solo** and pull the trigger: nothing should be left in front of you.
-3. Press **Y**. Pick a colour (your hand controller and car change), **Seated**, **Standing** and **Detect**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
-4. Start once from a chair and once standing, without touching the setting. Each time the table should be at a natural height. Then get up or sit down while the start screen is showing: your view should glide to match.
-5. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.
+1. Open the game in Quest Browser and press **Enter VR** on the page. The main menu should stand in front of you, all of it in view without turning your head. Say whether the smallest words are easy to read.
+2. Press **Quick race**. You should be on the grid of the Oval with one other car and the lights about to start. Press **Y**, then **Back to the main menu**: the big button now says **Race again**.
+3. Press **Single player** and go through the tabs and the three slots. The panel should never change size or move. Look at the turning car from the front and from either side: it should look like a model standing on the panel, with no flicker and nothing poking out at you.
+4. Pick a car, a colour and a number, then a track and some rules, and press the red button. What you raced should be what you picked. Say whether anything took more presses than you expected.
+5. Press **Track designer**, start from a ready-made track, and check you are building on it. Go back to the main menu: **Keep building** should take you back to it.
+6. Press **Y**. Pick a colour (your hand controller and car change), **Seated**, **Standing** and **Detect**, **+** and **−** on the height, and the frame rate (the wrist HUD shows the new Hz). Say whether anything is hard to hit with the ray or hard to read. Press Y again to close it.
+7. Start once from a chair and once standing, without touching the setting. Each time the table should be at a natural height. Then get up or sit down while the start screen is showing: your view should glide to match.
+8. With a second player or the practice opponent, try **My microphone: Muted** and **Opponent's voice: Muted**.

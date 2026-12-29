@@ -5,8 +5,9 @@ import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { SKIN_TONES } from '../scene-assets/hand.scene-asset.js';
 import { myCar, settings } from '../settings.js';
+import { CAR_ABOUT } from '../setup.js';
 import { DEFAULT_CHARACTER_HEIGHT, EYES_BELOW_TOP, MAX_CHARACTER_HEIGHT, MIN_CHARACTER_HEIGHT } from '../sim/body-height.js';
-import { CAR_MODELS, type CarModel, carIn, type RaceStyle } from '../sim/slot-car.js';
+import { CAR_MODELS, carIn, type RaceStyle } from '../sim/slot-car.js';
 import { READY_TRACKS } from '../sim/tracks.js';
 import { body, chooseBody } from './body-height-system.js';
 import { OPEN_MENU_EVENT } from './net-system.js';
@@ -96,12 +97,6 @@ function ownHeight(): number {
   return body.eye - body.offset + EYES_BELOW_TOP;
 }
 
-const CAR_ABOUT: Record<CarModel, string> = {
-  hypercar: 'Balanced. A good first car.',
-  eighties: 'The fastest on a straight, and slower to change direction.',
-  sixties: 'Slides early, and is easy to catch.',
-  grandprix: 'Small and light. Quick away, and lively in a bend.',
-};
 const STYLE_ABOUT: Record<RaceStyle, string> = {
   traditional: 'Small sixties cars on plain track, for everyone at the table.',
   modern: "Today's bigger cars on track with kerbs, for everyone at the table.",
@@ -250,6 +245,10 @@ export class GameMenuSystem extends createSystem({}) {
     building.changed.add(onBuild);
     this.cleanupFuncs.push(() => building.changed.delete(onBuild));
     // Practice shortcuts: one per feature, straight to the situation a headset check needs.
+    ui.on('menu-practice-bot', () => {
+      this.setOpen(false);
+      startScreen.practice();
+    });
     ui.on('menu-crash', () => {
       this.setOpen(false);
       knockCarOff();
@@ -334,6 +333,7 @@ export class GameMenuSystem extends createSystem({}) {
       return;
     }
     this.open = open;
+    startScreen.aside = open;
     if (open) {
       this.trackPages?.reset();
       // Everything there is to do while building is on that page.

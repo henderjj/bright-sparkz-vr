@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  againWords,
+  carBars,
+  cardPage,
+  designSummary,
+  opponentOf,
+  QUICK_RACE,
+  raceSummary,
+  RULES,
+  ruleApplies,
+  rulesName,
+  stepNumber,
+  withOpponent,
+} from '../src/setup.js';
+import { DEFAULT_SETTINGS } from '../src/settings.js';
+import { CAR_MODELS } from '../src/sim/slot-car.js';
+
+const race = { ...DEFAULT_SETTINGS, ...QUICK_RACE };
+
+describe('set-up screen', () => {
+  it('shows only the rules the game has', () => {
+    const shown = (mode: 'race' | 'trial' | 'free', laps: number, buttons: boolean) =>
+      RULES.filter((r) => ruleApplies(r, mode, laps, buttons));
+    expect(shown('race', 10, true)).toEqual(['opponent', 'laps', 'halves', 'laneButton']);
+    // Two halves of five laps can't be raced, and the oval has no lane changer.
+    expect(shown('race', 5, false)).toEqual(['opponent', 'laps']);
+    expect(shown('trial', 10, true)).toEqual(['record']);
+    expect(shown('free', 10, true)).toEqual(['opponent']);
+  });
+
+  it('makes one choice of the computer driver', () => {
+    expect(opponentOf({ rivals: 0, skill: 'hard' })).toBe('none');
+    expect(opponentOf({ rivals: 1, skill: 'hard' })).toBe('hard');
+    expect(withOpponent('none')).toEqual({ rivals: 0 });
+    expect(withOpponent('easy')).toEqual({ rivals: 1, skill: 'easy' });
+  });
+
+  it('says what is about to happen', () => {
+    expect(rulesName(race)).toBe('5 laps, easy opponent');
+    expect(rulesName({ ...race, mode: 'free', rivals: 0 })).toBe('No opponent');
+    expect(raceSummary(race, 'Oval', 'eighties')).toBe('Oval, 5 laps, easy opponent, eighties prototype');
+    expect(raceSummary({ ...race, mode: 'trial' }, 'Oval', 'hypercar')).toBe('Oval, against the clock, hypercar');
+    expect(designSummary('new', 'Oval')).not.toContain('Oval');
+    expect(designSummary('ready', 'Oval')).toContain('Oval');
+  });
+
+  it('offers a first race, then the last one again, and unfinished building before either', () => {
+    expect(againWords(false, false, race, 'Peanut').title).toBe('Quick race');
+    expect(againWords(true, false, race, 'Peanut')).toEqual({ title: 'Race again', about: 'Peanut. 5 laps, easy opponent.' });
+    expect(againWords(true, true, race, 'Peanut').title).toBe('Keep building');
+  });
+
+  it("draws each car's bars between a quarter and full", () => {
+    const bars = CAR_MODELS.map(carBars);
+    for (const key of ['grip', 'pull', 'speed'] as const) {
+      expect(Math.max(...bars.map((b) => b[key]))).toBeCloseTo(1);
+      expect(Math.min(...bars.map((b) => b[key]))).toBeCloseTo(0.25);
+    }
+  });
+
+  it('steps the race number round 1 to 99', () => {
+    expect([stepNumber(1, -1), stepNumber(99, 1), stepNumber(95, 10), stepNumber(7, 1)]).toEqual([99, 1, 6, 8]);
+  });
+
+  it('turns pages only when the cards do not all fit', () => {
+    expect(cardPage(6, 3, 6, 5)).toEqual({ page: 0, pages: 1, from: 0, size: 6 });
+    expect(cardPage(7, 1, 6, 5)).toEqual({ page: 1, pages: 2, from: 5, size: 2 });
+    expect(cardPage(7, -1, 6, 5).page).toBe(1);
+    expect(cardPage(7, 2, 6, 5).page).toBe(0);
+    expect(cardPage(0, 0, 6, 5).size).toBe(0);
+  });
+});

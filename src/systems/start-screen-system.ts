@@ -1,25 +1,46 @@
 import { createSystem, type UIKitMLAsset, VisibilityState } from '@iwsdk/core';
 import { codeShown, lobbyScreen, type PlayMode, type StartPage, typeCode } from '../game-flow.js';
+import { onSettingChange, setSetting } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { makeRoomCode, normaliseRoomCode } from '../net/lobby-protocol.js';
 import { settings } from '../settings.js';
+import { againWords, QUICK_RACE, type SetupMode } from '../setup.js';
+import { frameDelta } from '../sim/frame-clock.js';
+import { building } from './build-state.js';
+import { OPEN_MENU_EVENT } from './net-system.js';
+import { PanelCars } from './panel-car.js';
+import { dress } from './panel-look.js';
 import { PanelUi } from './panel-ui.js';
+import { startRace, stopRace } from './race-system.js';
+import { SetupPages } from './setup-pages.js';
+import { chooseTrack, course } from './track-system.js';
 
 /** Where the start screen stands in VR: ahead of the head and a little below the eyes, m. */
-const DISTANCE = 1.0;
+const DISTANCE = 1.3;
 const DROP = 0.2;
 /** Turned further than this from the screen, the player gets it put back in front of them, rad. */
 const REPLACE_ANGLE = 1.2;
 /** How long "your opponent has joined" shows before the game starts, ms. */
 const READY_MS = 1500;
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
-const PAGE_IDS: Record<StartPage, string> = { home: 'start-home', join: 'start-join-page', lobby: 'start-lobby-page' };
+const PAGE_IDS: Record<StartPage, string> = {
+  home: 'start-home',
+  setup: 'start-setup-page',
+  join: 'start-join-page',
+  lobby: 'start-lobby-page',
+};
 
 interface StartScreenDebug {
   readonly page: StartPage | null;
   readonly mode: PlayMode | null;
   readonly visible: boolean;
   readonly typed: string;
+  /** The set-up screen's tab and slot, and how many cars stand on the panel. */
+  readonly setup: { mode: SetupMode; stage: string; cars: number };
+  /** Straight to the table, driving free, as Start driving does. */
+  skip(): void;
+  /** Whether button or card `id` shows as chosen. */
+  chosen(id: string): boolean;
   click(id: string): boolean;
   text(id: string): string | undefined;
   shown(id: string): boolean;
@@ -27,31 +48,36 @@ interface StartScreenDebug {
   position(): number[];
 }
 
-/** Lets the game menu bring the start screen back, and others know whether it is up. */
+/** Lets the game menu bring the main menu back, and others know whether it is up. */
 export const startScreen = {
   up: false,
+  /** The game menu is open: this screen stands aside for it. Set by the game menu. */
+  aside: false,
   show: (): void => undefined,
+  /** Start a game for the practice opponent to join. */
+  practice: (): void => undefined,
 };
 
 /**
- * The start screen: how to play, chosen in VR with a controller ray (or on
- * the flat page with the mouse) instead of on the browser page before VR.
+ * The main menu and the set-up screen (docs/start-and-menu.md), used in VR
+ * with a controller ray, or on the flat page with the mouse.
  *
- * - Play solo.
- * - Solo with the practice opponent: starts a lobby and says how to bring the
- *   practice opponent (a bot page on a PC, src/systems/opponent-bot-system.ts)
- *   into it.
- * - Start a lobby: makes a four-letter code to give a friend.
- * - Join a lobby: a keypad for the friend's code (letters on a keyboard type
+ * - Quick race, or Race again once they have raced: straight on to the grid.
+ * - Single player and Track designer: the set-up screen (SetupPages).
+ * - Host a game: makes a four-letter code to give a friend.
+ * - Join a game: a keypad for the friend's code (letters on a keyboard type
  *   it on the flat page). On the flat page, the code can also be joined as
- *   the practice opponent, which reloads the page as the bot.
+ *   the practice opponent, which reloads the page as the bot
+ *   (src/systems/opponent-bot-system.ts).
+ * - Settings: the game menu, which this screen stands aside for.
  *
- * In a lobby it waits on the lobby page until the opponent has joined, then
+ * With a code it waits on the lobby page until the opponent has joined, then
  * gets out of the way by itself; "Start playing" doesn't wait. Once a game
  * has started nothing is shown in front of the player; the game menu (the
  * left controller's menu button) can bring this screen back. A page opened
- * from a link with a lobby code goes straight to the lobby page, and the
- * practice opponent's own page never shows it.
+ * from a link with a code goes straight to the lobby page, one with a track
+ * in its link to the set-up screen, and the practice opponent's own page
+ * never shows it.
  */
 export class StartScreenSystem extends createSystem({}) {
   private ui: PanelUi | null = null;
@@ -60,6 +86,8 @@ export class StartScreenSystem extends createSystem({}) {
   private typed = '';
   private needsPlace = true;
   private readySince = 0;
+  private setup: SetupPages | null = null;
+  private cars: PanelCars | null = null;
 
   init(): void {
     const asset = this.world.getSceneObject<UIKitMLAsset>('start-panel');
@@ -70,9 +98,22 @@ export class StartScreenSystem extends createSystem({}) {
     }
     const ui = new PanelUi(asset, entity, 'start-root', this.cleanupFuncs);
     this.ui = ui;
+    dress(ui, 'start-root');
+    const cars = new PanelCars(ui, 'start-root', this.cleanupFuncs);
+    this.cars = cars;
+    const setup = new SetupPages(ui, cars, () => this.playAs('solo'), this.cleanupFuncs);
+    this.setup = setup;
+    const openSetup = (design: boolean) => {
+      setup.open(design);
+      this.go('setup');
+    };
 
-    ui.on('start-solo', () => this.playAs('solo'));
-    ui.on('start-practice', () => this.startLobby('practice'));
+    ui.on('start-again', () => this.again());
+    ui.on('start-single', () => openSetup(false));
+    ui.on('start-designer', () => openSetup(true));
+    ui.on('start-settings', () => window.dispatchEvent(new Event(OPEN_MENU_EVENT)));
+    ui.on('start-exit', () => this.world.exitXR());
+    ui.on('setup-back', () => this.go('home'));
     ui.on('start-host', () => this.startLobby('host'));
     ui.on('start-join', () => {
       this.typed = '';
@@ -98,7 +139,13 @@ export class StartScreenSystem extends createSystem({}) {
         lobbyControls.leave();
       }
       this.mode = null;
+      // Nobody is driving any more.
+      stopRace();
       this.go('home');
+    };
+    startScreen.practice = () => {
+      if (lobbyControls.room) lobbyControls.leave();
+      this.startLobby('practice');
     };
 
     // Typing a lobby code on the flat page. Captured ahead of the game's own
@@ -124,13 +171,24 @@ export class StartScreenSystem extends createSystem({}) {
     };
     window.addEventListener('keydown', onKey, { capture: true });
 
+    const onHome = () => {
+      if (this.page === 'home') this.showHome();
+    };
+    for (const changed of [course.changed, course.renamed, building.changed]) {
+      changed.add(onHome);
+      this.cleanupFuncs.push(() => changed.delete(onHome));
+    }
     this.cleanupFuncs.push(
       () => window.removeEventListener('keydown', onKey, { capture: true }),
       onLobbyChange(() => this.showLobby()),
+      onSettingChange(onHome),
       this.world.visibilityState.subscribe((visibility) => {
         // Put the screen in front of the player each time VR starts.
         this.needsPlace = true;
-        ui.show('start-join-bot', visibility === VisibilityState.NonImmersive);
+        const flat = visibility === VisibilityState.NonImmersive;
+        ui.show('start-join-bot', flat);
+        ui.show('start-exit', !flat);
+        ui.show('start-home-hint', !flat);
       }),
     );
 
@@ -141,6 +199,10 @@ export class StartScreenSystem extends createSystem({}) {
       // Opened from a link with a lobby code: NetSystem has joined it already.
       this.mode = 'link';
       this.page = 'lobby';
+    } else if ((new URLSearchParams(location.search).get('track') ?? '').length > 1) {
+      // Opened from a friend's link to a track of theirs: show it.
+      setup.open(false);
+      this.page = 'setup';
     }
     this.render();
 
@@ -158,6 +220,14 @@ export class StartScreenSystem extends createSystem({}) {
       get typed() {
         return self.typed;
       },
+      get setup() {
+        return { mode: setup.mode, stage: setup.stage, cars: cars.standing };
+      },
+      skip: () => {
+        setSetting('mode', 'free');
+        this.playAs('solo');
+      },
+      chosen: (id) => setup.choices.has(id),
       click: (id) => ui.click(id),
       text: (id) => ui.text(id),
       shown: (id) => ui.isShown(id),
@@ -165,10 +235,21 @@ export class StartScreenSystem extends createSystem({}) {
     };
   }
 
-  update(): void {
+  update(iwsdkDelta: number, time: number): void {
+    const delta = frameDelta(iwsdkDelta, time);
     const ui = this.ui;
     startScreen.up = this.page !== null;
-    if (ui == null || this.page === null) {
+    if (ui == null) {
+      return;
+    }
+    const shown = this.page !== null && !startScreen.aside;
+    if (shown !== ui.visible) {
+      // Back from the game menu, it stands where the player is looking now.
+      this.needsPlace ||= shown;
+      ui.setVisible(shown);
+    }
+    this.cars?.update(delta, shown && (this.page === 'home' || this.page === 'setup'));
+    if (this.page === null) {
       return;
     }
     if (this.readySince > 0 && performance.now() - this.readySince > READY_MS) {
@@ -189,6 +270,21 @@ export class StartScreenSystem extends createSystem({}) {
     this.mode = mode;
     console.info(`[Start] playing ${mode}`);
     this.close();
+  }
+
+  /** The main menu's big button: the last race again, a first one, or back to a track half built. */
+  private again(): void {
+    if (building.on) {
+      this.playAs('solo');
+      return;
+    }
+    if (!settings.raced) {
+      chooseTrack(0);
+      for (const [key, value] of Object.entries(QUICK_RACE)) setSetting(key as keyof typeof QUICK_RACE, value);
+      setSetting('raced', true);
+    }
+    this.playAs('solo');
+    startRace();
   }
 
   private startLobby(mode: 'practice' | 'host'): void {
@@ -251,14 +347,25 @@ export class StartScreenSystem extends createSystem({}) {
     if (!ui.visible) {
       this.needsPlace = true;
     }
-    ui.setVisible(true);
+    ui.setVisible(!startScreen.aside);
     for (const page of Object.keys(PAGE_IDS) as StartPage[]) {
       ui.show(PAGE_IDS[page], page === this.page);
     }
+    if (this.page === 'setup') this.setup?.render();
+    else this.setup?.hide();
+    if (this.page === 'home') this.showHome();
     if (this.page === 'join') {
       ui.setText('start-code', codeShown(this.typed));
     }
     this.showLobby();
+  }
+
+  /** Fill in the main menu's big button. */
+  private showHome(): void {
+    const { title, about } = againWords(settings.raced, building.on, settings, course.name);
+    this.ui?.setText('start-again-title', title);
+    this.ui?.setText('start-again-about', about);
+    this.setup?.renderAgain();
   }
 
   /** Fill in the lobby page, and start the game once the opponent has joined. */

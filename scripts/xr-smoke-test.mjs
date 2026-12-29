@@ -367,10 +367,31 @@ async function startScreenAndMenu() {
     evalInApp('({ page: window.__startScreen.page, visible: window.__startScreen.visible, at: window.__startScreen.position() })'),
   );
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-start-screen.png'], {});
-  await rayClick(elementPosition('start-panel', 'start-solo'));
-  const after = evalInApp('({ page: window.__startScreen.page, mode: window.__startScreen.mode, visible: window.__startScreen.visible })');
+  const screen = () =>
+    evalInApp(
+      '({ page: window.__startScreen.page, mode: window.__startScreen.mode, visible: window.__startScreen.visible, setup: window.__startScreen.setup })',
+    );
+  /** Press element `id` of the start screen with the ray, and wait for what it does. */
+  const press = async (id, done) => {
+    await rayClick(elementPosition('start-panel', id));
+    return waitFor(`${id} pressed`, () => (done(screen()) ? screen() : null), 8000).catch(screen);
+  };
+  await press('start-single', (s) => s.page === 'setup');
+  // On the car standing in the slot: the ray goes through it to the slot.
+  const car = await press('setup-tab-car-picture', (s) => s.setup.stage === 'car' && s.setup.cars === 6);
+  await sleep(500);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-setup-car.png'], {});
+  await press('setup-mode-free', (s) => s.setup.mode === 'free');
+  await press('setup-tab-rules', (s) => s.setup.stage === 'rules');
+  const rules = await press('setup-opponent-none', () => evalInApp('window.__startScreen.chosen("setup-opponent-none")'));
   check(
-    'The start screen stands in front of the player in VR, and a ray click on Play solo starts the game',
+    'The set-up screen picks the car, the way to play and the rules with the ray',
+    car.setup.stage === 'car' && car.setup.cars === 6 && rules.setup.mode === 'free' && evalInApp('window.__settings.rivals') === 0,
+    `${car.setup.cars} cars on the ${car.setup.stage} stage, then ${rules.setup.mode}, ${rules.setup.stage}`,
+  );
+  const after = await press('setup-go', (s) => s.page === null && !s.visible);
+  check(
+    'The start screen stands in front of the player in VR, and Start driving clears it away',
     start.page === 'home' && start.visible && after.page === null && after.mode === 'solo' && !after.visible,
     `shown ${start.page} at ${fmt(start.at)}, then ${after.page ?? 'closed'} (${after.mode})`,
   );

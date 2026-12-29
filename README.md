@@ -13,7 +13,8 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 - **Getting into VR and into a lobby.** An in-VR start screen (play solo, solo with the practice opponent, start a lobby with a four-letter code, join one), a lobby on a Cloudflare Worker that pairs the two browsers, peer-to-peer WebRTC for game data and voice with a TURN relay fallback, the page's own Enter VR and microphone buttons, and handling for an opponent stepping away, reconnecting or leaving. See [docs/start-and-menu.md](docs/start-and-menu.md) and [lobby/README.md](lobby/README.md).
 - **Drivers and hands.** Realistic hands posed from the controllers' trigger, grip and touch sensors or from tracked hands, a sixties-style trigger controller in the throttle hand, opponents as a floating racing helmet and hands in the colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
-- **The game menu** in VR, on five pages: the race, the track, the car, microphone and opponent mute, your colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the start screen, and Exit VR.
+- **The main menu and set-up screen** in VR: straight into a race, or choose the track, the car and the rules, or design a track.
+- **The game menu** in VR, on five pages: the race, the track, the car, microphone and opponent mute, your colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the main menu, and Exit VR.
 - **The practice opponent**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
 - **Performance tools**: a wrist perf HUD, a per-second perf CSV, a 90 Hz request that falls back to the nearest supported rate, and fixed foveation.
 - **Tests and deployment**: unit tests, a geometry test that catches flicker (z-fighting), a one-player emulated-headset test, a two-player network test with simulated lag, and CI that deploys the game to GitHub Pages and the lobby to Cloudflare on every merge to `main`. See [docs/testing.md](docs/testing.md).
@@ -41,7 +42,7 @@ npm run test:net   # two players over the local lobby (run after build)
 npm run test:budget # draw calls, triangles and the like against test/perf-budget.json (run after build)
 ```
 
-To play two-player locally, run `npm run lobby` next to `npm run dev`, then open the game in two browsers (or a browser and a headset). The start screen stands in front of you when VR starts, and shows on the page itself in a browser without a headset. A link with `?room=CODE` joins that lobby straight away.
+To play two-player locally, run `npm run lobby` next to `npm run dev`, then open the game in two browsers (or a browser and a headset). The main menu stands in front of you when VR starts, and shows on the page itself in a browser without a headset. A link with `?room=CODE` joins that lobby straight away.
 
 ## Controls
 
@@ -104,7 +105,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 
 ## Testing alone: the practice opponent
 
-Choose **Solo with the practice opponent** on the start screen in the headset. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a lobby**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
+Open the game menu (Y) in the headset and press **Practice opponent on a PC** in its Practice section. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a game**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
 
 Teach it its half of each new two-player job, so every feature can be tested by one person. The code is `src/systems/opponent-bot-system.ts`, with its sums in `src/sim/opponent-bot.ts`; `ONLY_BOT=1 npm run test:net` checks it against a scripted player.
 
@@ -147,4 +148,4 @@ Bug reports and pull requests are welcome. Before opening a pull request, run `n
 
 ## Licence
 
-[MIT](LICENSE). The models and sounds are made in code in this repository. The libraries it uses are installed from npm under their own licences.
+[MIT](LICENSE). The models and sounds are made in code in this repository. The libraries it uses are installed from npm under their own licences. The menus' typeface is Barlow Condensed by the Barlow Project Authors, under the [SIL Open Font Licence](public/fonts/LICENSE.txt).
