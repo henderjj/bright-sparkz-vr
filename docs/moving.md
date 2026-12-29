@@ -10,7 +10,7 @@ You pull yourself along, as in Brass Tactics. Moving by hand like this is easier
 | The same stick forward, point, let go | Jump to a spot round the table ([below](#jumping-round-the-table)) |
 | Stick on the throttle hand | Walk |
 
-The menu's You page sets the sticks up:
+Settings' Moving page sets the sticks up:
 
 | Choice | Options |
 | --- | --- |
@@ -40,6 +40,6 @@ Each player moves only themselves, so nothing extra goes over the network: the o
 2. Pull sideways to go round a corner of the table, then flick and let go to glide.
 3. Squeeze both grips and twist. You should turn smoothly about the table.
 4. Drive with the right hand while pulling with the left, then while snap turning with the left stick. Swap the throttle hand in the menu: the sticks should swap too.
-5. On the menu's You page try each snap turn angle, the other turning stick, and each walking speed.
+5. On Settings' Moving page try each snap turn angle, the other turning stick, and each walking speed.
 6. Push the turning stick forward, point across the table and let go. You should land on the far side facing the table. Try the ends too, once while driving and once while building with a section in your hand.
 7. Say whether any of it feels queasy.

@@ -28,6 +28,7 @@ import {
 } from '../sim/sparks.js';
 import { TRACK_THICKNESS } from '../sim/track.js';
 import { Crackle } from './crackle.js';
+import { pause } from './pause-state.js';
 import { bump, type CarView, SlotCarSystem } from './slot-car-system.js';
 
 /** Sparks in the shower as a car leaves the slot. */
@@ -117,7 +118,7 @@ export class SparkSystem extends createSystem({}) {
     const level = SPARK_LEVELS[settings.sparks];
     let brightest = 0;
     for (const view of this.fleet.cars) {
-      if (!view.active) continue;
+      if (!view.active || pause.on) continue;
       const lit = this.spark(view, level.count, dt);
       if (lit <= brightest) continue;
       brightest = lit;

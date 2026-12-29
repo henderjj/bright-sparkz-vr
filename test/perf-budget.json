@@ -51,6 +51,16 @@
       "textures": 14,
       "objects": 1451
     },
+    "menu": {
+      "drawCalls": 15,
+      "triangles": 9458,
+      "sceneTriangles": 9532,
+      "visibleMeshes": 52,
+      "programs": 11,
+      "geometries": 20,
+      "textures": 6,
+      "objects": 1301
+    },
     "build": {
       "drawCalls": 17,
       "triangles": 22791,

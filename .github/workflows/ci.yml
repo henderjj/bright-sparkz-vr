@@ -368,6 +368,8 @@ jobs:
           # The lobby the lobby job just deployed (wss://...), or the
           # LOBBY_URL Actions variable when the lobby is hosted elsewhere.
           VITE_LOBBY_URL: ${{ needs.lobby.outputs.url || vars.LOBBY_URL }}
+          # Shown in the game's Settings.
+          VITE_VERSION: ${{ github.sha }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

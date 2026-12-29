@@ -70,4 +70,14 @@ describe('set-up screen', () => {
     expect(cardPage(7, 2, 6, 5).page).toBe(0);
     expect(cardPage(0, 0, 6, 5).size).toBe(0);
   });
+
+  it('names a friend instead of the computer, and shares the magnets', () => {
+    const s = { mode: 'race', laps: 10, rivals: 1, skill: 'hard' } as const;
+    expect(rulesName(s, 'Di')).toBe('10 laps, against Di');
+    expect(raceSummary(s, 'Oval', 'hypercar', 'Di')).toContain('against Di');
+    expect(ruleApplies('opponent', 'race', 10, true, true)).toBe(false);
+    expect(ruleApplies('sameMagnet', 'race', 10, true, true)).toBe(true);
+    expect(ruleApplies('sameMagnet', 'race', 10, true)).toBe(false);
+    expect(ruleApplies('sameMagnet', 'free', 10, true, true)).toBe(false);
+  });
 });

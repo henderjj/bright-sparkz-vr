@@ -28,7 +28,7 @@ A real car is mostly rattle, about as noise-like as plain static. The parts are:
 
 Measured the same way, a rendered lap's whine stands as far out of the noise around it as the recording's, within about 2 dB in each of four bands from 700 Hz to 6.2 kHz.
 
-The menu's More page sets **Sounds** to full, quiet or off. The opponent's voice is separate and always as loud as it was.
+Settings' Sound and look page sets **Sounds** to full, quiet or off. The opponent's voice is separate and always as loud as it was.
 
 `src/systems/audio-bus.ts` holds the one audio output, `src/systems/sound-system.ts` the sounds and `src/systems/crackle.ts` the sparks. The hook `window.__sounds.played` counts what was played.
 

@@ -18,7 +18,7 @@ One feature is one pull request against `main` (never stacked on another PR bran
 3. **Model** in `src/scene-assets/<feature>.scene-asset.ts` (low-poly, vertex-coloured, merged with `mergeParts` into as few meshes as possible, deterministic) and registered in `test/z-fighting.test.ts` in the same PR, in every pose it is drawn in.
 4. **System** in `src/systems/<feature>-system.ts`, registered in `src/index.ts` in the right order (comments there say why each system is where it is). Systems that hold a hand set `handUse[side]` while they do and clear it on letting go.
 5. **Network** messages for anything both players must agree on (see below).
-6. **Practice shortcut** in the game menu's Practice section (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) that jumps straight to the situation a headset check needs, so the person never plays five minutes to test one thing.
+6. **Practice shortcut** on the game menu's Developer page (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) that jumps straight to the situation a headset check needs, so the person never plays five minutes to test one thing.
 7. **Practice opponent** (`src/systems/opponent-bot-system.ts`, sums in `src/sim/opponent-bot.ts`): teach the bot its half of any two-player job, so one person can test it with the bot's page on a PC. It plays through the same scripted hands the tests use.
 8. **Test hook** `window.__<feature>` (state, actions, any sign text), then a step in `scripts/xr-smoke-test.mjs` and, for anything shared, a check in `scripts/net-test.mjs` (clean link and 150 ms RTT). Once the XR test passes 15 minutes on CI, split it into parts that run on separate runners at once (Track & Barrel VR's `XR_PART=1` to `6`), and put each new step in the shortest part.
 9. **Headset check** at the end of the design note: a short numbered list naming the Practice shortcut, what to do, and what should happen. The person runs it after the deploy (with the cache cleared: Ctrl+Shift+R).
@@ -90,7 +90,7 @@ Bodies, hands and comfort:
 
 Menus and input:
 
-- Settings that apply at once live in the in-VR game menu (Y on the left controller, B or Y closes, M on a PC page); ones read at load go under Start-up settings on the page. Never ask the player to edit URL parameters, though every setting also reads from the URL for tests.
+- Settings that apply at once live in the in-VR game menu (Y on the left controller, B or Y closes, M on a PC page); ones read at load go on its Developer page and reload. Rules, track and car go on the set-up screen (`src/setup.ts`), not in Settings. Never ask the player to edit URL parameters, though every setting also reads from the URL for tests.
 - Show every choice as a row of buttons; dropdowns don't work with a ray. Panels open about 1.3 m away and never block the view once the game is running.
 - UIKitML `:hover` sticks under an XR ray; never use hover for a selected look.
 - Keep the page's own Enter VR button and ask for the microphone on the 2D page before VR.
@@ -121,7 +121,7 @@ Habits that kept CI green:
 - An XR step starts from the state it needs (repair, put the player back, reset the clock), never from what the step before left: random effects and leftovers made steps fail only after other steps.
 - A sign that fades in game time can be gone before a slow page is read: hooks keep the last sign's text (`lastSign`) for tests to check, not its visibility.
 - Before blaming a pull request for a red browser test, compare the runner's speed with `main`'s (the net test's `packetIntervalMs` in `net-report.json`): the same code fails on a slow hour and passes on a fast one, and the fix is a check that holds at any speed.
-- Random events (gusts, breakdowns, weather) get a URL switch to turn them off in tests and a Practice button to send one on purpose.
+- Random events (gusts, breakdowns, weather) get a URL switch to turn them off in tests and a Developer page button to send one on purpose.
 - When a check is flaky, log the moment it fails in the page and reproduce with `THROTTLE=6`. Never skip, disable or loosen a test to get green.
 - Don't edit `src/` while the XR test runs: Vite reloads the page and the CLI fails.
 - Stop a leftover dev runtime (`npx @iwsdk/cli dev down`) before `npm run test:net`: its browser takes cores and fails the pose checks. Always `npm run build` before it; a stale `dist` gives baffling errors.
@@ -135,7 +135,7 @@ The pass marks the person cares about can't be proved in the cloud: feel, readab
 - [ ] Design note with a numbered headset check at the end
 - [ ] `src/sim` logic unit-tested; packets round-trip tested
 - [ ] New models in the z-fighting test; no sprites; no new real-time lights; controls reachable seated
-- [ ] Practice menu shortcut, and the practice opponent does its part
+- [ ] Developer page shortcut, and the practice opponent does its part
 - [ ] `window.__<feature>` hook with an XR step, and a net check if it is shared
 - [ ] Typecheck, lint, formatting, unit tests and the covering browser test pass locally; both browser tests before ready
 - [ ] Perf HUD still within budget, and `npm run test:budget` passes (or its budget raised on purpose)

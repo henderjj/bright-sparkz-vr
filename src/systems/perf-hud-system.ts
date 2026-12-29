@@ -310,8 +310,9 @@ function downloadCsv(text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Show or hide the HUD through its setting, so the game menu agrees and the choice is kept. */
+/** With Developer on, show or hide the HUD through its setting, so the menu agrees and the choice is kept. */
 function toggleHud(): void {
+  if (!settings.dev) return;
   const item = LIVE_ITEMS.find((i) => i.key === 'hud');
   if (item) {
     changeSetting(item, settings.hud ? '0' : '1');

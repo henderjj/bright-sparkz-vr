@@ -4,7 +4,7 @@ Four made-up racing cars in two styles, each in your colour with your number on 
 
 ## Two styles
 
-Slot racing began with small sixties cars, and today's sets have bigger ones. The game menu's Car page has a **Style** for each, and picking a car on the set-up screen picks its style. It is shared, so everyone at the table races the same style, and either player may change it:
+Slot racing began with small sixties cars, and today's sets have bigger ones. Picking a car on the set-up screen picks its style. It is shared, so everyone at the table races the same style, and either player may change it:
 
 - **Traditional:** the sixties grand prix car and the sixties coupe, on plain dark track.
 - **Modern** (the default): the hypercar and the eighties prototype, on track with red and white kerbs and edge lines.
@@ -38,14 +38,14 @@ The race number is painted on both doors and the bonnet: a number board on the m
 
 ## Choosing
 
-The set-up screen shows all four cars with their numbers, colours and magnets ([start-and-menu.md](start-and-menu.md#setting-up-a-game)). While playing, the game menu's Car page has the style, the car, its number (1 to 99) and the magnet. You can change any of them at any time. Your colour is on the You page. The computer car is the same type as yours, in the next colour, with number 27.
+The set-up screen shows all four cars with their numbers, colours and magnets ([start-and-menu.md](start-and-menu.md#setting-up-a-game)). You can change any of them at any time: **Change set-up** in the game menu opens it over the game. The computer car is the same type as yours, in the next colour, with number 27.
 
 The magnet is a block under the floor that you can see when you turn the car over: none, a short one or a long one.
 
-In a lobby, **Magnets: All the host's** on the Race page gives every car the host's magnet. **Lane button: Off (classic)** stops the button from changing lanes, for racing where only crossovers in the track move you across. Both are shared settings: either player may change them.
+With a friend, **Magnets: The host's for both** among the set-up screen's rules gives every car the host's magnet. **Lane button: Off (classic)** stops the button from changing lanes, for racing where only crossovers in the track move you across. Both are shared settings: either player may change them.
 
 ## Headset check
 
 1. Switch between Traditional and Modern. Say whether each looks and feels like its kind of set, and which should be the default.
-2. On the Car page pick each car in turn and drive a few laps with no magnet. Say whether you can tell them apart with your eyes shut to the bodywork.
+2. On the set-up screen pick each car in turn and drive a few laps with no magnet. Say whether you can tell them apart with your eyes shut to the bodywork.
 3. Pick up each car and look at it close to: shape, wheels in their arches, magnet underneath. The numbers should look painted on, and read the right way up as the car comes towards you.

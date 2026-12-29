@@ -4,7 +4,7 @@ You against the clock, with a see-through copy of your own best lap to chase.
 
 ## What the player does
 
-- On the game menu's Race page choose **Time trial**, then **Back to the grid**. The first crossing of the line starts the clock.
+- On the set-up screen choose **Time trial**, then **Start the clock**. The first crossing of the line starts the clock.
 - Each lap's time shows on the wall boards, with your record. A chime tells you a lap is done, and a double one that it is a record.
 - From then on a pale blue ghost drives your record lap beside you. It starts each lap when you do.
 - A crash costs the time it takes to put the car back. The lap still counts.

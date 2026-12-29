@@ -1,6 +1,6 @@
 # Building a track
 
-Players build on the same table they race on, at real size, both at once. **Change it** on the menu's Track page puts the cars away and brings out a rack of parts along each long side of the table. The parts a track needs most of are in the middle of the rack, straights to the left and bends to the right; the rarer ones are towards the ends. **New layout** does the same with an empty table. The track that was there stays as it is: **Put the old track back** returns it, and a new layout is saved under a name of its own.
+Players build on the same table they race on, at real size, both at once. **Design** on the set-up screen, or **Design a track** in the game menu, puts the cars away and brings out a rack of parts along each long side of the table. The parts a track needs most of are in the middle of the rack, straights to the left and bends to the right; the rarer ones are towards the ends. It starts from an empty table, one of your own tracks or a ready-made one. The track that was there stays as it is: **Stop building** returns it, and a new layout is saved under a name of its own.
 
 ## What the player does
 
@@ -19,7 +19,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
 | Undo | A (X if your throttle is on the left) |
-| Close the loop, undo, redo, clear | Buttons on the menu's Track page, where the menu opens while you build |
+| Finish the loop, undo, redo, clear | Buttons in the game menu (Y) while you build |
 | Finish | **Race on it**, or **Put the old track back** |
 
 A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why, with the controls below. Once the loop is ready to race the boards show its length, a lap time and [how the two lanes compare](#is-one-lane-better).
@@ -41,7 +41,7 @@ The first version of **Close the loop** was only in the menu. It looked for at m
 
 ## Is one lane better?
 
-As soon as the loop is ready to race, the wall boards and the menu's Track page give the length of each lane and what the difference is worth, and they follow every change:
+As soon as the loop is ready to race, the wall boards and the game menu give the length of each lane and what the difference is worth, and they follow every change:
 
 > Outside lane 6.07 m, inside 5.58 m
 > Close to even: inside gains 0.2 s in 10 laps
@@ -56,11 +56,11 @@ Length alone misleads. On any loop that never crosses itself, and has no lane sw
 
 The other cars and magnets shift it a little: with no magnet the gap on a plain oval grows from about 0.8 % to 1.4 %. A driver well short of the limit gains less from the wide bends, so for a beginner the shorter lane is worth more than the board says. Cars that change lane at a lane changer choose for themselves, which the comparison leaves out.
 
-To even a track up: make it cross itself, over a bridge or a crossroads, so both lanes are the same length (the order of the bends can still favour one a little: on Crossroads the left lane gains 0.4 s in 10 laps); put in one **Lane swap**, and every car drives both lanes in turn; or set **Lanes** to **Swap halfway** on the menu's Race page. On a track with lane swaps, or that turns as much one way as the other, neither lane is outside all the way round, so the lanes are called left and right, as seen from behind the start line.
+To even a track up: make it cross itself, over a bridge or a crossroads, so both lanes are the same length (the order of the bends can still favour one a little: on Crossroads the left lane gains 0.4 s in 10 laps); put in one **Lane swap**, and every car drives both lanes in turn; or set **Lanes** to **Swap halfway** on the set-up screen's rules. On a track with lane swaps, or that turns as much one way as the other, neither lane is outside all the way round, so the lanes are called left and right, as seen from behind the start line.
 
 ## Keeping and sharing
 
-**Save it** on the menu's Track page keeps the finished track in this browser under a name, on either player's page. Sharing, backups and the library of saved tracks are in [saved-tracks.md](saved-tracks.md).
+**Save this track** in the game menu keeps the finished track in this browser under a name, on either player's page. Sharing, backups and the library of saved tracks are in [saved-tracks.md](saved-tracks.md).
 
 ## Rules for a track that can be raced
 
@@ -90,10 +90,10 @@ The practice opponent adds one piece about eight seconds after each change you m
 
 ## Headset check
 
-1. Menu, **Track**, **Change it**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack, and whether the parts you want most are in the middle.
+1. Menu, **Design a track**, **Ready-made**, **Start building**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack, and whether the parts you want most are in the middle.
 2. Pull a section off and click it back on. Then move the whole track with grip and trigger together.
-3. Go back to the menu's **Track** page, press **Put the old track back**, then **New layout**: the table should be empty, with no start lights left hanging. Take a part from the rack, then build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
+3. In the menu press **Stop building**, then **Design a track** from an empty table: the table should be empty, with no start lights left hanging. Take a part from the rack, then build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
 4. Do the pointing check in [pointing.md](pointing.md#headset-check). Then bank a bend and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
-5. **Race on it**, then **Save it** under a name.
+5. **Race on it**, then **Save this track** under a name.
 6. Build a plain loop with only R3 bends and hardly any straight, and read the boards: they should say the inside lane has a big advantage. Swap a straight for a **Lane swap** and they should say it is fair. Say whether you can read the lines from where you build.
 7. With a second player, both pull at the same section. One of you should get it.

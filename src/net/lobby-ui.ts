@@ -1,4 +1,3 @@
-import { createSettingsMenu } from '../settings-menu.js';
 import type { SessionState } from './net-session.js';
 
 export interface LobbyUiOptions {
@@ -24,8 +23,7 @@ export interface LobbyUiOptions {
  *   start (src/vr-start.ts);
  * - the microphone, asked for up front because a permission prompt inside
  *   VR is easy to miss;
- * - a line saying how the lobby is doing, a button for the game's menu, and
- *   the start-up settings that reload the page (src/settings-menu.ts).
+ * - a line saying how the lobby is doing, and a button for the game's menu.
  */
 export class LobbyUi {
   private root = document.createElement('div');
@@ -60,7 +58,7 @@ export class LobbyUi {
     this.allowMic = button('Allow microphone', options.onAllowMic);
     this.allowMic.id = 'lobby-allow-mic';
     this.mic.append(this.micText, this.allowMic);
-    this.root.append(this.enterVr, this.vrNote, this.status, this.mic, menu, createSettingsMenu());
+    this.root.append(this.enterVr, this.vrNote, this.status, this.mic, menu);
     document.body.appendChild(this.root);
     this.setStatus('Playing solo.');
     this.setMic({ muted: false, error: '', on: false, permitted: false });

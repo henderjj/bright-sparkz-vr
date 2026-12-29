@@ -301,8 +301,9 @@ function slowestFrameMs() {
  * reticle goes.
  */
 async function menuPointer() {
-  await rayClick(elementPosition('menu-panel', 'tab-view'));
-  const target = elementPosition('menu-panel', 'row-hud-1');
+  await rayClick(elementPosition('menu-panel', 'menu-settings'));
+  await rayClick(elementPosition('menu-panel', 'settings-tab-look'));
+  const target = elementPosition('menu-panel', 'row-sparks-1');
   const from = [target[0] + 0.2, target[1] - 0.45, target[2] + 0.55];
   iwsdk(['xr', 'set-transform'], { device: 'controller-right', position: toOrigin(from) });
   iwsdk(['xr', 'look-at'], { device: 'controller-right', target: toOrigin(target) });
@@ -312,7 +313,7 @@ async function menuPointer() {
     'the pointer on a menu button',
     () => {
       const p = pointer();
-      return p.hover === 'row-hud-1' && p.reticleShown && p;
+      return p.hover === 'row-sparks-1' && p.reticleShown && p;
     },
     8000,
   ).catch(pointer);
@@ -324,7 +325,7 @@ async function menuPointer() {
       Math.abs(on.length - want) < 0.03 &&
       on.reticleShown &&
       off < 0.03 &&
-      on.hover === 'row-hud-1' &&
+      on.hover === 'row-sparks-1' &&
       on.drawnOver &&
       on.iwsdkHidden,
     `${on.look}, beam ${on.length.toFixed(3)} m of ${want.toFixed(3)}, reticle ${(off * 100).toFixed(1)} cm off, hover ${on.hover}, over ${on.drawnOver}, IWSDK's hidden ${on.iwsdkHidden}`,
@@ -350,8 +351,9 @@ async function menuPointer() {
  * 0. The start screen stands in front of the player as VR starts, and a
  *    controller ray picks Play solo on it, after which nothing is left in
  *    front of them. Y on the left controller opens the game menu in front
- *    of them, the ray turns the perf HUD off and on again, picks seated
- *    play, steps the height and picks a coat, and another press closes it.
+ *    of them and stops the game, the ray turns the sparks down and up again
+ *    in Settings, picks seated play, steps the height and picks a skin
+ *    tone, and another press closes it.
  */
 async function startScreenAndMenu() {
   const start = await waitFor(
@@ -404,17 +406,17 @@ async function startScreenAndMenu() {
   };
   await menuButton();
   const opened = evalInApp(
-    '({ open: window.__gameMenu.open, at: window.__gameMenu.position(), exit: window.__gameMenu.shown("menu-exit") })',
+    '({ open: window.__gameMenu.open, at: window.__gameMenu.position(), leave: window.__gameMenu.text("menu-start"), paused: window.__pause.on })',
   );
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-game-menu.png'], {});
   await menuPointer();
-  const hud = () => evalInApp('({ on: window.__settings.hud, offLit: window.__gameMenu.selected("row-hud-1") })');
-  await rayClick(elementPosition('menu-panel', 'row-hud-1'));
-  const off = hud();
-  await rayClick(elementPosition('menu-panel', 'row-hud-0'));
-  const on = hud();
+  const sparks = () => evalInApp('({ level: window.__settings.sparks, lit: window.__gameMenu.selected("row-sparks-1") })');
+  await rayClick(elementPosition('menu-panel', 'row-sparks-1'));
+  const less = sparks();
+  await rayClick(elementPosition('menu-panel', 'row-sparks-0'));
+  const full = sparks();
   const seatedNow = () => evalInApp('window.__body.state.choice.seated');
-  await rayClick(elementPosition('menu-panel', 'tab-you'));
+  await rayClick(elementPosition('menu-panel', 'settings-tab-moving'));
   await rayClick(elementPosition('menu-panel', 'row-seated-1'));
   const seated = seatedNow();
   await rayClick(elementPosition('menu-panel', 'row-seated-2'));
@@ -430,23 +432,33 @@ async function startScreenAndMenu() {
   const own = heightNow();
   const swatches = () =>
     evalInApp(
-      `(() => { const a = window.__debug.world.getSceneObject('menu-panel'); const out = []; for (let i = 0; i < 8; i++) { const e = a.getElementById('coat-' + i); const size = e.size.peek(); out.push({ ring: String(e.properties.peek().borderColor) !== 'rgba(0, 0, 0, 0)', round: Math.abs(size[0] - size[1]) < 0.5 }); } return out; })()`,
+      `(() => { const a = window.__debug.world.getSceneObject('menu-panel'); const out = []; for (let i = 0; i < 5; i++) { const size = a.getElementById('skin-' + i + '-dot').size.peek(); out.push({ ring: window.__gameMenu.selected('skin-' + i + '-dot'), round: Math.abs(size[0] - size[1]) < 0.5 }); } return out; })()`,
     );
-  await rayClick(elementPosition('menu-panel', 'coat-2'));
-  await rayClick(elementPosition('menu-panel', 'coat-5'));
-  const coats = swatches();
-  const ringed = coats.map((c, i) => (c.ring ? i : -1)).filter((i) => i >= 0);
+  await rayClick(elementPosition('menu-panel', 'settings-tab-look'));
+  await rayClick(elementPosition('menu-panel', 'skin-4'));
+  await rayClick(elementPosition('menu-panel', 'skin-1'));
+  const skins = swatches();
+  const ringed = skins.map((c, i) => (c.ring ? i : -1)).filter((i) => i >= 0);
   await menuButton();
-  const closed = evalInApp('window.__gameMenu.open');
+  const closed = evalInApp('({ open: window.__gameMenu.open, paused: window.__pause.on })');
   check(
-    'The coat swatches are round, and only the colour picked last has a ring',
-    coats.every((c) => c.round) && ringed.length === 1 && ringed[0] === 5,
-    `ringed ${ringed.join(', ') || 'none'}, ${coats.filter((c) => !c.round).length} not round`,
+    'The skin swatches are round, and only the one picked last has a ring',
+    skins.every((c) => c.round) && ringed.length === 1 && ringed[0] === 1 && evalInApp('window.__settings.skin') === 1,
+    `ringed ${ringed.join(', ') || 'none'}, ${skins.filter((c) => !c.round).length} not round`,
   );
   check(
-    'Y opens the game menu in front of the player, its ray turns the perf HUD off and on, and it closes again',
-    opened.open && opened.at[2] < -0.5 && opened.exit && !off.on && off.offLit && on.on && !on.offLit && !closed,
-    `opened ${opened.open} at ${fmt(opened.at)}, HUD ${off.on ? 'on' : 'off'} then ${on.on ? 'on' : 'off'}, closed ${!closed}`,
+    'Y opens the game menu in front of the player and stops the game, its ray turns the sparks down and up, and it closes again',
+    opened.open &&
+      opened.at[2] < -0.5 &&
+      opened.paused &&
+      opened.leave === 'Main menu' &&
+      less.level === 'reduced' &&
+      less.lit &&
+      full.level === 'full' &&
+      !full.lit &&
+      !closed.open &&
+      !closed.paused,
+    `opened ${opened.open} at ${fmt(opened.at)}, ${opened.paused ? 'paused' : 'going on'}, sparks ${less.level} then ${full.level}, closed ${JSON.stringify(closed)}`,
   );
   check(
     "The game menu picks seated or standing play, or goes by the player's height, and steps the character height 5 cm at a time",
@@ -463,12 +475,16 @@ async function startScreenAndMenu() {
   };
   await menuButton();
   const reopened = evalInApp('({ open: window.__gameMenu.open, restart: window.__gameMenu.shown("menu-restart") })');
+  await rayClick(elementPosition('menu-panel', 'menu-settings'));
+  const onSettings = evalInApp('window.__gameMenu.page');
+  await bButton();
+  const backOnce = evalInApp('({ open: window.__gameMenu.open, page: window.__gameMenu.page })');
   await bButton();
   const backedOut = evalInApp('window.__gameMenu.open');
   check(
-    'B closes the game menu, which offers Restart',
-    reopened.open && reopened.restart && !backedOut,
-    `reopened ${JSON.stringify(reopened)}, open after B ${backedOut}`,
+    'B goes one page back, and closes the game menu from its first, which offers Restart',
+    reopened.open && reopened.restart && onSettings === 'settings' && backOnce.open && backOnce.page === 'game' && !backedOut,
+    `reopened ${JSON.stringify(reopened)}, on ${onSettings}, after B ${JSON.stringify(backOnce)}, open after another ${backedOut}`,
   );
   iwsdk(['xr', 'set-device-state'], {});
 }
@@ -1032,39 +1048,45 @@ async function main() {
   iwsdk(['xr', 'set-device-state'], {});
   await menuButtonPress();
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-menu.png'], {});
-  await rayClick(elementPosition('menu-panel', 'tab-car'));
-  await rayClick(elementPosition('menu-panel', 'row-magnet-0'));
+  // Change set-up opens the set-up screen over the game.
+  await rayClick(elementPosition('menu-panel', 'menu-setup'));
+  await rayClick(elementPosition('start-panel', 'setup-tab-car'));
+  await rayClick(elementPosition('start-panel', 'setup-magnet-none'));
   const magnet = evalInApp('window.__settings.magnet');
-  await rayClick(elementPosition('menu-panel', 'row-magnet-1'));
+  await rayClick(elementPosition('start-panel', 'setup-magnet-standard'));
   // Another track, then back to the oval.
-  await rayClick(elementPosition('menu-panel', 'tab-track'));
-  await rayClick(elementPosition('menu-panel', 'track-5'));
+  await rayClick(elementPosition('start-panel', 'setup-tab-track'));
+  await rayClick(elementPosition('start-panel', 'setup-card-5'));
   const other = evalInApp('window.__track.name');
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-track-menu.png'], {});
-  await rayClick(elementPosition('menu-panel', 'track-0'));
-  check('The game menu lays another track', other === 'Flyover' && evalInApp('window.__track.name') === 'Oval', other);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-setup-in-game.png'], {});
+  await rayClick(elementPosition('start-panel', 'setup-card-0'));
+  check('Change set-up, over the game, lays another track', other === 'Flyover' && evalInApp('window.__track.name') === 'Oval', other);
   // Name the track on the table with the panel's keys, and find it among the saved ones.
-  await rayClick(elementPosition('menu-panel', 'track-save'));
-  await rayClick(elementPosition('menu-panel', 'type-clear'));
-  await rayClick(elementPosition('menu-panel', 'type-x'));
-  await rayClick(elementPosition('menu-panel', 'type-r'));
+  await rayClick(elementPosition('start-panel', 'setup-back'));
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'menu-tracks'));
+  await rayClick(elementPosition('tracks-panel', 'track-save'));
+  await rayClick(elementPosition('tracks-panel', 'type-clear'));
+  await rayClick(elementPosition('tracks-panel', 'type-x'));
+  await rayClick(elementPosition('tracks-panel', 'type-r'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-name-track.png'], {});
-  await rayClick(elementPosition('menu-panel', 'name-save'));
-  await rayClick(elementPosition('menu-panel', 'lib-open'));
+  await rayClick(elementPosition('tracks-panel', 'name-save'));
+  await rayClick(elementPosition('tracks-panel', 'lib-open'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-saved-tracks.png'], {});
   const files = evalInApp("window.__gameMenu.shown('lib-files')");
-  await rayClick(elementPosition('menu-panel', 'lib-0'));
-  await rayClick(elementPosition('menu-panel', 'saved-race'));
+  await rayClick(elementPosition('tracks-panel', 'lib-0'));
+  await rayClick(elementPosition('tracks-panel', 'saved-race'));
   const mine = evalInApp('({ title: window.__track.title, note: window.__gameMenu.text("saved-note") })');
   check(
     'A track is named with the ray, shows among the saved ones, and goes on the table from there; no file buttons in VR',
     mine.title === 'Xr' && mine.note === 'This track is on the table.' && !files,
     JSON.stringify(mine),
   );
-  await rayClick(elementPosition('menu-panel', 'saved-delete'));
-  await rayClick(elementPosition('menu-panel', 'saved-delete'));
+  await rayClick(elementPosition('tracks-panel', 'saved-delete'));
+  await rayClick(elementPosition('tracks-panel', 'saved-delete'));
   evalInApp("(window.__track.choose('1'), true)");
-  await rayClick(elementPosition('menu-panel', 'tab-race'));
+  await rayClick(elementPosition('tracks-panel', 'lib-back'));
+  await rayClick(elementPosition('tracks-panel', 'track-back'));
   await rayClick(elementPosition('menu-panel', 'menu-restart'));
   const restarted = await waitFor(
     'the restart',
@@ -1076,7 +1098,7 @@ async function main() {
   ).catch(() => car());
   const open = evalInApp('window.__gameMenu.open');
   check(
-    'The game menu takes the magnet out, and Restart puts the car on the grid without the trigger driving it off',
+    'Change set-up takes the magnet out, and Back to the grid puts the car on the grid without the trigger driving it off',
     magnet === 'none' &&
       evalInApp('window.__settings.magnet') === 'standard' &&
       !open &&
@@ -1234,9 +1256,9 @@ async function main() {
   const lights = () => evalInApp("window.__debug.world.scene.getObjectByName('Start Lights').visible");
   const litBefore = lights();
   await menuButtonPress();
-  await rayClick(elementPosition('menu-panel', 'tab-track'));
-  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-track-page.png'], {});
-  await rayClick(elementPosition('menu-panel', 'build-new'));
+  await rayClick(elementPosition('menu-panel', 'menu-design'));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-design.png'], {});
+  await rayClick(elementPosition('start-panel', 'setup-go'));
   const empty = await waitFor('the empty table', () => evalInApp('window.__build.on') && built().count === 0 && !lights(), 5000, 200).catch(
     () => false,
   );
@@ -1276,7 +1298,7 @@ async function main() {
   await menuButtonPress();
   const compared = await waitFor(
     'the lanes compared',
-    () => evalInApp("window.__gameMenu.shown('build-lanes') && window.__gameMenu.text('build-lanes')"),
+    () => evalInApp("/lane/.test(window.__gameMenu.text('menu-about')) && window.__gameMenu.text('menu-about')"),
     5000,
     200,
   ).catch(() => '');
@@ -1289,20 +1311,21 @@ async function main() {
 
   // 5c. Another car, and a time trial: a lap driven by the computer driver sets a record, and its ghost runs the next.
   await menuButtonPress();
-  await rayClick(elementPosition('menu-panel', 'tab-car'));
-  await rayClick(elementPosition('menu-panel', 'row-style-0'));
-  await rayClick(elementPosition('menu-panel', 'row-car-3'));
-  await rayClick(elementPosition('menu-panel', 'number-ten'));
+  await rayClick(elementPosition('menu-panel', 'menu-setup'));
+  await rayClick(elementPosition('start-panel', 'setup-tab-car'));
+  await rayClick(elementPosition('start-panel', 'setup-car-sixties'));
+  await rayClick(elementPosition('start-panel', 'setup-number-ten'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-choice.png'], {});
   const chosen = evalInApp('({ car: window.__settings.car, number: window.__settings.number })');
   const seen = evalInApp('window.__car.all().find((c) => c.id === 0)');
   check(
-    'The Car page changes the style, the car and its number',
+    'The set-up screen changes the car, the style with it, and its number',
     chosen.car === 'sixties' && chosen.number === 17 && seen.model === 'sixties' && seen.number === 17,
     `${JSON.stringify(chosen)}, on the track ${seen.model} ${seen.number}`,
   );
-  await rayClick(elementPosition('menu-panel', 'tab-race'));
-  await rayClick(elementPosition('menu-panel', 'row-rivals-1'));
+  await rayClick(elementPosition('start-panel', 'setup-mode-race'));
+  await rayClick(elementPosition('start-panel', 'setup-tab-rules'));
+  await rayClick(elementPosition('start-panel', 'setup-opponent-medium'));
   const pair = await waitFor(
     'a computer car',
     () => {
@@ -1311,12 +1334,10 @@ async function main() {
     },
     5000,
   ).catch(() => evalInApp('window.__car.all()'));
-  // With the ray, so the menu shows the race's own rows.
-  await rayClick(elementPosition('menu-panel', 'row-mode-1'));
   // The page watches the wait before the lights itself, with the trigger pulled for its first second, so a slow reply can't miss it.
   evalInApp(`(() => {
     const seen = (window.__early = { looks: 0, moved: 0, done: false });
-    window.__race.start();
+    window.__startScreen.click('setup-go');
     const places = () => window.__car.all().map((c) => c.distance);
     const from = places();
     window.__car.drive(0.5);
@@ -1356,7 +1377,50 @@ async function main() {
       setOff !== false,
     pair.map((c) => `${c.model} ${c.number} in lane ${c.lane}`).join(', '),
   );
-  // The flag: skip to the last lap from the menu, and with the trigger still held each car goes slowly round and stops at the start.
+  // The menu stops the race, and going on is counted down.
+  await menuButtonPress();
+  const places = () => evalInApp('({ on: window.__pause.on, at: window.__car.all().map((c) => c.progress) })');
+  const stood = places();
+  await sleep(1000);
+  const later = places();
+  evalInApp(`(() => {
+    const seen = (window.__counted = []);
+    const timer = setInterval(() => {
+      const { count, on } = window.__pause;
+      if (count > 0 && seen.at(-1) !== count) seen.push(count);
+      if (!on) clearInterval(timer);
+    }, 30);
+    return true;
+  })()`);
+  await menuButtonPress();
+  const goingOn = await waitFor(
+    'the race to go on',
+    () => {
+      const p = places();
+      return !p.on && p.at[1] !== later.at[1] && p;
+    },
+    15000,
+  ).catch(places);
+  const counted = evalInApp('window.__counted');
+  check(
+    'Alone, the menu stops the race where it is, and closing it counts down before the cars go on',
+    stood.on && later.on && stood.at.every((p, i) => p === later.at[i]) && !goingOn.on && goingOn.at[1] !== later.at[1] && counted[0] === 3,
+    `${stood.on ? 'stopped' : 'going on'} at ${stood.at.map((p) => p.toFixed(3))}, then ${later.at.map((p) => p.toFixed(3))}, counted ${counted.join(' ')}`,
+  );
+  // The Developer page, turned on by pressing the version five times. Skip to the last lap from it, and with the trigger still held each car goes slowly round and stops at the start.
+  await menuButtonPress();
+  await rayClick(elementPosition('menu-panel', 'menu-settings'));
+  const devBefore = evalInApp("window.__gameMenu.shown('settings-tab-developer')");
+  const dev = evalInApp(
+    "(() => { for (let i = 0; i < 5; i++) window.__gameMenu.click('settings-version'); return { on: window.__settings.dev, page: window.__gameMenu.settingsPage, tab: window.__gameMenu.shown('settings-tab-developer') }; })()",
+  );
+  check(
+    'Five presses on the version turn the Developer page on',
+    !devBefore && dev.on && dev.tab && dev.page === 'developer',
+    JSON.stringify(dev),
+  );
+  await sleep(500);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-developer.png'], {});
   await rayClick(elementPosition('menu-panel', 'menu-last-lap'));
   evalInApp('(window.__car.drive(0.3), true)');
   const flagged = await waitFor('the chequered flags', () => evalInApp('window.__race.flags.out'), 60000).catch(() => false);
@@ -1374,7 +1438,24 @@ async function main() {
     flagged && parkedCars.every((c) => c.slowLap === 'home' && c.speed === 0 && c.progress > 0.2 && c.progress < 0.3),
     parkedCars.map((c) => `${c.slowLap} at ${c.progress.toFixed(2)} m, lane ${c.lane}`).join(', '),
   );
-  // The player's own trigger, let go and pulled again: the race is over, so the car stays where it is until the race is stopped.
+  const standings = await waitFor(
+    'the results',
+    () => {
+      const r = evalInApp(
+        "({ open: window.__gameMenu.open, shown: window.__gameMenu.shown('menu-results'), title: window.__gameMenu.text('menu-title'), first: window.__gameMenu.text('result-0-name'), again: window.__gameMenu.text('menu-again') })",
+      );
+      return r.open && r.shown && r;
+    },
+    15000,
+  ).catch(() => evalInApp("({ open: window.__gameMenu.open, title: window.__gameMenu.text('menu-title') })"));
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-results.png'], {});
+  check(
+    'Once home, the results come up by themselves, offering to race again',
+    standings.open && standings.again === 'Race again',
+    JSON.stringify(standings),
+  );
+  // Put away with Y. The player's own trigger, let go and pulled again: the race is over, so the car stays where it is until another is set up.
+  await menuButtonPress();
   evalInApp('(window.__car.drive(null), true)');
   const pull = async (value) => {
     iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-right', buttons: [{ index: 0, value }] });
@@ -1390,17 +1471,18 @@ async function main() {
     `${still.slowLap} at ${still.progress.toFixed(3)} m, ${still.speed} m/s`,
   );
   await menuButtonPress();
-  await rayClick(elementPosition('menu-panel', 'menu-stop'));
+  await rayClick(elementPosition('menu-panel', 'menu-setup'));
+  await rayClick(elementPosition('start-panel', 'setup-mode-free'));
   const freed = await waitFor('the car to be given back', () => evalInApp('window.__car.state().slowLap') === 'off', 5000).catch(
     () => false,
   );
-  check('Stopping the race gives the car back to its driver', freed !== false);
-  await menuButtonPress();
-  await rayClick(elementPosition('menu-panel', 'row-rivals-0'));
-  await rayClick(elementPosition('menu-panel', 'row-mode-2'));
+  check('Choosing another way to play gives the car back to its driver', freed !== false);
+  await rayClick(elementPosition('start-panel', 'setup-tab-rules'));
+  await rayClick(elementPosition('start-panel', 'setup-opponent-none'));
+  await rayClick(elementPosition('start-panel', 'setup-mode-trial'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-time-trial-menu.png'], {});
   evalInApp('(window.__trial.clear(), true)');
-  await rayClick(elementPosition('menu-panel', 'menu-restart'));
+  await rayClick(elementPosition('start-panel', 'setup-go'));
   evalInApp('(window.__car.drive(0.35), true)');
   const motor = await waitFor(
     'the motor to be heard',

@@ -32,14 +32,14 @@ export function withOpponent(opponent: Opponent): { rivals: number; skill?: Skil
   return opponent === 'none' ? { rivals: 0 } : { rivals: 1, skill: opponent };
 }
 
-export const RULES = ['opponent', 'laps', 'halves', 'laneButton', 'record'] as const;
+export const RULES = ['opponent', 'laps', 'halves', 'laneButton', 'sameMagnet', 'record'] as const;
 export type Rule = (typeof RULES)[number];
 
-/** Whether `rule` means anything in this game: the others aren't shown. `buttons`: the track has lane changers worked by a button. */
-export function ruleApplies(rule: Rule, mode: DriveMode, laps: number, buttons: boolean): boolean {
+/** Whether `rule` means anything in this game: the others aren't shown. `buttons`: the track has lane changers worked by a button. `together`: a friend is playing. */
+export function ruleApplies(rule: Rule, mode: DriveMode, laps: number, buttons: boolean, together = false): boolean {
   switch (rule) {
     case 'opponent':
-      return mode !== 'trial';
+      return mode !== 'trial' && !together;
     case 'laps':
       return mode === 'race';
     case 'halves':
@@ -47,6 +47,8 @@ export function ruleApplies(rule: Rule, mode: DriveMode, laps: number, buttons: 
       return mode === 'race' && laps % 2 === 0;
     case 'laneButton':
       return mode === 'race' && buttons;
+    case 'sameMagnet':
+      return mode === 'race' && together;
     case 'record':
       return mode === 'trial';
   }
@@ -68,18 +70,20 @@ export const goLabel = (mode: SetupMode): string => GO[mode];
 
 const DRIVERS: Record<Opponent, string> = { none: 'no opponent', easy: 'easy opponent', medium: 'medium opponent', hard: 'hard opponent' };
 type Game = Pick<Settings, 'mode' | 'laps' | 'rivals' | 'skill'>;
+/** Who it is against: `friend` by name, or the computer. */
+const against = (s: Game, friend: string): string => (friend ? `against ${friend}` : DRIVERS[opponentOf(s)]);
 
-/** The Rules slot: the rules in a few words. */
-export function rulesName(s: Game): string {
+/** The Rules slot: the rules in a few words. `friend`: who is playing too, '' for nobody. */
+export function rulesName(s: Game, friend = ''): string {
   if (s.mode === 'trial') return 'Beat your best lap';
-  const driver = DRIVERS[opponentOf(s)];
+  const driver = against(s, friend);
   return s.mode === 'race' ? `${s.laps} laps, ${driver}` : `${driver[0].toUpperCase()}${driver.slice(1)}`;
 }
 
 /** The line beside the Start button: everything about to happen. */
-export function raceSummary(s: Game, track: string, car: CarModel): string {
+export function raceSummary(s: Game, track: string, car: CarModel, friend = ''): string {
   const what = { race: `${s.laps} laps`, trial: 'against the clock', free: 'no lap limit' }[s.mode];
-  const who = s.mode === 'trial' ? '' : `, ${DRIVERS[opponentOf(s)]}`;
+  const who = s.mode === 'trial' ? '' : `, ${against(s, friend)}`;
   return `${track}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
 }
 

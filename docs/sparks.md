@@ -18,4 +18,4 @@ They come from the car's own physics, so nothing about them is sent over the net
 2. Take a bend a little too fast. An orange stream should show the slide, readable from across the table.
 3. Crash. The shower should bounce on the table and fade.
 4. Listen for the crackle, and check it comes from the car.
-5. Set sparks to **Reduced** and **Off** in the game menu and check both.
+5. Set sparks to **Reduced** and **Off** in Settings and check both.

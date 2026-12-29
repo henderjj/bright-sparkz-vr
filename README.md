@@ -14,7 +14,7 @@ It targets 90 Hz on Meta Quest 3 and also runs on PC VR through Meta Horizon Lin
 - **Drivers and hands.** Realistic hands posed from the controllers' trigger, grip and touch sensors or from tracked hands, a sixties-style trigger controller in the throttle hand, opponents as a floating racing helmet and hands in the colour each player picks, standing or seated play, and a character height setting. See [docs/hands.md](docs/hands.md).
 - **Throwing and catching** that work at 150 ms round trip: the holder owns an object, and the thrower keeps simulating it until the catcher grabs it (`src/net/ownership.ts`, `src/systems/throwables-system.ts`).
 - **The main menu and set-up screen** in VR: straight into a race, or choose the track, the car and the rules, or design a track.
-- **The game menu** in VR, on five pages: the race, the track, the car, microphone and opponent mute, your colour, standing or seated, character height, perf HUD, frame rate, foveation, Restart, a Practice section, back to the main menu, and Exit VR.
+- **The game menu** in VR, with what fits the moment: carry on, restart, change the set-up, design a track, the results when a race ends. Alone, the game pauses behind it. Settings has a page each for moving, controls, and sound and look, and a hidden one for developers.
 - **The practice opponent**: a PC page that plays the second player, catching what you throw and throwing it back, so one person can test two-player features.
 - **Performance tools**: a wrist perf HUD, a per-second perf CSV, a 90 Hz request that falls back to the nearest supported rate, and fixed foveation.
 - **Tests and deployment**: unit tests, a geometry test that catches flicker (z-fighting), a one-player emulated-headset test, a two-player network test with simulated lag, and CI that deploys the game to GitHub Pages and the lobby to Cloudflare on every merge to `main`. See [docs/testing.md](docs/testing.md).
@@ -49,15 +49,15 @@ To play two-player locally, run `npm run lobby` next to `npm run dev`, then open
 - **Driving:** the right trigger is the throttle (the menu can swap hands). On a PC page, the up arrow drives, left or right changes lane and Backspace puts the car back.
 - **Changing lane:** press A before a blue section (X if the throttle is on the left).
 - **The car:** squeeze a grip near it to pick it up; over a slot near its ring, let go to drop it in.
-- **Building:** the menu's Track page, then see [docs/course-editor.md](docs/course-editor.md).
-- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The thumbstick on the hand without the throttle (the left, unless you swap) snap turns 45°, and the throttle hand's walks. The menu's You page changes the angle, the stick and the walking speed, or turns either off. Push the turning stick forward, point at an arrow and let go to jump round the table.
-- **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens it in front of you; Y or B closes it. On a PC page, M or the Game menu button. Nothing pauses while it is open.
-- **Perf HUD:** on the left wrist in VR, toggled with X; on a PC page, the box at the bottom right, toggled with H. It shows frame rate against the refresh rate, a frame-time graph, main-thread time, draw calls, triangles, network round trip, both players' browsers and headsets, and what each controller's sensors report. After leaving VR, CSV in the desktop HUD downloads one row per second.
+- **Building:** Design on the set-up screen, or Design a track in the game menu; then see [docs/course-editor.md](docs/course-editor.md).
+- **Moving:** squeeze a grip on empty space and pull; both grips and a twist turn you. The thumbstick on the hand without the throttle (the left, unless you swap) snap turns 45°, and the throttle hand's walks. Settings' Moving page changes the angle, the stick and the walking speed, or turns either off. Push the turning stick forward, point at an arrow and let go to jump round the table.
+- **Game menu:** Y on the left controller (or its menu button, where the browser passes it on) opens and closes it in front of you, and B goes back a page. On a PC page, M or the Game menu button. Playing alone, the game pauses while it is open.
+- **Perf HUD:** with the Developer page on (press the version in Settings five times, or `?dev=1`), X shows it on the left wrist in VR, and H at the bottom right of a PC page. It shows frame rate against the refresh rate, a frame-time graph, main-thread time, draw calls, triangles, network round trip, both players' browsers and headsets, and what each controller's sensors report. After leaving VR, CSV in the desktop HUD downloads one row per second.
 - **When the opponent can't play** (headset off, Meta button, headset asleep, network down, tab closed), a sign in front of you says why. A dropped connection reconnects by itself.
 
 ## Settings
 
-Settings that apply at once are in the game menu. Ones read as the game loads (the opponent's voice, shadows) are under **Start-up settings** on the page's panel: pick, then Save and reload. Both are kept in the browser. Every setting can also be given in the address bar, which wins over the saved ones, so tests and a headset can try variations without a rebuild. Defaults are in `src/settings.ts`.
+Each player's settings are in the game menu's Settings ([docs/start-and-menu.md](docs/start-and-menu.md#settings)) and kept in the browser. Two on its Developer page (voice position, shadows) load the page again. Every setting can also be given in the address bar, which wins over the saved ones, so tests and a headset can try variations without a rebuild. Defaults are in `src/settings.ts`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
@@ -65,7 +65,8 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `foveation` | 1 | Fixed foveated rendering, 0 (off) to 1 (maximum) |
 | `fbscale` | 1 | WebXR framebuffer scale |
 | `shadows` | 0 | `1` adds one shadow-casting light |
-| `hud` | 1 | Show the perf HUD from the start |
+| `hud` | 0 | Show the perf HUD from the start |
+| `dev` | 0 | The Developer page in Settings, and X for the perf HUD |
 | `blocks` | 0 | Loose test blocks on the table (the network test throws them) |
 | `magnet` | standard | `none`, `standard` or `strong` |
 | `throttleHand` | right | `left` puts the throttle on the left trigger |
@@ -105,7 +106,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 
 ## Testing alone: the practice opponent
 
-Open the game menu (Y) in the headset and press **Practice opponent on a PC** in its Practice section. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a game**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
+Open the game menu's Developer page in the headset ([how](docs/start-and-menu.md#settings)) and press **Test opponent**. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a game**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
 
 Teach it its half of each new two-player job, so every feature can be tested by one person. The code is `src/systems/opponent-bot-system.ts`, with its sums in `src/sim/opponent-bot.ts`; `ONLY_BOT=1 npm run test:net` checks it against a scripted player.
 

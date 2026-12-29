@@ -8,9 +8,8 @@ import type { Crunch } from './sim/throttle-feel.js';
 
 /**
  * Runtime settings, read once when the page loads: first the ones saved from
- * the in-game menu (src/live-settings.ts) and the page's start-up settings
- * (src/settings-menu.ts), then any in the
- * page URL on top, so a test build can still be tuned from the address bar
+ * the in-game menu (src/live-settings.ts), then any in the page URL on top,
+ * so a test build can still be tuned from the address bar
  * without a rebuild. Example: `?hz=72&hud=1&netlag=75`.
  */
 export interface Settings {
@@ -24,8 +23,10 @@ export interface Settings {
   framebufferScale: number;
   /** Loose physics blocks on the table: none in the game; the two-player tests throw them. */
   blocks: number;
-  /** Show the perf HUD from the start. */
+  /** The perf HUD on the wrist (and the page). */
   hud: boolean;
+  /** The Developer page is in Settings, and X shows the perf HUD. `?dev=1`, or five presses on the version there. */
+  dev: boolean;
   /** Lobby room code to join on load (four letters), or '' to stay solo. */
   room: string;
   /** Lobby base URL (ws:// or wss://); '' uses the build default. */
@@ -120,7 +121,8 @@ export const DEFAULT_SETTINGS: Settings = {
   foveation: 1,
   framebufferScale: 1,
   blocks: 0,
-  hud: true,
+  hud: false,
+  dev: false,
   room: '',
   lobby: '',
   name: '',
@@ -194,6 +196,7 @@ export function parseSettings(search: string): Settings {
     framebufferScale: num(params, 'fbscale', d.framebufferScale, 0.5, 1.5),
     blocks: Math.round(num(params, 'blocks', d.blocks, 0, 30)),
     hud: bool(params, 'hud', d.hud),
+    dev: bool(params, 'dev', d.dev),
     room: params.get('room') ?? d.room,
     lobby: params.get('lobby') ?? d.lobby,
     name: (params.get('name') ?? d.name).slice(0, 24),
@@ -278,6 +281,8 @@ function savedSettings(): string {
 
 export const settings: Settings =
   typeof location === 'undefined' ? DEFAULT_SETTINGS : parseSettings(mergeSettings(savedSettings(), location.search));
+
+if (typeof window !== 'undefined') (window as { __settings?: Settings }).__settings = settings;
 
 /** The car this player drives: the one they chose, or its opposite number in the style being raced. */
 export function myCar(): CarModel {
