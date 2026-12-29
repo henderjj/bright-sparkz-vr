@@ -105,6 +105,14 @@ async function openPlayer(browser, query, initScript) {
   return { context, page, errors };
 }
 
+/** Off the set-up screen a friend's arrival brings up, and to the table, as Back does. */
+async function toTheTable(...players) {
+  for (const p of players) {
+    await waitFor('the set-up screen', () => p.page.evaluate(() => window.__startScreen.page === 'setup'), 10000);
+    await p.page.evaluate(() => window.__startScreen.click('setup-back'));
+  }
+}
+
 /**
  * Sender walks its head around a 0.5 m circle at 1 rad/s; the receiver
  * records what it draws each frame. A visible backward step reads as judder.
@@ -601,14 +609,42 @@ async function lobbyChecks(browser, host, guest) {
       return b !== null && getComputedStyle(b).display !== 'none';
     });
   const shownSolo = await waitFor('the Enter VR button', enterVr, 5000).catch(() => false);
-  // Di joins a lobby of her own by typing its code on the start screen's keypad.
+  // Di hosts a game: the set-up screen comes straight up with its code, and Back gives it up again.
+  await solo.page.evaluate(() => window.__startScreen.click('start-host'));
+  const hosting = await waitFor(
+    'Di waiting for a friend',
+    async () =>
+      (await state(solo.page)) === 'waiting'
+        ? solo.page.evaluate(() => {
+            const s = window.__startScreen;
+            const seen = { page: s.page, title: s.text('setup-title'), code: s.text('setup-code'), go: s.text('setup-go') };
+            const inUrl = new URLSearchParams(location.search).get('room');
+            s.click('setup-back');
+            // The race it set up is kept for next time; the checks of what is kept, below, start from nothing.
+            localStorage.removeItem('bright-sparkz.settings');
+            return { ...seen, inUrl, after: s.page, room: window.__net.room };
+          })
+        : null,
+    10000,
+  ).catch(() => null);
+  check(
+    'Hosting goes straight to the set-up screen, with the code on it',
+    hosting !== null &&
+      hosting.page === 'setup' &&
+      /^[A-Z]{4}$/.test(hosting.code) &&
+      hosting.code === hosting.inUrl &&
+      hosting.go === 'Drive while you wait' &&
+      hosting.after === 'home' &&
+      hosting.room === '',
+    JSON.stringify(hosting),
+  );
+  // Di joins a lobby of her own by typing its code on the start screen's keypad: the fourth letter joins.
   await solo.page.evaluate(() => {
     const s = window.__startScreen;
     s.click('start-join');
     for (const key of ['S', 'V', 'del', 'W', 'R', 'T']) {
       s.click(`key-${key}`);
     }
-    s.click('start-join-go');
   });
   const typed = await waitFor(
     'Di waiting in the lobby',
@@ -628,7 +664,7 @@ async function lobbyChecks(browser, host, guest) {
     typed !== null &&
       typed.page === 'lobby' &&
       typed.title === 'SWRT' &&
-      typed.status === 'Waiting for your opponent.' &&
+      typed.status === 'Nobody else is in game SWRT yet.' &&
       typed.url.includes('room=SWRT'),
     JSON.stringify(typed),
   );
@@ -947,9 +983,9 @@ async function raceChecks(host, guest) {
     `${hA.bumps - hB.bumps} knock(s), the guest's car moved ${((gA.cars[1].distance - 3.2) * 100).toFixed(0)} cm`,
   );
 
-  // The guest turns the table to the traditional style: every car changes to its opposite number, on plain track.
+  // The host turns the table to the traditional style: every car changes to its opposite number, on plain track.
   // Computer cars, left on from playing alone, stay away: two cars race, never more.
-  await guest.page.evaluate(() => window.__startScreen.click('setup-car-grandprix'));
+  await host.page.evaluate(() => window.__startScreen.click('setup-car-grandprix'));
   await Promise.all([host, guest].map((n) => n.page.evaluate(() => void (window.__settings.rivals = 1))));
   const models = () => Promise.all([host, guest].map((n) => n.page.evaluate(() => window.__car.all().map((c) => c.model))));
   const small = await waitFor(
@@ -961,21 +997,25 @@ async function raceChecks(host, guest) {
     5000,
   ).catch(models);
   check(
-    'Either player sets the style for the table, and no computer car joins two players',
+    "The host's car sets the style for the table, and no computer car joins two players",
     small.every((cars) => cars.length === 2 && cars.every((c) => c === 'grandprix')),
     small.map((cars) => cars.join(', ')).join(' / '),
   );
-  await guest.page.evaluate(() => window.__startScreen.click('setup-car-hypercar'));
+  await host.page.evaluate(() => window.__startScreen.click('setup-car-hypercar'));
+  await waitFor('modern cars again', async () => (await models()).flat().every((c) => c === 'hypercar'), 5000).catch(() => null);
 
-  // The guest picks another car and number, and the host puts everyone on their magnet.
+  // The guest picks another car and number (one of the other style does nothing), and the host puts everyone on their magnet.
   await guest.page.evaluate(() => {
     const m = window.__startScreen;
+    m.click('setup-car-sixties');
     m.click('setup-car-eighties');
     m.click('setup-number-ten');
     m.click('setup-magnet-none');
   });
-  await host.page.evaluate(() => window.__startScreen.click('setup-magnet-strong'));
-  await guest.page.evaluate(() => window.__startScreen.click('setup-sameMagnet-1'));
+  await host.page.evaluate(() => {
+    window.__startScreen.click('setup-magnet-strong');
+    window.__startScreen.click('setup-sameMagnet-1');
+  });
   const looks = () =>
     Promise.all(
       [host, guest].map((n) =>
@@ -996,14 +1036,16 @@ async function raceChecks(host, guest) {
   );
   await guest.page.evaluate(() => {
     const m = window.__startScreen;
-    m.click('setup-sameMagnet-0');
     m.click('setup-car-hypercar');
     m.click('setup-magnet-standard');
   });
-  await host.page.evaluate(() => window.__startScreen.click('setup-magnet-standard'));
+  await host.page.evaluate(() => {
+    window.__startScreen.click('setup-magnet-standard');
+    window.__startScreen.click('setup-sameMagnet-0');
+  });
 
-  // A race of two laps, set up by the guest from the menu, with nothing on the screen that is only for playing alone.
-  const guestSetup = await guest.page.evaluate(() => {
+  // A race of two laps, set up by the host from the menu, with nothing on the screen that is only for playing alone.
+  const hostSetup = await host.page.evaluate(() => {
     const [m, s] = [window.__gameMenu, window.__startScreen];
     m.toggle(true);
     const paused = window.__pause.on;
@@ -1021,11 +1063,31 @@ async function raceChecks(host, guest) {
   });
   check(
     'Change set-up opens over a shared game, with the rules two players have, and Back returns to it',
-    !guestSetup.paused && guestSetup.page === null && guestSetup.title.startsWith('Playing') && !guestSetup.opponent && guestSetup.magnets,
-    JSON.stringify(guestSetup),
+    !hostSetup.paused && hostSetup.page === null && hostSetup.title.startsWith('Playing') && !hostSetup.opponent && hostSetup.magnets,
+    JSON.stringify(hostSetup),
   );
-  const agreed = await waitFor('race mode on the host', () => host.page.evaluate(() => window.__settings.mode === 'race'), 5000).catch(
+  const agreed = await waitFor('race mode on the guest', () => guest.page.evaluate(() => window.__settings.mode === 'race'), 5000).catch(
     () => false,
+  );
+  // The guest's screen shows the host's race and can't change it. It is left open, for the race to put away.
+  const watched = await guest.page.evaluate(() => {
+    const [m, s] = [window.__gameMenu, window.__startScreen];
+    m.toggle(true);
+    m.click('menu-setup');
+    const before = { mode: window.__settings.mode, laps: window.__settings.laps };
+    for (const id of ['setup-mode-trial', 'setup-tab-rules', 'setup-laps-25']) s.click(id);
+    return {
+      same: before.mode === window.__settings.mode && before.laps === window.__settings.laps,
+      race: s.chosen('setup-mode-race'),
+      other: s.shown('setup-laps-25'),
+      go: s.text('setup-go'),
+      page: s.page,
+    };
+  });
+  check(
+    "The guest's set-up screen shows the host's race and leaves it alone",
+    agreed && watched.page === 'setup' && watched.same && watched.race && !watched.other && watched.go === 'Go to the table',
+    JSON.stringify(watched),
   );
   await host.page.evaluate(() => {
     window.__settings.laps = 2;
@@ -1055,6 +1117,7 @@ async function raceChecks(host, guest) {
   await guest.page.evaluate(() => window.__race.start());
   await waitFor('the lights', async () => (await bothSee(host, guest))[1].phase === 'lights', 5000).catch(() => null);
   const early = await triggers;
+  const madeWay = await guest.page.evaluate(() => window.__startScreen.page === null);
   check(
     'Before the first light the trigger does nothing on either page',
     early.every((e) => e.looks > 0 && e.moved === 0),
@@ -1062,8 +1125,8 @@ async function raceChecks(host, guest) {
   );
   const [hL, gL] = await bothSee(host, guest);
   check(
-    'The guest sets up a race, both start in different lanes, and the lights go out together',
-    agreed &&
+    "The host's race starts for both in different lanes, off the set-up screen, and the lights go out together",
+    madeWay &&
       hL.cars[0].lane !== hL.cars[1].lane &&
       gL.cars[0].lane !== gL.cars[1].lane &&
       hL.phase === 'lights' &&
@@ -1259,6 +1322,7 @@ async function botChecks(browser) {
   await waitFor('Fay waiting in the lobby', async () => (await state(me.page)) === 'waiting');
   const bot = await openPlayer(browser, 'room=BOTS&bot=1');
   await waitFor('the bot to join', async () => (await state(me.page)) === 'connected' && (await state(bot.page)) === 'connected');
+  await toTheTable(me);
 
   // The player stands at the table, facing the opponent across it.
   const HEAD = [0, 1.6, 0.1];
@@ -1376,7 +1440,8 @@ async function main() {
     await waitFor('both connected', async () => (await state(a.page)) === 'connected' && (await state(b.page)) === 'connected');
     check('Two players connect over WebRTC', true);
     // Opened from a link with the lobby code, each page's start screen shows
-    // the lobby and gets out of the way once the opponent has joined.
+    // the lobby, and the set-up screen once the two are connected: the host's
+    // to choose the race, the guest's to choose their car.
     const startScreens = () =>
       Promise.all(
         [a, b].map((p) =>
@@ -1384,23 +1449,35 @@ async function main() {
             page: window.__startScreen.page,
             mode: window.__startScreen.mode,
             visible: window.__startScreen.visible,
+            title: window.__startScreen.text('setup-title'),
+            code: window.__startScreen.text('setup-code'),
+            go: window.__startScreen.text('setup-go'),
+            stage: window.__startScreen.setup.stage,
+            chimes: window.__sounds.played.friend ?? 0,
           })),
         ),
       );
     const stepped = await waitFor(
-      'the start screens to step aside',
+      'the set-up screens',
       async () => {
         const s = await startScreens();
-        return s.every((x) => x.page === null && !x.visible) ? s : null;
+        return s.every((x) => x.page === 'setup' && x.visible) ? s : null;
         // A cold CI runner can take over 5 s to load the panels on the first pages.
       },
       10000,
     ).catch(() => null);
     check(
-      "A lobby link's start screen steps aside once the opponent has joined",
-      stepped !== null && stepped.every((x) => x.mode === 'link'),
+      'A friend joining brings up the set-up screen for both, the host with the race to start and the guest with their car to pick',
+      stepped !== null &&
+        stepped.every((x) => x.mode === 'link' && x.code === room && x.chimes > 0) &&
+        stepped[0].title === 'Playing Bo' &&
+        stepped[0].go.startsWith('Start') &&
+        stepped[1].title === 'Playing Ann' &&
+        stepped[1].stage === 'car' &&
+        stepped[1].go === 'Go to the table',
       JSON.stringify(stepped ?? (await startScreens())),
     );
+    await toTheTable(a, b);
     if (process.env.ONLY_LIFECYCLE) {
       // Quick loop for spike S10: just pausing and reconnecting.
       await lifecycleChecks(a, b);
@@ -1625,6 +1702,8 @@ async function main() {
     const a2 = await openPlayer(browser, `room=${room}&name=Ann`);
     await waitFor('reconnected', async () => (await state(a2.page)) === 'connected' && (await state(b.page)) === 'connected');
     check('A player can rejoin', true);
+    // Bo, only just left, stays at the table.
+    await toTheTable(a2);
     await waitForPoses([a2, b]);
 
     const throwsLocal = await throwAndCatch(b, a2, 14);
@@ -1641,6 +1720,7 @@ async function main() {
     const d = await openPlayer(browser, `room=LAGS&name=Di&${lag}`);
     const e = await openPlayer(browser, `room=LAGS&name=Ed&${lag}`);
     await waitFor('lagged pair connected', async () => (await state(d.page)) === 'connected' && (await state(e.page)) === 'connected');
+    await toTheTable(d, e);
     await waitForPoses([d, e]);
     await new Promise((r) => setTimeout(r, 2500)); // let RTT and jitter settle
     const lagMotion = await measureMotion(d, e, 3);

@@ -12,6 +12,8 @@ export const lobbyControls = {
   detail: '',
   /** The opponent's name, '' before one connects. */
   opponent: '',
+  /** This player's choices are the ones that count: they are alone, or the host. */
+  host: true,
   /** This player's microphone is open (in a lobby, allowed) and whether it is muted. */
   micOn: false,
   micMuted: false,

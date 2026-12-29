@@ -10,11 +10,11 @@ When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-scr
 
 - **The big button** is one press from racing. On a device that has never raced it is **Quick race**: the Oval, five laps, an easy driver. After that it is the last game again, with a picture of its track and car: **Race again**, **Beat the clock** or **Keep practising**. With a track half built on the table it is **Keep building**.
 - **Single player** opens the set-up screen; **Track designer** opens the same screen on its Design tab.
-- **Host a game** makes a four-letter code to give a friend.
-- **Join a game** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. On a page without a headset, **Join as practice opponent** reloads the page as the bot in that game.
+- **Host a game** opens the set-up screen with a four-letter code at the top to give a friend ([below](#playing-a-friend)).
+- **Join a game** shows a keypad of the 23 letters codes use; on a PC the keyboard types too. The fourth letter joins. On a page without a headset, press **Join as practice opponent** before typing to make the page the bot in that game.
 - **Settings** opens the game menu's [Settings](#settings).
 
-Host and Join lead to a page that says what is happening (joining, waiting, connecting, full, or the lobby's error). Once the opponent has joined it says so for a moment and closes by itself; **Play while waiting** closes it without waiting, and **Leave this game** goes back. A page opened from a link with a code goes straight there, one opened from a link to a friend's track goes to the set-up screen, and the practice opponent's page never shows any of it.
+Joining leads to a page that says what is happening (joining, connecting, nobody there yet, full, or the lobby's error) until the two of you are connected. **Play while waiting** closes it, and **Back** returns to the keypad with the code still typed, to put a letter right. A page opened from a link with a code goes straight there, one opened from a link to a friend's track goes to the set-up screen, and the practice opponent's page never shows any of it.
 
 ## Setting up a game
 
@@ -34,6 +34,24 @@ John chose this layout, "Garage", from four on 29 December 2026. One panel, alwa
 Everything picked is on the table at once, behind the panel. Picking a car also picks its style, so the track changes to suit. A track left half built is put away when another is picked or a game is started.
 
 The first time, Single player opens as Quick race's race. After that it opens as it was left. The setting `raced` remembers which it is.
+
+### Playing a friend
+
+The same screen sets up a game with a friend, and you stay in that game, with its code, until one of you presses **Leave this game**: racing, changing the set-up and designing a track together all happen inside it. `setupHead` and `setupRole` in `src/game-flow.ts` have the words and who may do what.
+
+| When | What happens |
+| --- | --- |
+| You host | Set-up comes straight up with the code large at the top. Choose the race while you wait, or **Drive while you wait**. **Back** gives the game up |
+| Your friend arrives | A chime, and Set-up comes up for both of you, over whatever the host was doing. **Back** goes to the table |
+| The host | Has everything single player has except the computer driver, with whose magnets count as well, and **Start the race** |
+| The friend | Starts on their own car: the two of the host's style, a colour, a number and a magnet. The track, the way to play and the rules show what the host has chosen, as it changes. **Go to the table** closes the screen without waiting |
+| The host starts | Both screens close and both cars are on the grid |
+| Either of you picks **Design** and starts building | Both screens close and you both get the parts. If a race is on, the line by the red button says first that this ends it |
+| After a race | Either of you can press **Race again** or **Design a track** |
+| One of you leaves | It asks first. The other is told, keeps the table and becomes the host, and the code still works: a sign says so for a few seconds, and then the table is theirs to play on |
+| Someone drops out and is back within 20 seconds | The game goes on where it was, with no Set-up over it for the one who stayed |
+
+A friend who arrives while the host is building joins in the building instead.
 
 ### Its look
 
@@ -57,7 +75,7 @@ It is one panel in the main menu's look that never changes size. Its first page 
 | Building | Carry on building, Undo, Redo, Finish the loop, Clear the table, Race on it (red once the track can be raced), Stop building, Settings, Main menu. Above them, what is wrong with the track, or its length and how its lanes compare |
 | The race is over | Who won, everyone's time and best lap, over **Race again**, Change set-up, Design a track, Main menu |
 
-- **Change set-up** and **Design a track** open the set-up screen over the game, on what is being played. **Back**, B or Y returns to the game. With a friend it leaves out the computer opponent, adds whose magnets count, and either player's choices reach both.
+- **Change set-up** and **Design a track** open the set-up screen over the game, on what is being played. **Back**, B or Y returns to the game. With a friend it leaves out the computer opponent, adds whose magnets count; the friend's button says **Change my car**, as the race is the host's to choose.
 - **My tracks** says **Save this track** while the one on the table isn't kept yet, and goes straight to its name ([saved-tracks.md](saved-tracks.md)).
 - **Leaving a friend** and **throwing away what you have built** ask first: the button turns red and says so, and a second press does it.
 
@@ -108,7 +126,7 @@ Seated lifts your view to an eye height of 1.45 m, so the table is where it woul
 
 ## Checks
 
-Unit tests cover the words on the main menu, set-up screen, lobby page and game menu, which rules each way to play shows, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, the ray picks a car, Practice and no opponent on the set-up screen and **Start driving** closes it, Y opens the menu in front of the player and stops the game, the ray changes the sparks, picks seated and standing play, steps the height and picks a skin tone, Y closes it and B goes back a page at a time. Later it changes the magnet, the track and the car from Change set-up over the game, checks a race stands still behind the menu and is counted back in, turns the Developer page on, and waits for the results. The two-player test (`npm run test:net`) checks a lobby link's start screen closes once the opponent has joined, joining a lobby from the keypad, Change set-up over a shared game, the results coming up for both and closing for both, muting yourself and the opponent, the colour reaching the opponent, settings saving at once, and one that loads the page again keeping the others.
+Unit tests cover the words on the main menu, set-up screen, lobby page and game menu, which rules each way to play shows, typing a code, the height steps, and saving the settings. The emulated-headset test (`npm run test:xr`) checks the start screen stands in front of the player when VR starts, the ray picks a car, Practice and no opponent on the set-up screen and **Start driving** closes it, Y opens the menu in front of the player and stops the game, the ray changes the sparks, picks seated and standing play, steps the height and picks a skin tone, Y closes it and B goes back a page at a time. Later it changes the magnet, the track and the car from Change set-up over the game, checks a race stands still behind the menu and is counted back in, turns the Developer page on, and waits for the results. The two-player test (`npm run test:net`) checks that hosting goes straight to the set-up screen with its code, joining a lobby from the keypad, the set-up screen coming up for both when a friend arrives, Change set-up over a shared game, that the guest sees the host's race and can't change it, that starting it closes the guest's screen, the results coming up for both and closing for both, muting yourself and the opponent, the colour reaching the opponent, settings saving at once, and one that loads the page again keeping the others.
 
 ## Headset check
 
@@ -121,4 +139,7 @@ Unit tests cover the words on the main menu, set-up screen, lobby page and game 
    Finish the race. The results should come up once your car has driven home. Say whether that is too soon or too late, and press **Race again**.
    Press **Y**, **Settings**, and go through the pages. Say whether anything is hard to hit with the ray or hard to read, and whether anything you want is missing. Press the version five times: a **Developer** page should appear, and with it X shows the wrist display.
 7. Start once from a chair and once standing, without touching the setting. Each time the table should be at a natural height. Then get up or sit down while the start screen is showing: your view should glide to match.
-8. With a second player or the practice opponent, try **Mute me** and, in Settings, **Opponent's voice: Muted**. Then change the set-up from either side, race, and press **Race again** on one of them.
+8. With a second player, or the practice opponent on a PC, press **Host a game** and read out the code. Set up a race while you wait, then press **Drive while you wait**. When they arrive you should hear a chime and see Set-up again with **Start the race** ready. Say whether it comes up at a bad moment.
+9. On the friend's side, pick a car while the host changes the track and the laps: the friend's screen should follow. When the host starts, both screens should go and both cars be on the grid. After the flag, press **Race again** on the friend's side.
+10. Press **Y**, **Design a track** and start building from either side: you should both be building. Then leave from one side: it should ask first, and the other should keep the table.
+11. Try **Mute me** and, in Settings, **Opponent's voice: Muted**.

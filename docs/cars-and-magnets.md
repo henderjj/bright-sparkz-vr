@@ -4,7 +4,7 @@ Four made-up racing cars in two styles, each in your colour with your number on 
 
 ## Two styles
 
-Slot racing began with small sixties cars, and today's sets have bigger ones. Picking a car on the set-up screen picks its style. It is shared, so everyone at the table races the same style, and either player may change it:
+Slot racing began with small sixties cars, and today's sets have bigger ones. Picking a car on the set-up screen picks its style. It is shared, so everyone at the table races the same style. With a friend it is the host's car that picks it, and the friend chooses between the two cars of that style:
 
 - **Traditional:** the sixties grand prix car and the sixties coupe, on plain dark track.
 - **Modern** (the default): the hypercar and the eighties prototype, on track with red and white kerbs and edge lines.

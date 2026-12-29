@@ -276,6 +276,7 @@ export class NetSystem extends createSystem({}) {
           lobbyControls.state = state;
           lobbyControls.detail = detail ?? '';
           lobbyControls.opponent = state === 'connected' ? (this.session.peer?.name ?? '') : '';
+          lobbyControls.host = state !== 'connected' || this.session.isHost;
           lobbyControls.changed();
           console.info(`[Net] ${state}${detail ? `: ${detail}` : ''}`);
           clearInterval(this.statsTimer);
@@ -670,6 +671,7 @@ export class NetSystem extends createSystem({}) {
       this.session ? this.session.reconnecting : false,
       this.opponentAway,
       Number.isNaN(this.lastArrival) ? now - this.connectedAt : now - this.lastArrival,
+      now,
     );
   }
 

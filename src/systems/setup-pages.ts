@@ -1,3 +1,4 @@
+import { setupHead, type SetupRole, setupRole } from '../game-flow.js';
 import { onSettingChange, setSetting } from '../live-settings.js';
 import { lobbyControls, onLobbyChange } from '../net/lobby-controls.js';
 import { aboutTrack, savedTracks } from '../saved-tracks.js';
@@ -38,20 +39,17 @@ import { cancelBuilding, startBuilding, startNewLayout } from './editor-system.j
 import type { PanelCar, PanelCars } from './panel-car.js';
 import { Choices, LOOK } from './panel-look.js';
 import type { PanelUi } from './panel-ui.js';
+import { raceInfo } from './race-info.js';
 import { startRace } from './race-system.js';
 import { chooseCode, chooseTrack, course } from './track-system.js';
 import { TrackThumb } from './track-thumb.js';
 import { clearRecord, trial } from './trial-system.js';
 
-/** Who is playing too, '' for nobody. */
-const opponentName = (): string => (lobbyControls.state === 'connected' ? lobbyControls.opponent || 'your friend' : '');
-
-function setupTitle(design: boolean): string {
-  if (design) return 'Track designer';
-  const friend = opponentName();
-  if (friend) return `Playing ${friend}`;
-  return lobbyControls.room ? `Game ${lobbyControls.room}` : 'Single player';
-}
+/** Who the game is with, here yet or not; '' for nobody. */
+const friendName = (): string => (setupRole(lobbyControls) === 'alone' ? '' : lobbyControls.opponent || 'your friend');
+/** It is the friend's game: they choose the race, and this player watches it change. */
+const watching = (): boolean => setupRole(lobbyControls) === 'guest';
+const GO_RED = '#d9372b';
 
 /** The strip's cards, and how many show between the arrows when there are more tracks than that. */
 const CARDS = 6;
@@ -68,6 +66,9 @@ interface Card {
   choose: () => void;
 }
 
+/** Whether this car races in the style on the table. */
+const inStyle = (model: CarModel): boolean => (STYLES[settings.style] as readonly CarModel[]).includes(model);
+
 /** Whether the track has a lane changer that works by the button. */
 const hasButtons = () => course.sections.some((s) => s.kind === 'change' || s.kind === 'changeCurve');
 
@@ -76,6 +77,10 @@ const hasButtons = () => course.sections.some((s) => s.kind === 'change' || s.ki
  * rail with a slot for each thing to choose, and one big stage that shows the
  * slot picked. Everything keeps its size whichever is picked. A track, car or
  * rule picked here is on the table at once, behind the screen.
+ *
+ * For a game with a friend it is the same screen on both pages, with the
+ * game's code at the top. The host chooses the race; the friend sees it
+ * change, picks their own car, and either can go to Design.
  */
 export class SetupPages {
   mode: SetupMode = 'race';
@@ -85,6 +90,8 @@ export class SetupPages {
   private page = 0;
   private cards: Card[] = [];
   private shown = false;
+  /** Leave this game has been pressed once, and asks to be sure. */
+  private leaving = false;
   readonly choices: Choices;
   private readonly again: TrackThumb;
   private readonly rail: TrackThumb;
@@ -100,6 +107,8 @@ export class SetupPages {
     private readonly cars: PanelCars,
     /** Leave the menu for the table. */
     private readonly go: () => void,
+    /** Leave the friend's company, for the main menu. */
+    leave: () => void,
     cleanups: (() => void)[],
   ) {
     this.choices = new Choices(ui);
@@ -112,21 +121,44 @@ export class SetupPages {
     this.railCar = cars.add();
     this.cardCars = Object.fromEntries(CAR_MODELS.map((m) => [m, cars.add()])) as Record<CarModel, PanelCar>;
 
-    for (const mode of SETUP_MODES) ui.on(`setup-mode-${mode}`, () => this.pickMode(mode));
+    ui.on('setup-mute', () => lobbyControls.toggleMute());
+    ui.on('setup-leave', () => {
+      if (this.leaving) leave();
+      else {
+        this.leaving = true;
+        this.render();
+      }
+    });
+    const on = (id: string, choose: () => void) =>
+      ui.on(id, () => {
+        // Anything else pressed takes back a first press on Leave this game.
+        const was = this.leaving;
+        this.leaving = false;
+        choose();
+        if (was && this.shown) this.render();
+      });
+    /** A choice about the race: the host's alone. */
+    const rule = (id: string, choose: () => void) =>
+      on(id, () => {
+        if (!watching()) choose();
+      });
+
+    for (const mode of SETUP_MODES) on(`setup-mode-${mode}`, () => this.pickMode(mode));
     for (const stage of RACE_STAGES) {
-      ui.on(`setup-tab-${stage}`, () => {
+      on(`setup-tab-${stage}`, () => {
         this.raceStage = stage;
         this.render();
       });
     }
-    for (const stage of DESIGN_STAGES) ui.on(`setup-from-${stage}`, () => this.pickDesign(stage));
-    for (const list of ['ready', 'mine'] as const) ui.on(`setup-list-${list}`, () => this.pickList(list));
-    for (let i = 0; i < CARDS; i++) ui.on(`setup-card-${i}`, () => this.cards[i]?.choose());
-    ui.on('setup-cards-back', () => this.turnPage(-1));
-    ui.on('setup-cards-on', () => this.turnPage(1));
+    for (const stage of DESIGN_STAGES) on(`setup-from-${stage}`, () => this.pickDesign(stage));
+    for (const list of ['ready', 'mine'] as const) on(`setup-list-${list}`, () => this.pickList(list));
+    for (let i = 0; i < CARDS; i++) on(`setup-card-${i}`, () => this.cards[i]?.choose());
+    on('setup-cards-back', () => this.turnPage(-1));
+    on('setup-cards-on', () => this.turnPage(1));
     for (const model of CAR_MODELS) {
-      ui.on(`setup-car-${model}`, () => {
-        // Each style has its own cars: picking the car picks the style.
+      on(`setup-car-${model}`, () => {
+        // Each style has its own cars: picking the car picks the style. A friend picks from the host's style.
+        if (watching() && !inStyle(model)) return;
         const style = RACE_STYLES.find((s) => (STYLES[s] as readonly CarModel[]).includes(model));
         setSetting('car', model);
         if (style) setSetting('style', style);
@@ -134,7 +166,7 @@ export class SetupPages {
     }
     PLAYER_COLORS.forEach((color, i) => {
       ui.asset.getElementById(`setup-colour-${i}-dot`)?.setProperties({ backgroundColor: `#${color.toString(16).padStart(6, '0')}` });
-      ui.on(`setup-colour-${i}`, () => {
+      on(`setup-colour-${i}`, () => {
         lobbyControls.setColor(i);
         this.render();
       });
@@ -144,18 +176,18 @@ export class SetupPages {
       ['up', 1],
       ['ten', 10],
     ] as const) {
-      ui.on(`setup-number-${id}`, () => setSetting('number', stepNumber(settings.number, by)));
+      on(`setup-number-${id}`, () => setSetting('number', stepNumber(settings.number, by)));
     }
-    for (const kind of Object.keys(MAGNETS) as MagnetKind[]) ui.on(`setup-magnet-${kind}`, () => setSetting('magnet', kind));
-    for (const opponent of OPPONENTS) ui.on(`setup-opponent-${opponent}`, () => this.pickOpponent(opponent));
-    for (const laps of LAPS) ui.on(`setup-laps-${laps}`, () => setSetting('laps', laps));
+    for (const kind of Object.keys(MAGNETS) as MagnetKind[]) on(`setup-magnet-${kind}`, () => setSetting('magnet', kind));
+    for (const opponent of OPPONENTS) rule(`setup-opponent-${opponent}`, () => this.pickOpponent(opponent));
+    for (const laps of LAPS) rule(`setup-laps-${laps}`, () => setSetting('laps', laps));
     for (const on of [false, true]) {
-      ui.on(`setup-halves-${Number(on)}`, () => setSetting('halves', on));
-      ui.on(`setup-laneButton-${Number(on)}`, () => setSetting('laneButton', on));
-      ui.on(`setup-sameMagnet-${Number(on)}`, () => setSetting('sameMagnet', on));
+      rule(`setup-halves-${Number(on)}`, () => setSetting('halves', on));
+      rule(`setup-laneButton-${Number(on)}`, () => setSetting('laneButton', on));
+      rule(`setup-sameMagnet-${Number(on)}`, () => setSetting('sameMagnet', on));
     }
-    ui.on('setup-record-clear', () => clearRecord());
-    ui.on('setup-go', () => this.start());
+    on('setup-record-clear', () => clearRecord());
+    on('setup-go', () => this.start());
 
     const redraw = () => {
       if (this.shown) this.render();
@@ -178,14 +210,15 @@ export class SetupPages {
     return this.mode === 'design' ? this.designStage : this.raceStage;
   }
 
-  /** Open it as it was left, on its first slot; `inGame`: over a game being played, which it shows. */
+  /** Open it as it was left, on its first slot (the car, for whoever only chooses that); `inGame`: over a game being played, which it shows. */
   open(design: boolean, inGame = false): void {
+    this.leaving = false;
     // A first game starts out as a race they can win, not the table's empty default.
     if (!inGame && !design && !settings.raced && settings.mode === 'free' && settings.rivals === 0) {
       for (const [key, value] of Object.entries(QUICK_RACE)) setSetting(key as keyof typeof QUICK_RACE, value);
     }
     this.mode = design ? 'design' : settings.mode;
-    this.raceStage = 'track';
+    this.raceStage = watching() ? 'car' : 'track';
     this.designStage = 'new';
     this.listFor(course.ready < 0 ? 'mine' : 'ready');
   }
@@ -204,13 +237,30 @@ export class SetupPages {
   }
 
   render(): void {
-    const { ui, choices, stage } = this;
+    const { ui, choices } = this;
     this.shown = true;
+    // The way to play can be changed by the host.
+    if (this.mode !== 'design') this.mode = settings.mode;
+    const { stage } = this;
     const design = this.mode === 'design';
     const car = myCar();
-    ui.setText('setup-title', setupTitle(design));
-    const friend = opponentName();
-    for (const mode of SETUP_MODES) choices.fill(`setup-mode-${mode}`, mode === this.mode, LOOK.well);
+    const role = setupRole(lobbyControls);
+    const friend = friendName();
+    const together = role === 'host' || role === 'guest';
+    if (!together) this.leaving = false;
+    const head = setupHead(design, lobbyControls);
+    ui.setText('setup-title', head.title);
+    ui.setText('setup-code', head.code || ' ');
+    ui.setText('setup-news', head.news || ' ');
+    ui.show('setup-mute', lobbyControls.micOn);
+    ui.setText('setup-mute', lobbyControls.micMuted ? 'Unmute me' : 'Mute me');
+    ui.show('setup-leave', together);
+    ui.setText('setup-leave', this.leaving ? 'Yes, leave' : 'Leave this game');
+    this.warn('setup-leave', this.leaving);
+    for (const mode of SETUP_MODES) {
+      choices.fill(`setup-mode-${mode}`, mode === this.mode, LOOK.well);
+      choices.fade(`setup-mode-${mode}`, role === 'guest' && mode !== 'design' && mode !== this.mode);
+    }
     ui.show('setup-rail-race', !design);
     ui.show('setup-rail-design', design);
     for (const slot of RACE_STAGES) choices.ring(`setup-tab-${slot}`, slot === stage);
@@ -233,12 +283,32 @@ export class SetupPages {
     this.turning.show(stage === 'car' ? 'setup-car-picture' : '', car);
     for (const model of CAR_MODELS) this.cardCars[model].show(stage === 'car' ? `setup-car-${model}-picture` : '', model);
 
-    ui.setText('setup-summary', design ? designSummary(this.designStage, course.name) : raceSummary(settings, course.name, car, friend));
-    ui.setText('setup-go', goLabel(this.mode));
+    ui.setText('setup-summary', this.summary(design, role, friend));
+    ui.setText('setup-go', goLabel(this.mode, role));
+  }
+
+  /** The line beside the red button: everything about to happen. */
+  private summary(design: boolean, role: SetupRole, friend: string): string {
+    if (this.leaving) return `${friend} keeps the table. You can come back with the code ${lobbyControls.room}.`;
+    const racing = raceInfo.phase === 'lights' || raceInfo.phase === 'racing';
+    if (design) return designSummary(this.designStage, course.name, racing, friend);
+    const race = raceSummary(settings, course.name, myCar(), friend);
+    return role === 'guest' ? `${friend} starts it. ${race}` : race;
+  }
+
+  private warned = false;
+  private warn(id: string, on: boolean): void {
+    if (this.warned === on) return;
+    this.warned = on;
+    this.ui.asset.getElementById(id)?.setProperties({ backgroundColor: on ? GO_RED : LOOK.button });
   }
 
   /** Everything is chosen: on to the table. */
   start(): void {
+    if (watching() && this.mode !== 'design') {
+      this.go();
+      return;
+    }
     this.clearTable();
     if (this.mode === 'design') {
       if (this.designStage === 'new') startNewLayout();
@@ -257,18 +327,25 @@ export class SetupPages {
     ui.setText('setup-track-name', course.name);
     ui.setText('setup-track-size', `${aboutTrack(course.code)}.`);
     ui.setText('setup-track-about', READY_TRACKS[course.ready]?.about ?? (course.title ? 'One of your own.' : 'Not saved yet.'));
-    ui.show('setup-lists', !design);
+    // The host's to pick; what to design from is either player's.
+    const watch = !design && watching();
+    ui.show('setup-lists', !design && !watch);
     choices.fill('setup-list-ready', this.list === 'ready');
     choices.fill('setup-list-mine', this.list === 'mine');
 
-    const all = this.list === 'ready' ? this.readyCards() : this.ownCards();
+    const all = watch ? [] : this.list === 'ready' ? this.readyCards() : this.ownCards();
     const { page, pages, from, size } = cardPage(all.length, this.page, CARDS, CARDS_WITH_ARROWS);
     this.page = page;
     this.cards = all.slice(from, from + size);
     ui.show('setup-cards-back', pages > 1);
     ui.show('setup-cards-on', pages > 1);
     ui.show('setup-cards-none', all.length === 0);
-    ui.setText('setup-cards-none', 'Nothing saved yet. Tracks you design and save are kept here.');
+    ui.setText(
+      'setup-cards-none',
+      watch
+        ? `${friendName()} picks the track for a race. To make one together, press Design.`
+        : 'Nothing saved yet. Tracks you design and save are kept here.',
+    );
     this.thumbs.forEach((thumb, i) => {
       const card = this.cards[i];
       ui.show(`setup-card-${i}`, card !== undefined);
@@ -309,7 +386,10 @@ export class SetupPages {
     for (const key of ['grip', 'pull', 'speed'] as const) {
       ui.asset.getElementById(`setup-bar-${key}`)?.setProperties({ width: Math.round(BAR * bars[key]) });
     }
-    for (const model of CAR_MODELS) choices.ring(`setup-car-${model}`, model === car);
+    for (const model of CAR_MODELS) {
+      choices.ring(`setup-car-${model}`, model === car);
+      ui.show(`setup-car-${model}`, !watching() || inStyle(model));
+    }
     PLAYER_COLORS.forEach((_, i) => choices.ring(`setup-colour-${i}-dot`, i === lobbyControls.color));
     ui.setText('setup-number', String(settings.number));
     for (const kind of Object.keys(MAGNETS) as MagnetKind[]) choices.fill(`setup-magnet-${kind}`, kind === settings.magnet);
@@ -319,20 +399,25 @@ export class SetupPages {
     const { ui, choices } = this;
     const { mode, laps } = settings;
     ui.setText('setup-rules-title', MODE_NAMES[mode]);
-    ui.setText('setup-rules-about', MODE_ABOUT[mode]);
+    ui.setText('setup-rules-about', watching() ? `${MODE_ABOUT[mode]} ${friendName()} sets the rules.` : MODE_ABOUT[mode]);
     const buttons = hasButtons();
     for (const rule of RULES)
       ui.show(
         rule === 'record' ? 'setup-record' : `setup-rule-${rule}`,
-        ruleApplies(rule, mode, laps, buttons, lobbyControls.state === 'connected'),
+        ruleApplies(rule, mode, laps, buttons, setupRole(lobbyControls) !== 'alone'),
       );
     const opponent = opponentOf(settings);
-    for (const o of OPPONENTS) choices.fill(`setup-opponent-${o}`, o === opponent);
-    for (const n of LAPS) choices.fill(`setup-laps-${n}`, n === laps);
+    const option = (id: string, on: boolean) => {
+      choices.fill(id, on);
+      // Whoever can't choose sees only what has been chosen.
+      ui.show(id, on || !watching());
+    };
+    for (const o of OPPONENTS) option(`setup-opponent-${o}`, o === opponent);
+    for (const n of LAPS) option(`setup-laps-${n}`, n === laps);
     for (const on of [false, true]) {
-      choices.fill(`setup-halves-${Number(on)}`, on === settings.halves);
-      choices.fill(`setup-laneButton-${Number(on)}`, on === settings.laneButton);
-      choices.fill(`setup-sameMagnet-${Number(on)}`, on === settings.sameMagnet);
+      option(`setup-halves-${Number(on)}`, on === settings.halves);
+      option(`setup-laneButton-${Number(on)}`, on === settings.laneButton);
+      option(`setup-sameMagnet-${Number(on)}`, on === settings.sameMagnet);
     }
     ui.setText('setup-record-time', trial.record > 0 ? `${lapTime(trial.record)} s` : 'None yet');
     ui.show('setup-record-clear', trial.record > 0);
@@ -344,6 +429,12 @@ export class SetupPages {
 
   private pickMode(mode: SetupMode): void {
     const from = this.mode;
+    // Back from Design to the race the host has chosen; no other.
+    if (mode !== 'design' && watching()) {
+      this.mode = settings.mode;
+      this.render();
+      return;
+    }
     this.mode = mode;
     if (mode === 'design') {
       if (from !== 'design') this.designStage = 'new';

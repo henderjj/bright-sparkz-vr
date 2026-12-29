@@ -45,6 +45,13 @@
     color: #ffffff;
   }
 
+  .head-code {
+    font-size: 40px;
+    letter-spacing: 4px;
+    font-weight: 700;
+    color: #f6cb1c;
+  }
+
   .space {
     flex-grow: 1;
   }
@@ -564,6 +571,11 @@
     <div class="head">
       <div id="setup-back" class="button">Back</div>
       <div id="setup-title" class="title">Single player</div>
+      <div id="setup-code" class="head-code">-</div>
+      <div id="setup-news" class="words">-</div>
+      <div class="space"></div>
+      <div id="setup-mute" class="button" style="display: none">Mute me</div>
+      <div id="setup-leave" class="button" style="display: none">Leave this game</div>
     </div>
     <div class="tabs">
       <div id="setup-mode-race" class="tab">Race</div>
@@ -846,24 +858,21 @@
       <div id="key-del" class="key">Del</div>
     </div>
     <div class="space"></div>
-    <div class="foot">
-      <div id="start-join-error" class="words" style="display: none">Codes are four letters.</div>
-      <div class="space"></div>
-      <div id="start-join-go" class="go">Join</div>
-    </div>
+    <div class="centred">The fourth letter joins.</div>
+    <div class="space"></div>
   </div>
   <div id="start-lobby-page" class="page" style="display: none">
     <div class="head">
-      <div id="start-lobby-back" class="button">Leave this game</div>
+      <div id="start-lobby-back" class="button">Back</div>
     </div>
     <div class="space"></div>
     <div id="start-lobby-title" class="code">Lobby</div>
     <div id="start-lobby-status" class="centred">Joining...</div>
-    <div id="start-lobby-help" class="centred">Tell your opponent the code.</div>
+    <div id="start-lobby-help" class="centred">Waiting.</div>
     <div class="space"></div>
     <div class="foot">
       <div class="space"></div>
-      <div id="start-lobby-play" class="go">Start playing</div>
+      <div id="start-lobby-play" class="go">Play while waiting</div>
     </div>
   </div>
 </div>

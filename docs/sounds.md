@@ -14,6 +14,7 @@ All the game's sounds are made in code, so there is nothing to download. Each co
 | Two low notes | The cars have lined up for a race | The gantry |
 | Pip, then a higher note | Each start light, then lights out | The gantry |
 | Chime | A time trial lap; two notes for a record | The gantry |
+| Two rising notes | A friend has joined your game | The gantry |
 
 ## How a car's sound is made
 

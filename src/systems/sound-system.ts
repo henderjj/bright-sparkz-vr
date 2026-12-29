@@ -22,11 +22,18 @@ interface Motor {
   run: number;
 }
 
+let active: SoundSystem | null = null;
+
+/** Two rising notes: a friend has joined. */
+export function chime(): void {
+  active?.chime();
+}
+
 /**
  * The race's sounds, all made here rather than loaded (docs/sounds.md): each
  * car running along (CarVoice), a clatter as a car comes off or two touch, the
  * click of a car going into a slot, the start lights, and a chime for a best
- * lap. The sparks' crackle is Crackle's.
+ * lap or a friend arriving. The sparks' crackle is Crackle's.
  */
 export class SoundSystem extends createSystem({}) {
   private fleet: SlotCarSystem | undefined;
@@ -51,11 +58,15 @@ export class SoundSystem extends createSystem({}) {
   private lineOf = -1;
 
   init(): void {
+    active = this;
     // Browsers start sound only from a press; entering VR and the start screen both follow one.
     const wake = () => wakeAudio();
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
     this.cleanupFuncs.push(
+      () => {
+        if (active === this) active = null;
+      },
       () => window.removeEventListener('pointerdown', wake),
       () => window.removeEventListener('keydown', wake),
       this.world.visibilityState.subscribe((v) => {
@@ -152,6 +163,11 @@ export class SoundSystem extends createSystem({}) {
       this.beep('go', 880, 0.5, 0.14);
     }
     this.lit = 0;
+  }
+
+  chime(): void {
+    this.beep('friend', 659, 0.18, 0.12);
+    this.beep('friend', 988, 0.45, 0.12, 0.16);
   }
 
   /** A note from the gantry. */

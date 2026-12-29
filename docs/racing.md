@@ -50,7 +50,7 @@ This is the one planned departure from the template's rule that the host decides
 - The host sends the time the lights go out on the shared clock, so they go out at the same moment for both.
 - The host says who has finished, in the news it sends for the board. Each page then drives its own car on its slow lap.
 - A crashed car is a loose object owned by whoever picks it up, and goes back to its driver when it is dropped in a slot.
-- The race settings belong to the lobby. Either player may change them, and both menus show the same.
+- The race settings belong to the lobby. The host chooses them on the set-up screen and the friend's shows the same; either player may start the race again.
 
 `src/sim/race.ts`, `src/sim/slow-lap.ts`, `src/sim/contact.ts` and `src/sim/driver.ts` hold the rules, `src/systems/race-system.ts` and `src/systems/slot-car-system.ts` the rest. Hooks: `window.__race`, `window.__car`.
 

@@ -29,7 +29,7 @@ Bridges need two sections of height to pass over another road (88 mm of room). B
 | Grand Tour | A long sweeper, then three hairpins |
 | Flyover | Ramps, a bridge and a banked end |
 
-Pick one on the set-up screen. In a lobby either player may pick, the host lays it, and both get it.
+Pick one on the set-up screen. In a game with a friend the host picks the track to race; either player may pick one to build from. The host's page lays it, and both get it.
 
 ## How it works
 

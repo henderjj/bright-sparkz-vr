@@ -106,7 +106,7 @@ Each player's settings are in the game menu's Settings ([docs/start-and-menu.md]
 
 ## Testing alone: the practice opponent
 
-Open the game menu's Developer page in the headset ([how](docs/start-and-menu.md#settings)) and press **Test opponent**. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a game**, type the code and press **Join as practice opponent** (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
+Open the game menu's Developer page in the headset ([how](docs/start-and-menu.md#settings)) and press **Test opponent**. It starts a lobby and shows its code and a link: open the link on a PC, or open the game on the PC, choose **Join a game**, press **Join as practice opponent** and type the code (`?bot=1` in the address does the same). The PC page then plays the second player, with no microphone. It stands across the table facing you, races you, puts your car back if you leave it, and adds a section when you build. Keep the PC page showing: a hidden tab counts as an opponent who stepped away.
 
 Teach it its half of each new two-player job, so every feature can be tested by one person. The code is `src/systems/opponent-bot-system.ts`, with its sums in `src/sim/opponent-bot.ts`; `ONLY_BOT=1 npm run test:net` checks it against a scripted player.
 
