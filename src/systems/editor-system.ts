@@ -81,7 +81,7 @@ import { buzz } from './haptics.js';
 import { jumping } from './jump-state.js';
 import { netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
-import { chooseCode, course, TrackSystem } from './track-system.js';
+import { chooseCode, chooseTrack, course, TrackSystem } from './track-system.js';
 import { worldPointer } from './world-pointer.js';
 
 const SIDES = ['left', 'right'] as const;
@@ -406,8 +406,10 @@ export class EditorSystem extends createSystem({}) {
     this.setOn(false);
     this.publish();
     // Saved while it was being built, or not changed after all: it is the track of that name.
-    const name = code === course.code ? course.title : (trackWithCode(savedTracks(), code)?.name ?? '');
-    chooseCode(code, name, this.fresh);
+    const same = code === course.code;
+    const name = (same && course.title) || (trackWithCode(savedTracks(), code)?.name ?? '');
+    if (same && !name && course.ready >= 0) chooseTrack(course.ready);
+    else chooseCode(code, name, this.fresh);
     this.tellFinished();
     if (netLink.connected) netLink.sendEvent({ t: 'build-done' });
   }

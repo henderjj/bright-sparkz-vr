@@ -1344,6 +1344,24 @@ async function buildChecks(host, guest) {
   // Left half built, it waits on the guest's Design, and both go on with it from there.
   await host.page.evaluate(() => window.__track.choose('1'));
   await until('the oval', (h, g) => g.name === 'Oval');
+  // Raced on without a change, it is still the Oval and not a track of their own.
+  await guest.page.evaluate(() => window.__build.ask('start'));
+  await until('both looking it over', (h, g) => h.on && g.on && h.ids !== '');
+  await guest.page.evaluate(() => window.__build.ask('finish'));
+  const same = await waitFor(
+    'the set-up screens again',
+    async () => {
+      const seen = await setups();
+      return seen.every((p) => p.page === 'setup') && seen;
+    },
+    5000,
+  ).catch(setups);
+  const called = await Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__track.name)));
+  check(
+    'A ready-made track raced on without a change keeps its name for both',
+    same.every((s) => s.page === 'setup' && s.track === 'Oval') && called.every((n) => n === 'Oval'),
+    JSON.stringify([same, called]),
+  );
   await guest.page.evaluate(() => window.__build.ask('start'));
   await until('both building again', (h, g) => h.on && g.on && h.ids !== '' && h.ids === g.ids);
   await guest.page.evaluate(() => window.__build.remove(window.__build.sections.slice(3, 6).map((s) => s.id)));
