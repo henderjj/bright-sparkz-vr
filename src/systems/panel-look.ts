@@ -42,6 +42,11 @@ export class Choices {
     if (this.set(id, on)) this.ui.asset.getElementById(id)?.setProperties({ borderColor: on ? LOOK.chosen : off });
   }
 
+  /** Grey out something that is only for looking at. */
+  fade(id: string, on: boolean): void {
+    if (this.set(`${id} faded`, on)) this.ui.asset.getElementById(id)?.setProperties({ opacity: on ? 0.4 : 1 });
+  }
+
   /** Whether `id` shows as chosen (tests). */
   has(id: string): boolean {
     return this.now.get(id) ?? false;

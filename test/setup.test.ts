@@ -4,6 +4,7 @@ import {
   carBars,
   cardPage,
   designSummary,
+  goLabel,
   opponentOf,
   QUICK_RACE,
   raceSummary,
@@ -43,6 +44,16 @@ describe('set-up screen', () => {
     expect(raceSummary({ ...race, mode: 'trial' }, 'Oval', 'hypercar')).toBe('Oval, against the clock, hypercar');
     expect(designSummary('new', 'Oval')).not.toContain('Oval');
     expect(designSummary('ready', 'Oval')).toContain('Oval');
+    expect(designSummary('ready', 'Oval')).not.toContain('race');
+    expect(designSummary('ready', 'Oval', true, 'Ann')).toBe('A track that starts as Oval, built with Ann. This ends the race');
+  });
+
+  it('gives the red button to the host, and everyone Design', () => {
+    expect(goLabel('race')).toBe('Start the race');
+    expect(goLabel('race', 'host')).toBe('Start the race');
+    expect(goLabel('race', 'waiting')).toBe('Drive while you wait');
+    expect(goLabel('trial', 'guest')).toBe('Go to the table');
+    for (const role of ['alone', 'waiting', 'host', 'guest'] as const) expect(goLabel('design', role)).toBe('Start building');
   });
 
   it('offers a first race, then the last one again, and unfinished building before either', () => {

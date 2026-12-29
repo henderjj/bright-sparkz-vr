@@ -11,8 +11,10 @@ import { OPEN_MENU_EVENT } from './net-system.js';
 import { PanelCars } from './panel-car.js';
 import { dress } from './panel-look.js';
 import { PanelUi } from './panel-ui.js';
+import { raceInfo } from './race-info.js';
 import { startRace, stopRace } from './race-system.js';
 import { SetupPages } from './setup-pages.js';
+import { chime } from './sound-system.js';
 import { chooseTrack, course } from './track-system.js';
 
 /** Where the start screen stands in VR: ahead of the head and a little below the eyes, m. */
@@ -20,8 +22,8 @@ const DISTANCE = 1.3;
 const DROP = 0.2;
 /** Turned further than this from the screen, the player gets it put back in front of them, rad. */
 const REPLACE_ANGLE = 1.2;
-/** How long "your opponent has joined" shows before the game starts, ms. */
-const READY_MS = 1500;
+/** A friend who drops out and is back this soon finds the game as it was: no set-up screen comes up over it, ms. */
+const BLIP_MS = 20000;
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const PAGE_IDS: Record<StartPage, string> = {
   home: 'start-home',
@@ -71,15 +73,17 @@ export const startScreen = {
  *
  * - Quick race, or Race again once they have raced: straight on to the grid.
  * - Single player and Track designer: the set-up screen (SetupPages).
- * - Host a game: makes a four-letter code to give a friend.
+ * - Host a game: the set-up screen too, with a four-letter code at the top to
+ *   give a friend.
  * - Join a game: a keypad for the friend's code (letters on a keyboard type
- *   it on the flat page). On the flat page, the code can also be joined as
- *   the practice opponent, which reloads the page as the bot
- *   (src/systems/opponent-bot-system.ts).
+ *   it on the flat page), which joins at the fourth letter. On the flat page,
+ *   the code can also be joined as the practice opponent, which reloads the
+ *   page as the bot (src/systems/opponent-bot-system.ts).
  * - Settings: the game menu's Settings, which this screen stands aside for.
  *
- * With a code it waits on the lobby page until the opponent has joined, then
- * gets out of the way by itself; "Start playing" doesn't wait. Once a game
+ * Whoever joins waits on the lobby page until the two are connected. Then the
+ * set-up screen comes up for both, whatever the host was doing meanwhile, and
+ * goes for both when the race is started or one of them starts building. Once a game
  * has started nothing is shown in front of the player; the game menu (the
  * left controller's menu button) can bring this screen back, or its set-up
  * screen over a game that goes on, with a friend or without. A page opened
@@ -93,7 +97,11 @@ export class StartScreenSystem extends createSystem({}) {
   private mode: PlayMode | null = null;
   private typed = '';
   private needsPlace = true;
-  private readySince = 0;
+  /** A friend is here, and when the last one went. */
+  private together = false;
+  private leftAt = -Infinity;
+  /** The code being typed is the practice opponent's to join. */
+  private asBot = false;
   private setup: SetupPages | null = null;
   private cars: PanelCars | null = null;
 
@@ -114,8 +122,9 @@ export class StartScreenSystem extends createSystem({}) {
       cars,
       () => {
         if (startScreen.inGame) this.close();
-        else this.playAs('solo');
+        else this.playAs(this.mode === 'host' ? 'host' : 'solo');
       },
+      () => startScreen.show(),
       this.cleanupFuncs,
     );
     this.setup = setup;
@@ -130,10 +139,13 @@ export class StartScreenSystem extends createSystem({}) {
     ui.on('start-settings', () => window.dispatchEvent(new Event(OPEN_MENU_EVENT)));
     ui.on('start-exit', () => this.world.exitXR());
     ui.on('setup-back', () => this.back());
-    ui.on('start-host', () => this.startLobby('host'));
+    ui.on('start-host', () => {
+      this.startLobby('host');
+      openSetup(false);
+    });
     ui.on('start-join', () => {
       this.typed = '';
-      this.showJoinError(false);
+      this.asBot = false;
       this.go('join');
     });
     for (const key of KEYS) {
@@ -141,12 +153,16 @@ export class StartScreenSystem extends createSystem({}) {
     }
     ui.on('key-del', () => this.type('del'));
     ui.on('start-join-back', () => this.back());
-    ui.on('start-join-go', () => this.joinTyped(false));
-    ui.on('start-join-bot', () => this.joinTyped(true));
+    ui.on('start-join-bot', () => {
+      this.asBot = !this.asBot;
+      this.render();
+    });
     ui.on('start-lobby-back', () => {
+      // A wrong letter can be put right.
+      const retry = this.mode === 'join';
       lobbyControls.leave();
       this.mode = null;
-      this.go('home');
+      this.go(retry ? 'join' : 'home');
     });
     ui.on('start-lobby-play', () => this.close());
 
@@ -167,6 +183,7 @@ export class StartScreenSystem extends createSystem({}) {
     startScreen.practice = () => {
       if (lobbyControls.room) lobbyControls.leave();
       this.startLobby('practice');
+      this.go('lobby');
     };
 
     // Typing a lobby code on the flat page. Captured ahead of the game's own
@@ -178,8 +195,6 @@ export class StartScreenSystem extends createSystem({}) {
       const key = event.key.toUpperCase();
       if (key === 'BACKSPACE') {
         this.type('del');
-      } else if (key === 'ENTER') {
-        this.joinTyped(false);
       } else if (key === 'ESCAPE') {
         this.go('home');
       } else if (/^[A-Z]$/.test(key)) {
@@ -199,9 +214,23 @@ export class StartScreenSystem extends createSystem({}) {
       changed.add(onHome);
       this.cleanupFuncs.push(() => changed.delete(onHome));
     }
+    // When one of two players starts something, the other's set-up screen makes way for it.
+    const onStarted = () => {
+      if (this.page === 'setup' && lobbyControls.state === 'connected') this.close();
+    };
+    const onBuilding = () => {
+      if (building.on) onStarted();
+    };
+    raceInfo.started.add(onStarted);
+    building.changed.add(onBuilding);
     this.cleanupFuncs.push(
+      () => raceInfo.started.delete(onStarted),
+      () => building.changed.delete(onBuilding),
       () => window.removeEventListener('keydown', onKey, { capture: true }),
-      onLobbyChange(() => this.showLobby()),
+      onLobbyChange(() => {
+        this.followFriend();
+        this.showLobby();
+      }),
       onSettingChange(onHome),
       this.world.visibilityState.subscribe((visibility) => {
         // Put the screen in front of the player each time VR starts.
@@ -274,10 +303,6 @@ export class StartScreenSystem extends createSystem({}) {
       return;
     }
     if (shown && this.input.xr.gamepads.right?.getButtonDown(InputComponent.B_Button)) this.back();
-    if (this.readySince > 0 && performance.now() - this.readySince > READY_MS) {
-      this.close();
-      return;
-    }
     if (this.world.visibilityState.peek() !== VisibilityState.Visible) {
       return;
     }
@@ -291,7 +316,34 @@ export class StartScreenSystem extends createSystem({}) {
   /** One screen back, as B does: to the main menu, or the game this is over. A lobby is left only with its own button. */
   private back(): void {
     if (startScreen.inGame) this.close();
-    else if (this.page === 'setup' || this.page === 'join') this.go('home');
+    else if (this.page === 'setup' || this.page === 'join') {
+      // A game nobody has joined yet: nothing to ask about.
+      if (lobbyControls.room) lobbyControls.leave();
+      this.mode = null;
+      this.go('home');
+    }
+  }
+
+  /** Notice a friend arriving: a chime, and the set-up screen for both, over whatever the host was doing while they waited. */
+  private followFriend(): void {
+    const { state } = lobbyControls;
+    if (state === 'connected') {
+      if (this.together) return;
+      this.together = true;
+      const back = performance.now() - this.leftAt < BLIP_MS;
+      if (settings.bot) return;
+      chime();
+      // Already building: the friend joins in at the table, not here.
+      if (building.on && lobbyControls.host) this.close();
+      else if (this.page === 'setup') startScreen.inGame = true;
+      else if (!back || this.page !== null) startScreen.setup(false);
+    } else if (state === 'waiting' || state === 'error') {
+      if (this.together) this.leftAt = performance.now();
+      this.together = false;
+    } else if (state === 'idle' || state === 'closed' || state === 'full') {
+      this.together = false;
+      this.leftAt = -Infinity;
+    }
   }
 
   private playAs(mode: PlayMode): void {
@@ -319,22 +371,20 @@ export class StartScreenSystem extends createSystem({}) {
     this.mode = mode;
     console.info(`[Start] ${mode === 'practice' ? 'practice opponent' : 'new lobby'}`);
     lobbyControls.join(makeRoomCode());
-    this.go('lobby');
   }
 
   private type(key: string): void {
-    this.typed = typeCode(this.typed, key);
-    this.showJoinError(false);
+    const was = this.typed;
+    this.typed = typeCode(was, key);
     this.ui?.setText('start-code', codeShown(this.typed));
+    // The fourth letter joins: there is nothing else to say.
+    if (this.typed.length > was.length) this.joinTyped();
   }
 
-  private joinTyped(asBot: boolean): void {
+  private joinTyped(): void {
     const code = normaliseRoomCode(this.typed);
-    if (code === null) {
-      this.showJoinError(true);
-      return;
-    }
-    if (asBot) {
+    if (code === null) return;
+    if (this.asBot) {
       // The practice opponent is set up as the page loads.
       const url = new URL(location.href);
       url.searchParams.set('room', code);
@@ -347,21 +397,15 @@ export class StartScreenSystem extends createSystem({}) {
     this.go('lobby');
   }
 
-  private showJoinError(visible: boolean): void {
-    this.ui?.show('start-join-error', visible);
-  }
-
   private close(): void {
     this.page = null;
     startScreen.inGame = false;
-    this.readySince = 0;
     this.render();
   }
 
   private go(page: StartPage): void {
     startScreen.inGame = false;
     this.page = page;
-    this.readySince = 0;
     this.render();
   }
 
@@ -386,6 +430,7 @@ export class StartScreenSystem extends createSystem({}) {
     if (this.page === 'home') this.showHome();
     if (this.page === 'join') {
       ui.setText('start-code', codeShown(this.typed));
+      this.setup?.choices.fill('start-join-bot', this.asBot);
     }
     this.showLobby();
   }
@@ -398,7 +443,7 @@ export class StartScreenSystem extends createSystem({}) {
     this.setup?.renderAgain();
   }
 
-  /** Fill in the lobby page, and start the game once the opponent has joined. */
+  /** Fill in the lobby page. */
   private showLobby(): void {
     const ui = this.ui;
     if (ui == null || this.page !== 'lobby') {
@@ -417,11 +462,5 @@ export class StartScreenSystem extends createSystem({}) {
     ui.setText('start-lobby-status', screen.status);
     ui.setText('start-lobby-help', screen.help);
     ui.show('start-lobby-help', screen.help !== '');
-    ui.setText('start-lobby-play', screen.ready ? 'Start playing' : 'Play while waiting');
-    if (screen.ready && this.readySince === 0) {
-      this.readySince = performance.now();
-    } else if (!screen.ready) {
-      this.readySince = 0;
-    }
   }
 }

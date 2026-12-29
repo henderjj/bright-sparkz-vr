@@ -184,6 +184,8 @@ export class NetSession {
     if (!this.joined || this.state === 'closed' || this.state === 'idle' || this.state === 'full') {
       return;
     }
+    // In the room, only without the opponent: whatever is lost now is a new loss.
+    if (this.state === 'waiting') this.rejoinSince = 0;
     const now = performance.now();
     const first = !this.rejoinSince;
     if (first) {

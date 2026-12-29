@@ -289,6 +289,8 @@ export class GameMenuSystem extends createSystem({}) {
     const { left, right } = this.input.xr.gamepads;
     if (left && (left.getButtonDown(InputComponent.Y_Button) || left.getButtonDown(InputComponent.Menu))) this.toggle();
     else if (this.open && right?.getButtonDown(InputComponent.B_Button)) this.back();
+    // A friend has just arrived: the set-up screen takes over from the game's menu.
+    if (this.open && this.page === 'game' && startScreen.up) this.setOpen(false);
     this.watch(delta);
   }
 
@@ -363,6 +365,7 @@ export class GameMenuSystem extends createSystem({}) {
       changed: building.canUndo,
       results: this.phase === 'done' && !building.on,
       together: c.state === 'connected',
+      host: c.host,
       code: c.room,
       opponent: c.opponent,
       carOff: this.carOff && !building.on,

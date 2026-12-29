@@ -19,6 +19,8 @@ export const raceInfo = {
   flagged: Array.from({ length: MAX_CARS }, () => false),
   /** Everything stands still: the opponent stepped away in a race. */
   held: false,
+  /** Someone has started the game, for everyone at the table: a race, or free running from the grid. */
+  started: new Set<() => void>(),
 };
 
 /** Everyone is on the grid and the first light is still to come: no car has power yet. */

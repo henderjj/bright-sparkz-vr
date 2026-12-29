@@ -188,17 +188,15 @@ export class RaceSystem extends createSystem({}) {
     netLink.events.set('race-ask', (e) => {
       if (netLink.isHost) this.ask(e.what === 'stop' || e.what === 'last' ? e.what : 'start');
     });
+    netLink.events.set('race-go', () => this.tellStarted());
     netLink.events.set('race-rules', (e) => {
-      // Either player may set the race up. The host's settings are the ones used, and the guest's menu shows them.
-      const rules = readRules(e);
+      // The host sets the race up, and the guest's set-up screen shows it.
+      const rules = netLink.isHost ? null : readRules(e);
       if (!rules) return;
       this.adopting = true;
       adoptSettings(rules);
       this.adopting = false;
-      if (netLink.isHost) {
-        this.newRules();
-        this.sendRules();
-      } else raceInfo.magnet = rules.sameMagnet ? (MAGNET_KINDS.find((m) => m === e.magnet) ?? null) : null;
+      raceInfo.magnet = rules.sameMagnet ? (MAGNET_KINDS.find((m) => m === e.magnet) ?? null) : null;
     });
     this.cleanupFuncs.push(
       () => course.changed.delete(onCourse),
@@ -207,11 +205,12 @@ export class RaceSystem extends createSystem({}) {
       () => trial.changed.delete(onBuild),
       () => netLink.events.delete('race'),
       () => netLink.events.delete('race-ask'),
+      () => netLink.events.delete('race-go'),
       () => netLink.events.delete('race-rules'),
       onSettingChange((key) => {
         if (key === 'magnet' && netLink.isHost && settings.sameMagnet) this.sendRules();
-        if (this.adopting || !(RULES as readonly string[]).includes(key)) return;
-        if (netLink.isHost && (key === 'mode' || key === 'laps' || key === 'halves' || key === 'style')) this.newRules();
+        if (this.adopting || !netLink.isHost || !(RULES as readonly string[]).includes(key)) return;
+        if (key === 'mode' || key === 'laps' || key === 'halves' || key === 'style') this.newRules();
         this.sendRules();
       }),
       () => {
@@ -297,7 +296,14 @@ export class RaceSystem extends createSystem({}) {
     }
     if (what === 'stop' || settings.mode !== 'race') this.race.open();
     this.fleet?.grid(false);
-    if (what === 'start' && settings.mode === 'race') this.beginRace();
+    if (what !== 'start') return;
+    if (settings.mode === 'race') this.beginRace();
+    this.tellStarted();
+    if (netLink.connected) netLink.sendEvent({ t: 'race-go' });
+  }
+
+  private tellStarted(): void {
+    for (const tell of raceInfo.started) tell();
   }
 
   private sendRules(): void {

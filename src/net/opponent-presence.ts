@@ -12,13 +12,19 @@ import type { SessionState } from './net-session.js';
  * - `silent`: connected, but nothing has arrived from the opponent for a
  *   while (a frozen page or a dying network).
  * - `reconnecting`: the connection dropped and is being made again.
- * - `waiting`: the opponent left the room (closed the tab); waiting for them.
+ * - `waiting`: the opponent left the room (or closed the tab). After `LEFT_MS`
+ *   it is `solo` again: they can still come back, but nothing waits for them.
  * - `lost`: reconnecting gave up.
  */
 export type OpponentStatus = 'solo' | 'together' | 'away' | 'silent' | 'reconnecting' | 'waiting' | 'lost';
 
 /** No packets from a connected opponent for this long counts as silent (they send at 45 Hz). */
 export const SILENT_MS = 1500;
+
+/** A player who left the room and isn't back after this long has gone: the other has the table to themselves again. */
+export const LEFT_MS = 6000;
+/** Alone in the room this long after a drop, the other is taken to have left rather than to be on their way back. */
+export const ALONE_MS = 2000;
 
 /** How many statuses `OpponentPresence.history` keeps. */
 const HISTORY = 16;
@@ -36,15 +42,21 @@ export class OpponentPresence {
   readonly history: OpponentStatus[] = ['solo'];
   /** How many statuses `history` has ever held, to find the new ones once old ones have dropped off. */
   changes = 1;
+  /** Since when this player has been in the room without the other. */
+  private aloneSince = Number.NaN;
 
   /**
    * `state` is the session state, `reconnecting` says the session is getting
    * back after a drop, `opponentAway` is the opponent's last presence report and
-   * `packetAgeMs` the time since anything arrived from them.
+   * `packetAgeMs` the time since anything arrived from them; `now` is any clock, ms.
    */
-  update(state: SessionState, reconnecting: boolean, opponentAway: boolean, packetAgeMs: number): OpponentStatus {
+  update(state: SessionState, reconnecting: boolean, opponentAway: boolean, packetAgeMs: number, now = 0): OpponentStatus {
     const before = this.status;
-    this.decide(state, reconnecting, opponentAway, packetAgeMs);
+    if (state !== 'waiting') this.aloneSince = Number.NaN;
+    else if (Number.isNaN(this.aloneSince)) this.aloneSince = now;
+    const alone = state === 'waiting' ? now - this.aloneSince : 0;
+    if (alone > LEFT_MS) this.hadOpponent = false;
+    this.decide(state, reconnecting && alone <= ALONE_MS, opponentAway, packetAgeMs);
     if (this.status !== before) {
       this.history.push(this.status);
       this.changes++;
@@ -92,7 +104,7 @@ export class OpponentPresence {
       case 'reconnecting':
         return 'Reconnecting to your opponent';
       case 'waiting':
-        return 'Your opponent left. Waiting for them to rejoin';
+        return 'Your opponent has left';
       case 'lost':
         return 'Lost the connection to your lobby';
       default:

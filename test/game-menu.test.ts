@@ -7,6 +7,7 @@ const alone: MenuState = {
   changed: false,
   results: false,
   together: false,
+  host: true,
   code: '',
   opponent: '',
   carOff: false,
@@ -46,7 +47,10 @@ describe('in-game menu', () => {
       close: 'Back to the game',
       mute: 'Mute me',
       start: 'Leave this game',
+      setup: 'Change set-up',
     });
+    // The host chooses the race; their friend can still change cars, and race again.
+    expect(menuButtons({ ...friend, host: false })).toMatchObject({ setup: 'Change my car', restart: 'Restart the race' });
     const build = menuButtons({ ...friend, building: true });
     expect(build).toMatchObject({
       finish: 'Race on it',

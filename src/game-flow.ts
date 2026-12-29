@@ -22,8 +22,47 @@ export interface LobbyScreen {
   title: string;
   status: string;
   help: string;
-  /** The opponent is here: the game starts by itself. */
-  ready: boolean;
+}
+
+/** How the lobby stands, as `lobbyControls` has it. */
+export interface Lobby {
+  state: SessionState;
+  room: string;
+  detail: string;
+  opponent: string;
+  /** This player's choices are the ones that count. */
+  host: boolean;
+}
+
+/** Whose set-up it is: a player's own, a game's before the friend is here, or, with the friend here, the host's or the guest's. */
+export type SetupRole = 'alone' | 'waiting' | 'host' | 'guest';
+
+export function setupRole(l: Lobby): SetupRole {
+  if (l.state === 'connected') return l.host ? 'host' : 'guest';
+  return l.room ? 'waiting' : 'alone';
+}
+
+/** The top of the set-up screen: its title, the game's code, large, and what is going on beside it. */
+export function setupHead(design: boolean, l: Lobby): { title: string; code: string; news: string } {
+  const role = setupRole(l);
+  if (role === 'alone') return { title: design ? 'Track designer' : 'Single player', code: '', news: '' };
+  if (role !== 'waiting') return { title: `Playing ${l.opponent || 'your friend'}`, code: l.room, news: '' };
+  return { title: 'Your game', code: l.room, news: waitingNews(l) };
+}
+
+function waitingNews({ state, detail }: Lobby): string {
+  switch (state) {
+    case 'waiting':
+      return 'Give your friend this code. They press Join a game.';
+    case 'connecting':
+      return 'Your friend is joining...';
+    case 'full':
+      return 'Someone else has this code. Go back and host again.';
+    case 'error':
+      return `Can't open the game: ${detail || 'connection problem'}.`;
+    default:
+      return 'Opening your game...';
+  }
 }
 
 /**
@@ -40,49 +79,39 @@ export function lobbyScreen(
   gameUrl: string,
 ): LobbyScreen {
   const title = room;
-  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a game, type ${room} and press Join as practice opponent.`;
-  const hostHelp = `Tell your opponent the code ${room}. They choose Join a game and type it in.`;
+  const practiceHelp = `On a PC, open ${gameUrl}/?room=${room}&bot=1 or open the game, choose Join a game, press Join as practice opponent and type ${room}.`;
   switch (state) {
     case 'connected':
-      return { title, status: `${opponent || 'Your opponent'} has joined.`, help: 'Starting...', ready: true };
+      return { title, status: `${opponent || 'Your friend'} is here.`, help: '' };
     case 'full':
       return {
         title,
         status: `Game ${room} already has two players.`,
         help: 'Check the code, or host a game of your own.',
-        ready: false,
       };
     case 'error':
       return {
         title,
         status: `Couldn't reach game ${room}: ${detail || 'connection problem'}.`,
         help: 'Go back and try again.',
-        ready: false,
       };
     case 'connecting':
       return {
         title,
-        status: detail?.startsWith('reconnecting') ? 'Reconnecting to your opponent...' : 'Connecting to your opponent...',
+        status: detail?.startsWith('reconnecting') ? 'Reconnecting to your friend...' : 'Connecting to your friend...',
         help: '',
-        ready: false,
       };
     case 'waiting':
       return {
         title,
-        status: mode === 'practice' ? 'Waiting for the practice opponent.' : 'Waiting for your opponent.',
-        help:
-          mode === 'practice'
-            ? practiceHelp
-            : mode === 'join' || mode === 'link'
-              ? `Your opponent can join with the code ${room}.`
-              : hostHelp,
-        ready: false,
+        status: mode === 'practice' ? 'Waiting for the practice opponent.' : `Nobody else is in game ${room} yet.`,
+        help: mode === 'practice' ? practiceHelp : 'Check the code with your friend, or wait here for them.',
       };
     case 'lobby':
-      return { title, status: `Joining game ${room}...`, help: '', ready: false };
+      return { title, status: `Joining game ${room}...`, help: '' };
     case 'idle':
     case 'closed':
-      return { title, status: 'Not in a game.', help: '', ready: false };
+      return { title, status: 'Not in a game.', help: '' };
   }
 }
 
@@ -91,7 +120,7 @@ export function codeShown(typed: string): string {
   return [0, 1, 2, 3].map((i) => typed[i] ?? '_').join(' ');
 }
 
-/** `typed` with key `key` pressed: a letter is added (up to four), 'del' removes the last. */
+/** `typed` with key `key` pressed: a letter is added (up to four, and the fourth joins), 'del' removes the last. */
 export function typeCode(typed: string, key: string): string {
   if (key === 'del') {
     return typed.slice(0, -1);

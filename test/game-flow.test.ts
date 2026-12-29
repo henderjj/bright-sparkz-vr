@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeShown, lobbyScreen, heightShown, stepHeight, typeCode } from '../src/game-flow.js';
+import { codeShown, type Lobby, lobbyScreen, heightShown, setupHead, setupRole, stepHeight, typeCode } from '../src/game-flow.js';
 
 describe('start screen', () => {
   it('types a four-letter lobby code', () => {
@@ -17,19 +17,46 @@ describe('start screen', () => {
     const s = lobbyScreen('practice', 'waiting', 'QRST', '', '', 'example.com/game');
     expect(s.status).toBe('Waiting for the practice opponent.');
     expect(s.help).toContain('example.com/game/?room=QRST&bot=1');
-    expect(s.ready).toBe(false);
   });
 
-  it('tells a host to share the code, and starts once the opponent has joined', () => {
-    expect(lobbyScreen('host', 'waiting', 'QRST', '', '', 'x').help).toContain('QRST');
-    const aboard = lobbyScreen('host', 'connected', 'QRST', '', 'Ann', 'x');
-    expect(aboard.status).toBe('Ann has joined.');
-    expect(aboard.ready).toBe(true);
+  it('tells whoever joined an empty game to check the code', () => {
+    const s = lobbyScreen('join', 'waiting', 'QRST', '', '', 'x');
+    expect(s.status).toContain('QRST');
+    expect(s.help).toContain('Check the code');
   });
 
   it('explains a full lobby or a failed join', () => {
     expect(lobbyScreen('join', 'full', 'QRST', '', '', 'x').status).toContain('already has two players');
     expect(lobbyScreen('join', 'error', 'QRST', 'lobby unreachable', '', 'x').status).toContain('lobby unreachable');
+  });
+});
+
+describe('the top of the set-up screen', () => {
+  const alone: Lobby = { state: 'idle', room: '', detail: '', opponent: '', host: true };
+  const waiting: Lobby = { ...alone, state: 'waiting', room: 'QRST' };
+  const here: Lobby = { ...waiting, state: 'connected', opponent: 'Ann' };
+
+  it('knows whose set-up it is', () => {
+    expect(setupRole(alone)).toBe('alone');
+    expect(setupRole(waiting)).toBe('waiting');
+    expect(setupRole(here)).toBe('host');
+    expect(setupRole({ ...here, host: false })).toBe('guest');
+  });
+
+  it('shows the code from the moment the game is hosted', () => {
+    expect(setupHead(false, alone)).toEqual({ title: 'Single player', code: '', news: '' });
+    expect(setupHead(true, alone).title).toBe('Track designer');
+    for (const state of ['lobby', 'waiting', 'connecting', 'full', 'error'] as const) {
+      const head = setupHead(false, { ...waiting, state });
+      expect(head.code).toBe('QRST');
+      expect(head.news).not.toBe('');
+    }
+    expect(setupHead(false, { ...waiting, state: 'error', detail: 'lobby unreachable' }).news).toContain('lobby unreachable');
+  });
+
+  it('says who is here, and keeps the code up for when they drop out', () => {
+    expect(setupHead(true, here)).toEqual({ title: 'Playing Ann', code: 'QRST', news: '' });
+    expect(setupHead(false, { ...here, opponent: '' }).title).toBe('Playing your friend');
   });
 });
 

@@ -9,6 +9,7 @@ import {
   Vector3,
   VisibilityState,
 } from '@iwsdk/core';
+import { lobbyControls } from '../net/lobby-controls.js';
 import { type OpponentStatus, opponentPresence } from '../net/opponent-presence.js';
 import { frameDelta } from '../sim/frame-clock.js';
 
@@ -97,7 +98,8 @@ export class OpponentStatusSystem extends createSystem({}) {
       this.sign.visible = text !== '';
       this.placed = false;
       if (this.sign.visible) {
-        this.draw(text, 'The game waits until you are both back');
+        const gone = opponentPresence.status === 'waiting';
+        this.draw(text, gone ? `The table is yours. The code ${lobbyControls.room} still works` : 'The game waits until you are both back');
       }
     }
     if (this.sign.visible) {

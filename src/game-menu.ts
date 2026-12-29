@@ -16,6 +16,8 @@ export interface MenuState {
   results: boolean;
   /** A friend is playing; `code` alone: waiting for one. */
   together: boolean;
+  /** With a friend: this player set the game up, and chooses the race. */
+  host: boolean;
   code: string;
   opponent: string;
   /** The player's car is lying off the track. */
@@ -68,11 +70,12 @@ export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
       start: leave,
     };
   }
+  const setup = s.together && !s.host ? 'Change my car' : 'Change set-up';
   const tracks = s.unsaved ? { tracks: 'Save this track' } : {};
   if (s.results)
     return {
       again: 'Race again',
-      setup: 'Change set-up',
+      setup,
       design: 'Design a track',
       ...tracks,
       ...mute,
@@ -82,7 +85,7 @@ export function menuButtons(s: MenuState): Partial<Record<MenuButton, string>> {
     close: s.together ? 'Back to the game' : 'Carry on',
     ...(s.carOff ? { 'put-back': 'Put my car back' } : {}),
     restart: s.mode === 'race' ? 'Restart the race' : 'Back to the grid',
-    setup: 'Change set-up',
+    setup,
     design: 'Design a track',
     tracks: s.unsaved ? 'Save this track' : 'My tracks',
     settings: 'Settings',

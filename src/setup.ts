@@ -1,3 +1,4 @@
+import type { SetupRole } from './game-flow.js';
 import type { Settings } from './settings.js';
 import type { Skill } from './sim/driver.js';
 import { CARS, type CarModel } from './sim/slot-car.js';
@@ -35,7 +36,7 @@ export function withOpponent(opponent: Opponent): { rivals: number; skill?: Skil
 export const RULES = ['opponent', 'laps', 'halves', 'laneButton', 'sameMagnet', 'record'] as const;
 export type Rule = (typeof RULES)[number];
 
-/** Whether `rule` means anything in this game: the others aren't shown. `buttons`: the track has lane changers worked by a button. `together`: a friend is playing. */
+/** Whether `rule` means anything in this game: the others aren't shown. `buttons`: the track has lane changers worked by a button. `together`: it is for a friend too. */
 export function ruleApplies(rule: Rule, mode: DriveMode, laps: number, buttons: boolean, together = false): boolean {
   switch (rule) {
     case 'opponent':
@@ -66,7 +67,11 @@ const GO: Record<SetupMode, string> = {
   free: 'Start driving',
   design: 'Start building',
 };
-export const goLabel = (mode: SetupMode): string => GO[mode];
+/** The red button. The host starts the race; the friend's goes to the table, where the race finds them. */
+export function goLabel(mode: SetupMode, role: SetupRole = 'alone'): string {
+  if (mode === 'design' || role === 'alone' || role === 'host') return GO[mode];
+  return role === 'waiting' ? 'Drive while you wait' : 'Go to the table';
+}
 
 const DRIVERS: Record<Opponent, string> = { none: 'no opponent', easy: 'easy opponent', medium: 'medium opponent', hard: 'hard opponent' };
 type Game = Pick<Settings, 'mode' | 'laps' | 'rivals' | 'skill'>;
@@ -87,8 +92,10 @@ export function raceSummary(s: Game, track: string, car: CarModel, friend = ''):
   return `${track}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
 }
 
-export function designSummary(stage: DesignStage, track: string): string {
-  return stage === 'new' ? 'A new track, from nothing' : `A track that starts as ${track}`;
+/** `racing`: a race is on, which building would end. `friend`: who builds too, '' for nobody. */
+export function designSummary(stage: DesignStage, track: string, racing = false, friend = ''): string {
+  const what = stage === 'new' ? 'A new track, from nothing' : `A track that starts as ${track}`;
+  return `${what}${friend ? `, built with ${friend}` : ''}${racing ? '. This ends the race' : ''}`;
 }
 
 /** What Quick race sets up for a player who hasn't raced yet: something they can win while they learn the trigger. */
