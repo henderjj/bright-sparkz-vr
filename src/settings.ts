@@ -4,6 +4,7 @@ import type { Skill } from './sim/driver.js';
 import { CAR_MODELS, carIn, type CarModel, type MagnetKind, RACE_STYLES, type RaceStyle } from './sim/slot-car.js';
 import type { SoundLevel } from './systems/audio-bus.js';
 import type { SparkLevel } from './sim/sparks.js';
+import type { Crunch } from './sim/throttle-feel.js';
 
 /**
  * Runtime settings, read once when the page loads: first the ones saved from
@@ -60,6 +61,8 @@ export interface Settings {
   magnet: MagnetKind;
   /** The hand whose trigger is the throttle. */
   throttleHand: 'left' | 'right';
+  /** How strongly the trigger crunches like an old hand controller's (src/sim/throttle-feel.ts). */
+  crunch: Crunch;
   /** Which stick snap turns; `auto` is the hand without the throttle. The other walks. */
   turnStick: 'auto' | 'left' | 'right';
   /** How far one push of it turns the player, degrees; 0 for not at all. */
@@ -132,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   seated: null,
   magnet: 'standard',
   throttleHand: 'right',
+  crunch: 'full',
   turnStick: 'auto',
   turn: 45,
   walk: WALK_SPEED,
@@ -203,6 +207,7 @@ export function parseSettings(search: string): Settings {
     seated: params.has('seated') ? bool(params, 'seated', false) : d.seated,
     magnet: oneOf(params, 'magnet', ['none', 'standard', 'strong'], d.magnet),
     throttleHand: oneOf(params, 'throttleHand', ['left', 'right'], d.throttleHand),
+    crunch: oneOf(params, 'crunch', ['full', 'light', 'off'], d.crunch),
     turnStick: oneOf(params, 'turnStick', ['auto', 'left', 'right'], d.turnStick),
     turn: num(params, 'turn', d.turn, 0, 90),
     walk: num(params, 'walk', d.walk, 0, 3),

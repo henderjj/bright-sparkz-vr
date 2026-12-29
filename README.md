@@ -68,6 +68,7 @@ Settings that apply at once are in the game menu. Ones read as the game loads (t
 | `blocks` | 0 | Loose test blocks on the table (the network test throws them) |
 | `magnet` | standard | `none`, `standard` or `strong` |
 | `throttleHand` | right | `left` puts the throttle on the left trigger |
+| `crunch` | full | How the trigger feels: `full` (crunchy, like an old hand controller), `light` or `off` |
 | `turn` | 45 | Degrees one push of the turning stick turns you; `0` for not at all |
 | `turnStick` | auto | The stick that turns: `left`, `right`, or `auto` for the hand without the throttle. The other walks |
 | `walk` | 1.5 | Stick walking speed, m/s; `0` for not at all |

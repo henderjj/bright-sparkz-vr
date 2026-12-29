@@ -855,6 +855,8 @@ async function main() {
   iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 0.8, z: -1.2 } });
   await sleep(500);
   const grid = car();
+  const crunched = () => evalInApp('window.__car.crunches()');
+  const quiet = crunched();
   check('The car waits on the grid', grid.place === 'slot' && grid.speed === 0 && onTable(grid.at), `at ${fmt(grid.at)}`);
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-race-room.png'], {});
   trigger(0.4);
@@ -867,6 +869,7 @@ async function main() {
     10000,
     100,
   ).catch(() => car());
+  const crunchedIn = crunched();
   trigger(0);
   const stopped2 = await waitFor(
     'the car to stop',
@@ -880,6 +883,12 @@ async function main() {
     'The trigger drives the car, and letting go stops it in its slot',
     driven.speed > 0.5 && driven.place === 'slot' && stopped2.speed === 0 && stopped2.place === 'slot',
     `${driven.speed.toFixed(2)} m/s at ${driven.distance.toFixed(2)} m, then ${stopped2.speed} m/s at ${stopped2.distance.toFixed(2)} m`,
+  );
+  const letGo = crunched();
+  check(
+    'The trigger crunches as it is pulled and as it is let go',
+    crunchedIn > quiet && letGo > crunchedIn,
+    `${crunchedIn - quiet} buzzes on the way in, ${letGo - crunchedIn} on the way out`,
   );
 
   // A asks for a lane change where the track has one.

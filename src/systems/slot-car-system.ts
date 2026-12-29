@@ -57,10 +57,12 @@ import {
   throttleFromTrigger,
 } from '../sim/slot-car.js';
 import { SlowLap } from '../sim/slow-lap.js';
+import { ThrottleFeel } from '../sim/throttle-feel.js';
 import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
+import { holdsThrottle } from './held-throttle.js';
 import { playerLook, netLink } from './net-system.js';
 import { anyPanelShown } from './panel-ui.js';
 import { gridWait, raceInfo } from './race-info.js';
@@ -98,9 +100,8 @@ const AUTO_RETURN_SECONDS = 5;
 const TRACK_TOP = TABLE.height + TRACK_THICKNESS;
 /** The nose of a car on the grid stops this far behind the start line, m. */
 const GRID_GAP = 0.03;
-/** The throttle hand feels the slide from here, radians (about 5 degrees), in pulses this often, s. */
+/** The throttle hand feels the slide from here, radians (about 5 degrees). */
 const FEEL_FROM = 0.09;
-const FEEL_EVERY = 0.05;
 /** The most a hidden car's body waits below the floor, m. */
 const PARKED_Y = -3;
 /** Cars in the slot are sent this often a second; at rest, every KEEPALIVE ms. */
@@ -231,7 +232,9 @@ export class SlotCarSystem extends createSystem({}) {
   private key = false;
   /** Tests drive with this instead of the trigger. */
   private scripted: number | null = null;
-  private feelIn = 0;
+  /** How far the real trigger is pulled, whether or not it drives. */
+  private pull = 0;
+  private throttleFeel = new ThrottleFeel();
   private sendIn = 0;
   private sendBuffer = new ArrayBuffer(CAR_PACKET_BYTES);
   private outgoing: CarStatePacket = createCarState();
@@ -510,6 +513,8 @@ export class SlotCarSystem extends createSystem({}) {
       putBack: putCarBack,
       knockOff: knockCarOff,
       help: (id: number) => this.help(id),
+      /** Ticks and knocks felt through the trigger so far. */
+      crunches: () => this.throttleFeel.crunches,
     };
   }
 
@@ -695,6 +700,7 @@ export class SlotCarSystem extends createSystem({}) {
   private readThrottle(mine: FleetCar): void {
     const pads = this.input.xr.gamepads;
     const pull = throttleFromTrigger(pads[settings.throttleHand]?.getButtonValue(InputComponent.Trigger) ?? 0);
+    this.pull = pull;
     if (anyPanelShown()) this.armed = false;
     else if (pull === 0) this.armed = true;
     if (settings.bot && this.scripted === null) {
@@ -1303,15 +1309,17 @@ export class SlotCarSystem extends createSystem({}) {
 
   // --- What the player feels and sees ---------------------------------------
 
-  /** The throttle hand feels the tail slide, more strongly nearer the limit. */
+  /** The throttle hand feels the trigger's crunch, and the tail slide, more strongly nearer the limit. */
   private feel(c: FleetCar, dt: number): void {
-    if (!c.active) return;
-    this.feelIn -= dt;
+    const side = settings.throttleHand;
     const slide = Math.abs(c.car.slide);
-    if (c.place !== 'slot' || slide < FEEL_FROM || c.car.speed < 0.4 || this.feelIn > 0) return;
-    this.feelIn = FEEL_EVERY;
-    const strength = 0.15 + 0.75 * Math.min(1, (slide - FEEL_FROM) / (SPIN_OFF - FEEL_FROM));
-    this.pulse(settings.throttleHand, strength, FEEL_EVERY * 1000 + 10);
+    const sliding = c.active && c.place === 'slot' && slide >= FEEL_FROM && c.car.speed >= 0.4;
+    const rumble = sliding ? 0.15 + 0.75 * Math.min(1, (slide - FEEL_FROM) / (SPIN_OFF - FEEL_FROM)) : 0;
+    const pull = holdsThrottle(side) && !anyPanelShown() ? this.pull : -1;
+    const { throttleFeel } = this;
+    if (throttleFeel.update(pull, settings.crunch, rumble, dt)) {
+      buzz(this.input.xr.gamepads[side]?.gamepad, side, throttleFeel.strength, throttleFeel.ms);
+    }
   }
 
   private drawHelpers(c: FleetCar, time: number): void {
@@ -1389,7 +1397,9 @@ export class SlotCarSystem extends createSystem({}) {
     this.arrow.quaternion.setFromEuler(this.euler.set(0, to.yaw + (left ? Math.PI / 2 : -Math.PI / 2), 0));
   }
 
+  /** A one-off buzz, which the throttle's own feel doesn't cut short. */
   private pulse(side: Side, intensity: number, ms: number): void {
+    if (side === settings.throttleHand) this.throttleFeel.yieldTo(ms);
     buzz(this.input.xr.gamepads[side]?.gamepad, side, intensity, ms);
   }
 }

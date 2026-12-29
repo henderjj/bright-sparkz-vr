@@ -142,6 +142,16 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     current: (s) => s.throttleHand,
   },
   {
+    key: 'crunch',
+    label: 'Trigger feel',
+    options: [
+      ['full', 'Crunchy'],
+      ['light', 'Light'],
+      ['off', 'Smooth'],
+    ],
+    current: (s) => s.crunch,
+  },
+  {
     key: 'turn',
     label: 'Snap turn',
     options: [
