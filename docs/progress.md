@@ -17,6 +17,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Jumping to preset spots round the table by pointing, while racing or building ([moving.md](moving.md#jumping-round-the-table)).
 - One pointer everywhere: either hand shows a beam while building, jumping and fetching a car as well as in the menus, with a label at the target saying what the buttons do ([pointing.md](pointing.md)).
 - A finish to the race: chequered flags on the gantry, and each car drives itself slowly round to the start ([racing.md](racing.md#the-slow-lap)).
+- A trigger that crunches like an old hand controller's, through the controller's vibration ([driving.md](driving.md#the-triggers-crunch)).
 - Three seconds on the grid with no power before the first start light, with a **Get ready** sign and sound ([racing.md](racing.md)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
