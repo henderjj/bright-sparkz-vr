@@ -1261,7 +1261,10 @@ async function main() {
   const litBefore = lights();
   await menuButtonPress();
   await rayClick(elementPosition('menu-panel', 'menu-design'));
+  // The one just left half built is offered first.
+  const offered = evalInApp('window.__startScreen.setup.stage');
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-design.png'], {});
+  await rayClick(elementPosition('start-panel', 'setup-from-new'));
   await rayClick(elementPosition('start-panel', 'setup-go'));
   const empty = await waitFor('the empty table', () => evalInApp('window.__build.on') && built().count === 0 && !lights(), 5000, 200).catch(
     () => false,
@@ -1271,9 +1274,9 @@ async function main() {
   await sleep(500);
   const after = { lights: lights(), sections: evalInApp('window.__track.sections') };
   check(
-    'New layout starts from an empty table with no start lights left behind, and the old track comes back',
-    litBefore && empty === true && after.lights && after.sections === whole.count,
-    `lights ${litBefore}, empty ${empty}, then ${after.sections} sections, lights ${after.lights}`,
+    'Design offers the track left half built; an empty table has no start lights left behind, and the old track comes back',
+    litBefore && offered === 'draft' && empty === true && after.lights && after.sections === whole.count,
+    `lights ${litBefore}, offered ${offered}, empty ${empty}, then ${after.sections} sections, lights ${after.lights}`,
   );
   // With part of the track gone, a sign offers to finish the loop: point at it and pull the trigger.
   evalInApp("(window.__build.ask('cancel'), window.__build.ask('start'), true)");
