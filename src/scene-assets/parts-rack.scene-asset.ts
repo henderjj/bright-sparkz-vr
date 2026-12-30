@@ -1,11 +1,13 @@
 import { BoxGeometry, type BufferGeometry, CylinderGeometry, InstancedMesh, Mesh, MeshBasicMaterial, type Texture } from '@iwsdk/core';
+import { BARRIER, LEFT } from '../sim/barriers.js';
 import { newSection } from '../sim/builder.js';
-import type { SectionKind } from '../sim/layout.js';
+import { type Section, type SectionKind, SECTIONS } from '../sim/layout.js';
 import { TABLE } from '../sim/play-area.js';
 import type { RaceStyle } from '../sim/slot-car.js';
+import { TRACK_THICKNESS } from '../sim/track.js';
 import { mergeParts, type Part } from './lowpoly.js';
 import { createTrackMaterial } from './track-material.js';
-import { trackGeometry } from './track.scene-asset.js';
+import { barrierGeometry, trackGeometry } from './track.scene-asset.js';
 
 /**
  * The parts rack (docs/course-editor.md): a shelf along each long side of the
@@ -20,10 +22,21 @@ const BRASS = 0xc89b3c;
 /** The models on the rack are this much of full size; a section taken from it is full size. */
 export const RACK_SCALE = 0.36;
 /** The shelf: its top below the table's, its depth out from the table, and the middle of the models on it, m. */
-export const RACK = { top: TABLE.height - 0.055, depth: 0.15, parts: 0.048, spacing: 0.194 } as const;
+export const RACK = { top: TABLE.height - 0.055, depth: 0.15, parts: 0.048, spacing: 0.183 } as const;
+
+/** What the rack holds: every section, and a barrier to clip along their edges. */
+export type PartKind = SectionKind | 'barrier';
+
+export const partLabel = (kind: PartKind): string => (kind === 'barrier' ? 'Barrier' : SECTIONS[kind].label);
+
+/** A loose barrier the length of a straight, its middle at (x, z): the edge of a straight that isn't drawn. */
+export function looseBarrier(x: number, z: number): Section {
+  // It runs along the table, so its left is further away.
+  return { ...newSection('straight', -1, x, z + BARRIER.inner + BARRIER.thickness / 2), barriers: LEFT };
+}
 
 export interface RackSlot {
-  kind: SectionKind;
+  kind: PartKind;
   /** Room space. */
   x: number;
   z: number;
@@ -35,12 +48,13 @@ export interface RackSlot {
  * The rack from left to right: straights to the left of the middle and bends to the right,
  * the ones a track needs most of in the middle and the ones it needs one of, or none, at the ends.
  */
-export const RACK_ORDER: readonly SectionKind[] = [
+export const RACK_ORDER: readonly PartKind[] = [
   'swap',
   'squeeze',
   'ramp',
   'change',
   'start',
+  'barrier',
   'quarter',
   'half',
   'straight',
@@ -84,8 +98,13 @@ export function partsRackGeometry(style: RaceStyle): BufferGeometry {
     }
   }
   for (const slot of RACK_SLOTS) {
+    const model =
+      slot.kind === 'barrier'
+        ? // Standing on the shelf, not hanging off a road.
+          barrierGeometry([looseBarrier(0, 0)], style).translate(0, BARRIER.skirt - TRACK_THICKNESS, 0)
+        : trackGeometry([newSection(slot.kind, 1, 0, 0)], style);
     parts.push({
-      geometry: trackGeometry([newSection(slot.kind, 1, 0, 0)], style).translate(0, -TABLE.height, 0),
+      geometry: model.translate(0, -TABLE.height, 0),
       color: 'own',
       position: [slot.x, RACK.top + 0.0004, slot.z],
       rotation: [0, slot.side > 0 ? 0 : Math.PI, 0],

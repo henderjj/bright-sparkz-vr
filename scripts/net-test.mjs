@@ -1225,6 +1225,7 @@ async function buildChecks(host, guest) {
         .map((s) => s.id)
         .sort((a, b) => a - b)
         .join(),
+      barriers: window.__build.sections.reduce((n, s) => n + (s.barriers ?? 0), 0),
       problems: window.__build.report.problems.length,
       track: window.__track.code,
       name: window.__track.name,
@@ -1263,9 +1264,18 @@ async function buildChecks(host, guest) {
     clash !== null && closed !== null && undone !== null && redone !== null,
     `clash ${clash !== null}, closed ${closed !== null}, undone ${undone !== null}, redone ${redone !== null}`,
   );
+  // The guest clips barriers along both edges, and the host takes one off again.
+  await guest.page.evaluate(() => window.__build.fence(window.__build.sections.map((s) => ({ id: s.id, edge: 3 }))));
+  const fenced = await until('the barriers', (h, g) => h.barriers > 20 && h.barriers === g.barriers);
+  await host.page.evaluate(() => window.__build.fence([{ id: window.__build.sections[2].id, edge: 1 }]));
+  const fewer = await until('one barrier fewer', (h, g) => h.barriers === (fenced?.h.barriers ?? 0) - 1 && h.barriers === g.barriers);
   await guest.page.evaluate(() => window.__build.ask('finish'));
   const raced = await until('the built track', (h, g) => !h.on && !g.on && h.track === g.track && h.name === 'Your track' && g.cars === 2);
-  check('The built track is laid for both, with the cars back on it', raced !== null);
+  check(
+    'The built track is laid for both, barriers and all, with the cars back on it',
+    fenced !== null && fewer !== null && raced !== null,
+    `${fenced?.h.barriers} barriers, then ${fewer?.h.barriers}`,
+  );
 
   // Race on it brings both to the set-up screen with the track on it, the host to start a race and the guest to pick a car.
   const setups = () =>

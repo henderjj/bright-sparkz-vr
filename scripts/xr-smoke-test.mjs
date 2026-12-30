@@ -1273,6 +1273,38 @@ async function main() {
     `banked ${banks.join(', ')}`,
   );
   aimAt('left', [-0.4, 1.0, 0.2], [-0.4, 1.4, 1]);
+  // A barrier from the rack: one clipped on where the hand points, then the whole of that side, then all of those off again.
+  const barriers = () => evalInApp('window.__build.sections.filter((s) => s.barriers).length');
+  const pullTrigger = async (label, test) => {
+    trigger(1);
+    const done = await waitFor(label, () => test(barriers()) && barriers(), 5000, 200).catch(barriers);
+    trigger(0);
+    await sleep(400);
+    return done;
+  };
+  const shelf = evalInApp("window.__build.rack().find((s) => s.kind === 'barrier' && s.side === 1)");
+  handAt([shelf.x, shelf.y + 0.03, shelf.z]);
+  await sleep(1000);
+  squeeze('controller-right', 1);
+  await waitFor('a barrier in the hand', () => evalInApp("window.__build.held('right')?.barrier"), 5000, 200).catch(() => null);
+  aimAt('right', [straight.x, 1.25, straight.z + 0.35], [straight.x, 0.81, straight.z + 0.05]);
+  const toClip = await labelled('right', 'Trigger: clip it on');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-barrier.png'], {});
+  const oneOn = await pullTrigger('a barrier clipped on', (n) => n === 1);
+  thumbstick('controller-right', 1, 0);
+  await labelled('right', 'clip on all along');
+  thumbstick('controller-right', 0, 0);
+  const allOn = await pullTrigger('barriers all along that side', (n) => n > 5);
+  const toRemove = await labelled('right', 'take off all along');
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-barriers.png'], {});
+  const allOff = await pullTrigger('the barriers off again', (n) => n === 0);
+  squeeze('controller-right', 0);
+  await sleep(500);
+  check(
+    'A barrier from the rack clips onto the edge pointed at, the stick does the whole of that side, and the trigger takes them off again',
+    toClip.beamShown && oneOn === 1 && allOn > 5 && toRemove.label.startsWith('Barrier') && allOff === 0 && built().count === extra.count,
+    `${oneOn}, then ${allOn}, then ${allOff} sections with barriers, "${toClip.label.replace(/\n/g, ' / ')}"`,
+  );
   // A jump while a green plus is offered: nothing is added or changed, and a part in the hand comes too.
   handAt([slot.x, slot.y + 0.03, slot.z]);
   await sleep(1000);
