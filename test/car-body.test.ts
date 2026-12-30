@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from '@iwsdk/core';
 import { describe, expect, it } from 'vitest';
 import { carGeometry } from '../src/scene-assets/slot-car.scene-asset.js';
+import { CAR_LAMPS } from '../src/sim/car-lamps.js';
 import { CAR_MODELS, CARS, type CarModel } from '../src/sim/slot-car.js';
 
 const PAINT = 0x2f6db3;
@@ -31,7 +32,7 @@ function model(name: CarModel, number = 28) {
   return { geometry, see };
 }
 
-const CLOSED = CAR_MODELS.filter((m) => m !== 'grandprix');
+const CLOSED = CAR_MODELS.filter((m) => m !== 'grandprix' && m !== 'formula');
 
 describe("the cars' bodywork", () => {
   it.each(CLOSED)('keeps the wheels of the %s inside its body', (name) => {
@@ -97,5 +98,39 @@ describe("the cars' bodywork", () => {
     expect(at.length).toBeGreaterThan(8);
     const wide = [...rows].sort((a, b) => b[1] - a[1])[0][0];
     expect(wide, 'the bar of the 7').toBeGreaterThan((at[0] + at[at.length - 1]) / 2);
+  });
+
+  it.each(CAR_MODELS)('has the lamps of the %s where the light comes from', (name) => {
+    const { geometry } = model(name);
+    const p = geometry.getAttribute('position');
+    const c = geometry.getAttribute('color');
+    for (const [lamps, color] of [
+      [CAR_LAMPS[name].head, linear(0xfff3c4)],
+      [CAR_LAMPS[name].tail, linear(0xd8281e)],
+    ] as const) {
+      for (const lamp of lamps) {
+        let nearest = Infinity;
+        const [a, b, d] = [new Vector3(), new Vector3(), new Vector3()];
+        for (let i = 0; i < p.count; i += 3) {
+          if (!near([c.getX(i), c.getY(i), c.getZ(i)], color)) continue;
+          [a, b, d].forEach((v, k) => v.fromBufferAttribute(p, i + k));
+          // Each face of a lamp is two triangles: the middle of the face is the middle of their long side.
+          for (const [u, v] of [
+            [a, b],
+            [b, d],
+            [d, a],
+          ])
+            nearest = Math.min(
+              nearest,
+              u
+                .clone()
+                .add(v)
+                .divideScalar(2)
+                .distanceTo(new Vector3(lamp.x, lamp.y, lamp.z)),
+            );
+        }
+        expect(nearest, `${lamp.x}, ${lamp.y}, ${lamp.z}`).toBeLessThan(0.001);
+      }
+    }
   });
 });
