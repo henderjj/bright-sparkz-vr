@@ -1,3 +1,4 @@
+import type { RaceMode } from './race.js';
 import type { CarSize } from './slot-car.js';
 import { angleDifference, createTrackPoint, TRACK_THICKNESS, type Track } from './track.js';
 import { TABLE } from './play-area.js';
@@ -16,6 +17,11 @@ export const SLOT_HEIGHT = 0.1;
 const SLOT_UPRIGHT = 0.75;
 /** A car goes back this far behind where it came off at most, m, and never ahead. */
 export const RETURN_BEHIND = 0.5;
+
+/** How long a car that goes back by itself lies off the track, s: a crash costs less when there is nobody to race. */
+export function returnAfter(mode: RaceMode): number {
+  return mode === 'race' ? 5 : 2;
+}
 
 /** The slot a held car would drop into. */
 export interface SlotSpot {

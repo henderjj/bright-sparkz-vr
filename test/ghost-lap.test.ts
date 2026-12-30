@@ -43,7 +43,7 @@ describe('time trial', () => {
     expect(ghostAt(timer.best!, 9, pose)).toBe(false);
   });
 
-  it('counts time spent off the track, with no ghost meanwhile', () => {
+  it('does not count a lap the car came off in, and times the next from the line', () => {
     const timer = new LapTimer(LAP);
     timer.restart(0);
     const at = { path: 0, distance: 0, angle: 0 };
@@ -52,9 +52,39 @@ describe('time trial', () => {
     for (let i = 0; i < 20; i++) timer.move(0, 0.1, 0, { path: -1, distance: 0, angle: 0 });
     // Put back a little behind.
     timer.move(-0.2, 0.01, 0, { ...at, distance: 2.8 });
-    expect(timer.move(3.21, 1, 3.21, { ...at, distance: 0 })).toBe('best');
-    expect(timer.last).toBeCloseTo(4.01, 1);
-    expect(ghostAt(timer.best!, 2, { ...at })).toBe(false);
+    expect(timer.invalid).toBe(true);
+    expect(timer.move(3.21, 1, 3.21, { ...at, distance: 0 })).toBeNull();
+    expect(timer.invalid).toBe(false);
+    expect([timer.best, timer.last]).toEqual([null, 0]);
+    expect(timer.move(LAP, 2, 3, at)).toBe('best');
+    expect(timer.last).toBeCloseTo(2, 1);
+  });
+
+  it('starts the lap afresh for a car put back behind the line it had just crossed', () => {
+    const timer = new LapTimer(LAP);
+    const at = { path: 0, distance: 0, angle: 0 };
+    timer.restart(0.1);
+    timer.move(0.3, 0.1, 3, at);
+    timer.move(0, 2, 0, { ...at, path: -1 });
+    timer.move(-0.4, 0.01, 0, at);
+    expect(timer.invalid).toBe(true);
+    timer.move(0.25, 0.1, 2, at);
+    expect(timer.invalid).toBe(false);
+    expect(timer.move(LAP, 2, 3, at)).toBe('best');
+    expect(timer.last).toBeCloseTo(2, 1);
+  });
+
+  it('forgives a crash before the line is first crossed, and on going back to the grid', () => {
+    const timer = new LapTimer(LAP);
+    const off = { path: -1, distance: 0, angle: 0 };
+    timer.restart(0.2);
+    timer.move(0, 0.1, 0, off);
+    expect(timer.invalid).toBe(false);
+    timer.move(0.3, 0.1, 3, { ...off, path: 0 });
+    timer.move(0, 0.1, 0, off);
+    expect(timer.invalid).toBe(true);
+    timer.restart(0.2);
+    expect(timer.invalid).toBe(false);
   });
 
   it('reads back a kept lap and refuses anything else', () => {

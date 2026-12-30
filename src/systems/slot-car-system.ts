@@ -42,7 +42,7 @@ import { type CarBody, createContact, GENTLE, type Knock, touch } from '../sim/c
 import { Driver, SKILLS } from '../sim/driver.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { LIP, TABLE } from '../sim/play-area.js';
-import { type SlotSpot, slotUnder } from '../sim/put-back.js';
+import { returnAfter, type SlotSpot, slotUnder } from '../sim/put-back.js';
 import { MAX_CARS } from '../sim/race.js';
 import { ReleaseVelocityTracker } from '../sim/release-velocity.js';
 import {
@@ -95,8 +95,8 @@ const OVER_LIP = 0.3;
 const FLOOR_SECONDS = 2;
 /** How far in from the table's edge it is put, m. */
 const EDGE_INSET = LIP.thickness + 0.1;
-/** The computer car, and anyone's with the setting on, goes back by themselves after this long, s. */
-const AUTO_RETURN_SECONDS = 5;
+/** The practice opponent's own car lies off the track no longer than this, s. */
+const BOT_RETURNS_WITHIN = 2.5;
 /** The track's surface at level 0, m. */
 const TRACK_TOP = TABLE.height + TRACK_THICKNESS;
 /** The nose of a car on the grid stops this far behind the start line, m. */
@@ -1060,7 +1060,8 @@ export class SlotCarSystem extends createSystem({}) {
   private watchLoose(c: FleetCar, dt: number): void {
     c.looseFor += dt;
     const byItself = this.isComputer(c.id) || (c.id === this.me && (settings.autoReturn || settings.bot));
-    if (byItself && c.looseFor > (settings.bot ? AUTO_RETURN_SECONDS / 2 : AUTO_RETURN_SECONDS)) {
+    const after = returnAfter(settings.mode);
+    if (byItself && c.looseFor > (settings.bot ? Math.min(after, BOT_RETURNS_WITHIN) : after)) {
       this.returnCar(c);
       return;
     }

@@ -1,5 +1,6 @@
 import { type Entity, type Object3D, Quaternion, type UIKitMLAsset, Vector3 } from '@iwsdk/core';
 import { ButtonPress } from '../sim/button-press.js';
+import { MENU_Y, MenuPlace } from '../sim/menu-place.js';
 
 /** What a ray's (or the mouse's) pointer event on a panel element carries (@pmndrs/pointer-events). */
 interface PanelPointerEvent {
@@ -15,7 +16,7 @@ export const PANEL_RENDER_ORDER = 20;
  * A UIKitML panel the game shows and hides: the start screen and the game
  * menu. Each is a scene node with RayInteractable (pressed with a controller
  * ray in VR, or the mouse on the flat page) and ScreenSpace (pinned to the
- * flat page's screen outside VR; in VR it stands where `place` puts it).
+ * flat page's screen outside VR; in VR it stands over the table, where `stand` puts it).
  *
  * Hidden panels keep their size (UIKit `visibility`, which also turns off
  * their pointer events), so ScreenSpace never lays out an empty document.
@@ -40,11 +41,15 @@ export function anyPanelShown(): boolean {
   return false;
 }
 
+/** Where they stand in VR: one place for them all, so going from one to another moves nothing. */
+const menuPlace = new MenuPlace();
+
 export class PanelUi {
   readonly handlers = new Map<string, () => void>();
   private texts = new Map<string, string>();
   private shown = new Map<string, boolean>();
   private isVisible = true;
+  private inRoom = false;
   private headPos = new Vector3();
   private headQuat = new Quaternion();
   private scale = new Vector3();
@@ -57,8 +62,7 @@ export class PanelUi {
     private readonly rootId: string,
     private readonly cleanups: (() => void)[],
   ) {
-    // Drawn over the world, as the game's floating signs are, so the
-    // game's props never cut through it in VR.
+    // On the flat page it is drawn over the world. In VR it is a thing in the room (`setInRoom`).
     asset.getElementById(rootId)?.setProperties({ depthTest: false, renderOrder: PANEL_RENDER_ORDER });
     panels.add(this);
     cleanups.push(() => panels.delete(this));
@@ -158,18 +162,30 @@ export class PanelUi {
     (this.object as Object3D & { intersectChildren?: boolean }).intersectChildren = visible;
   }
 
+  /** Whether it stands in the room, in VR, rather than on the flat page's screen. */
+  get standing(): boolean {
+    return this.inRoom;
+  }
+
   /**
-   * Stand the panel `distance` m in front of `head` and `drop` m below eye
-   * level, facing it, using only the head's heading so looking down doesn't
-   * put the panel in the floor.
+   * In VR a hand or anything else nearer than the panel is drawn in front of
+   * it. Drawn behind it, as on the flat page, what is nearer would be hidden
+   * by what is further away, which is hard on the eyes.
    */
-  place(head: Object3D, distance: number, drop: number): void {
+  setInRoom(inRoom: boolean): void {
+    if (inRoom === this.inRoom) return;
+    this.inRoom = inRoom;
+    this.asset.getElementById(this.rootId)?.setProperties({ depthTest: inRoom });
+  }
+
+  /** Stand it over the table, turned to `head` (src/sim/menu-place.ts): as it opens, and each frame while it is open. */
+  stand(head: Object3D, opening: boolean): void {
     this.readHead(head);
+    menuPlace.settle(this.headPos.x, this.headPos.z, opening);
     const object = this.object;
-    object.position.copy(this.headPos).addScaledVector(this.forward, distance);
-    object.position.y -= drop;
-    // A UIKit panel faces +Z, which lookAt turns towards the head.
-    object.lookAt(this.headPos.x, object.position.y, this.headPos.z);
+    object.position.set(menuPlace.x, MENU_Y, menuPlace.z);
+    // A UIKit panel faces +Z.
+    object.rotation.set(0, menuPlace.yaw, 0);
   }
 
   /** How far the head's heading is turned away from the panel, rad. */

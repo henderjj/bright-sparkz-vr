@@ -404,6 +404,25 @@ async function startScreenAndMenu() {
     iwsdk(['xr', 'set-gamepad-state'], { device: 'controller-left', buttons: [{ index: 4, value: 0 }] });
     await sleep(300);
   };
+  // Low in a chair and leaning to one side as it opens, the menu is where the start screen was: over the table, clear of what is on it.
+  const seat = evalInApp('window.__debug.world.player.head.position.toArray()');
+  iwsdk(['xr', 'set-transform'], { device: 'headset', position: { x: 0.15, y: 1.1, z: 0.1 } });
+  await sleep(500);
+  await menuButton();
+  await sleep(500);
+  const low = evalInApp('({ at: window.__gameMenu.position(), inRoom: window.__startScreen.standing })');
+  const bottom = low.at[1] - 0.41;
+  check(
+    'The menus stand in one place over the table, clear of the track, however low the player sits',
+    low.inRoom &&
+      low.at.every((v, i) => Math.abs(v - start.at[i]) < 0.001) &&
+      onTable([low.at[0], TABLE.height + 0.05, low.at[2]]) &&
+      bottom > TABLE.height + 0.14,
+    `at ${fmt(low.at)} and ${fmt(start.at)}, its lower edge ${((bottom - TABLE.height) * 100).toFixed(0)} cm over the table`,
+  );
+  await menuButton();
+  iwsdk(['xr', 'set-transform'], { device: 'headset', position: { x: seat[0], y: seat[1], z: seat[2] } });
+  await sleep(500);
   await menuButton();
   const opened = evalInApp(
     '({ open: window.__gameMenu.open, at: window.__gameMenu.position(), leave: window.__gameMenu.text("menu-start"), paused: window.__pause.on })',
@@ -1515,6 +1534,34 @@ async function main() {
     'A time trial lap sets a record, and its ghost drives the next lap',
     recorded.on && recorded.record > 1 && recorded.ghost !== null && onTable(recorded.ghost),
     JSON.stringify(recorded),
+  );
+  // Off the track with the car set to go back by itself: the page watches, from the crash to the next time over the line.
+  evalInApp(`(() => {
+    const before = window.__trial.state().laps;
+    const seen = (window.__spoilt = { invalid: false, returned: false, counted: null, done: false });
+    window.__settings.autoReturn = true;
+    window.__car.knockOff();
+    const timer = setInterval(() => {
+      const { invalid, laps } = window.__trial.state();
+      if (invalid) {
+        seen.invalid = true;
+        seen.returned ||= window.__car.place === 'slot';
+      } else if (seen.invalid) {
+        seen.counted = laps - before;
+        seen.done = true;
+        window.__settings.autoReturn = false;
+        clearInterval(timer);
+      }
+    }, 30);
+    return true;
+  })()`);
+  const spoilt = await waitFor('the spoilt lap to end', () => evalInApp('window.__spoilt.done && window.__spoilt'), 90000).catch(() =>
+    evalInApp('window.__spoilt'),
+  );
+  check(
+    'Coming off spoils a time trial lap: the car goes back by itself, and the lap does not count',
+    spoilt.invalid && spoilt.returned && spoilt.counted === 0,
+    JSON.stringify(spoilt),
   );
   const heard = evalInApp('window.__sounds.played');
   check('Cars, crashes and laps make their sounds', heard.crash > 0 && heard.click > 0 && heard.best > 0, JSON.stringify(heard));

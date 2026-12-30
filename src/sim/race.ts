@@ -70,6 +70,8 @@ export class Race {
   private lap = 1;
   private lapFrom = new Float64Array(MAX_CARS);
   private gridAt = new Float64Array(MAX_CARS);
+  /** The car has been off the track in this lap of a time trial, so its time won't stand. */
+  private spoiled: boolean[] = Array.from({ length: MAX_CARS }, () => false);
   private wonAt = 0;
   /** Time raced before the second half began, s. */
   private before = 0;
@@ -98,6 +100,7 @@ export class Race {
     for (let i = 0; i < MAX_CARS; i++) {
       Object.assign(this.cars[i], createStanding(), { active: this.cars[i].active });
       this.lapFrom[i] = -1;
+      this.spoiled[i] = false;
     }
     this.version++;
   }
@@ -113,6 +116,7 @@ export class Race {
       car.distance = distance;
     }
     this.lapFrom[id] = -1;
+    this.spoiled[id] = false;
   }
 
   /** Cars are on the grid: begin the wait, then the lights. */
@@ -169,6 +173,11 @@ export class Race {
     return Math.max(0, Math.min(LIGHTS, Math.floor((now - this.lightsFrom) / LIGHT_EVERY)));
   }
 
+  /** Car `id` came off in a time trial: the lap it is on gets no time. */
+  spoil(id: number): void {
+    this.spoiled[id] = true;
+  }
+
   /** Car `id` moved `by` m on round the track (negative: put back behind where it was). */
   moved(id: number, by: number, now: number): void {
     const car = this.cars[id];
@@ -188,8 +197,17 @@ export class Race {
     // The first time over the line starts the lap; every time after ends one.
     const laps = Math.floor(car.distance / this.lap);
     if (this.lapFrom[id] < 0 && car.distance >= 0) this.lapFrom[id] = now;
-    if (laps <= car.laps) return;
-    const took = this.lapFrom[id] >= 0 ? now - this.lapFrom[id] : 0;
+    const spoiled = this.spoiled[id];
+    if (laps <= car.laps) {
+      // Put back behind the line it had just crossed: the lap begins afresh there.
+      if (spoiled && laps > Math.floor((car.distance - by) / this.lap)) {
+        this.lapFrom[id] = now;
+        this.spoiled[id] = false;
+      }
+      return;
+    }
+    const took = this.lapFrom[id] >= 0 && !spoiled ? now - this.lapFrom[id] : 0;
+    this.spoiled[id] = false;
     car.laps = laps;
     this.lapFrom[id] = now;
     if (took >= LEAST_LAP) {

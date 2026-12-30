@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from '../src/sim/play-area.js';
-import { slotUnder, type SlotSpot } from '../src/sim/put-back.js';
+import { returnAfter, slotUnder, type SlotSpot } from '../src/sim/put-back.js';
 import { HYPERCAR } from '../src/sim/slot-car.js';
 import { createTrackPoint, TRACK_THICKNESS } from '../src/sim/track.js';
 import { readyTrack } from '../src/sim/tracks.js';
@@ -23,6 +23,10 @@ function held(lane: number, distance: number, { side = 0, up = 0.02, turn = 0, r
 }
 
 describe('putting a car back', () => {
+  it('takes two seconds by itself in practice and time trial, five in a race', () => {
+    expect([returnAfter('free'), returnAfter('trial'), returnAfter('race')]).toEqual([2, 2, 5]);
+  });
+
   it('drops in at the ring or up to half a metre behind it', () => {
     expect(held(0, OFF)?.distance).toBeCloseTo(OFF, 6);
     expect(held(0, OFF - 0.45)?.distance).toBeCloseTo(OFF - 0.45, 6);

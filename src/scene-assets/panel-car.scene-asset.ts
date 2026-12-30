@@ -40,7 +40,7 @@ export function createPanelPaint(): MeshBasicMaterial {
 
 /**
  * Drawn just before the cars, it forgets how near everything drawn so far
- * is: a panel is drawn over the world, and its cars have to be too.
+ * is: on the flat page a panel is drawn over the world, and its cars have to be too.
  */
 export function createDepthReset(paint: MeshBasicMaterial): Mesh {
   // Nothing to draw: the cars' own paint, so no shader is made for it.

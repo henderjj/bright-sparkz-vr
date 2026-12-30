@@ -134,6 +134,25 @@ describe('the race', () => {
     expect(race.cars[0].last).toBeCloseTo(3, 1);
   });
 
+  it('gives no time to a time trial lap the car came off in, and times the next', () => {
+    const race = new Race(rng(1));
+    race.setLap(LAP);
+    race.setActive(0, true);
+    race.placed(0, -0.1);
+    race.moved(0, 3.1, 10);
+    race.spoil(0);
+    race.moved(0, 3, 12);
+    expect(race.cars[0]).toMatchObject({ laps: 1, last: 0, best: 0 });
+    race.moved(0, LAP, 15);
+    expect(race.cars[0]).toMatchObject({ laps: 2, last: 3, best: 3 });
+    // Off just past the line and put back behind it: the lap begins as it crosses again.
+    race.spoil(0);
+    race.moved(0, -0.2, 17);
+    race.moved(0, 0.3, 18);
+    race.moved(0, LAP, 20);
+    expect(race.cars[0]).toMatchObject({ laps: 3, last: 2, best: 2 });
+  });
+
   it('writes lap times', () => {
     expect([0, 2.514, 62.3].map(lapTime)).toEqual(['-', '2.51', '1:02.30']);
   });

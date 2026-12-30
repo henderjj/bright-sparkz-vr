@@ -356,7 +356,11 @@ export class RaceSystem extends createSystem({}) {
     if (raceInfo.held) race.hold(delta);
     for (const c of fleet.cars) {
       race.setActive(c.id, c.active);
-      if (!c.active || c.place !== 'slot') continue;
+      if (!c.active) continue;
+      if (c.place !== 'slot') {
+        if (settings.mode === 'trial') race.spoil(c.id);
+        continue;
+      }
       const at = c.car.progress;
       const by = course.track.ahead(this.progress[c.id], at);
       this.progress[c.id] = at;
@@ -569,7 +573,7 @@ export class RaceSystem extends createSystem({}) {
 
   private heading(): string {
     const { news } = this;
-    if (trial.on) return 'Time trial';
+    if (trial.on) return trial.invalid ? "Off track: this lap won't count" : 'Time trial';
     if (news.phase === 'open') return course.name;
     const laps = `${news.laps} laps`;
     if (this.ready.visible) return `Get ready: ${laps}`;
