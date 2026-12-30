@@ -19,6 +19,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Add barriers | Take a **Barrier** from the rack, point at an edge and pull the trigger ([barriers.md](barriers.md)) |
 | Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
+| Work from the middle | Pull yourself or walk straight into the table ([moving.md](moving.md#into-the-table-while-building)). You are put back beside it when building ends |
 | Undo | A (X if your throttle is on the left) |
 | Finish the loop, undo, redo, clear | Buttons in the game menu (Y) while you build |
 | Finish | **Race on it**, which goes to the set-up screen with it, or **Stop building**, to save it, finish it later or throw it away |

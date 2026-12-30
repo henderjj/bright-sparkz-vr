@@ -45,16 +45,19 @@ export function clampStep(head: number, step: number, half: number): number {
  * How much of a step (dx, dz) the game may move a head at (x, z), into `out`:
  * the room's walls and the table's edge stop it, and it slides along them.
  * A head already leaning over the table can go along the edge or back out,
- * never further in.
+ * never further in. With `tableOpen`, while a track is being built, only the
+ * walls stop it.
  */
-export function limitStep(x: number, z: number, dx: number, dz: number, out: [number, number]): [number, number] {
+export function limitStep(x: number, z: number, dx: number, dz: number, out: [number, number], tableOpen = false): [number, number] {
   const cx = x - ROOM.x;
   const cz = z - ROOM.z;
   dx = clampStep(cx, dx, WALK_HALF_WIDTH);
   dz = clampStep(cz, dz, WALK_HALF_LENGTH);
   const insideX = KEEP_OUT_X - Math.abs(cx);
   const insideZ = KEEP_OUT_Z - Math.abs(cz);
-  if (insideX > 0 && insideZ > 0) {
+  if (tableOpen) {
+    // Nothing on the table's side to stop at.
+  } else if (insideX > 0 && insideZ > 0) {
     // Leaning over the table: no further in past the nearest edge.
     if (insideX < insideZ) {
       if (dx * cx < 0) dx = 0;
@@ -69,6 +72,12 @@ export function limitStep(x: number, z: number, dx: number, dz: number, out: [nu
   out[0] = dx;
   out[1] = dz;
   return out;
+}
+
+/** Whether a head at (x, z) is where the game keeps players out of during a race: over the table, or within its margin. */
+export function atTable(x: number, z: number): boolean {
+  // A hair inside the edge, so a head stopped at it is not counted.
+  return Math.abs(x - ROOM.x) < KEEP_OUT_X - 1e-6 && Math.abs(z - ROOM.z) < KEEP_OUT_Z - 1e-6;
 }
 
 /** A step from `at`, outside ±`edge`, that goes no further in than the edge. */

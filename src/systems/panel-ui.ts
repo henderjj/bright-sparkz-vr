@@ -178,10 +178,10 @@ export class PanelUi {
     this.asset.getElementById(this.rootId)?.setProperties({ depthTest: inRoom });
   }
 
-  /** Stand it over the table, turned to `head` (src/sim/menu-place.ts): as it opens, and each frame while it is open. */
+  /** Stand it over the table, or ahead of a player who is in the table, turned to `head` (src/sim/menu-place.ts): as it opens, and each frame while it is open. */
   stand(head: Object3D, opening: boolean): void {
     this.readHead(head);
-    menuPlace.settle(this.headPos.x, this.headPos.z, opening);
+    menuPlace.settle(this.headPos.x, this.headPos.z, opening, Math.atan2(-this.forward.x, -this.forward.z));
     const object = this.object;
     object.position.set(menuPlace.x, MENU_Y, menuPlace.z);
     // A UIKit panel faces +Z.

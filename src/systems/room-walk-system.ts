@@ -37,7 +37,8 @@ const VIGNETTE_STRENGTH = 0.5;
  * walks, as the You page of the menu sets. Replaces IWSDK's
  * locomotion, whose collision capsule sits at the play-space origin rather
  * than the head (see src/sim/room-walk.ts). The room and the table are fixed
- * rectangles, so this needs no physics.
+ * rectangles, so this needs no physics. While a track is being built the
+ * table doesn't stop anyone.
  *
  * A pull starts the frame after the squeeze, once the systems that pick
  * things up have had the chance to take the hand (handUse).
@@ -51,6 +52,7 @@ export class RoomWalkSystem extends createSystem({}) {
   private forward = new Vector3();
   private turned: [number, number] = [0, 0];
   private step: [number, number] = [0, 0];
+  private closed: [number, number] = [0, 0];
   private hand = new Vector3();
   /** Where each pulling hand took hold, and where it is now (x, z). */
   private held: Record<Side, [number, number]> = { left: [0, 0], right: [0, 0] };
@@ -211,9 +213,14 @@ export class RoomWalkSystem extends createSystem({}) {
     g[1] *= keep;
   }
 
-  /** Move the player by (dx, dz) as far as the room lets their head go; what they moved is left in `step`. */
+  /** Move the player by (dx, dz) as far as the room lets their head go, over the table too while building; what they moved is left in `step`. */
   private move(dx: number, dz: number): void {
-    limitStep(this.head.x, this.head.z, dx, dz, this.step);
+    limitStep(this.head.x, this.head.z, dx, dz, this.step, building.on);
+    if (building.on && !jumping.inTable) {
+      // Further than the table's edge would have let them: in by the game's doing, not a lean of their own.
+      limitStep(this.head.x, this.head.z, dx, dz, this.closed);
+      if (this.closed[0] !== this.step[0] || this.closed[1] !== this.step[1]) jumping.inTable = true;
+    }
     this.player.position.x += this.step[0];
     this.player.position.z += this.step[1];
     this.head.x += this.step[0];

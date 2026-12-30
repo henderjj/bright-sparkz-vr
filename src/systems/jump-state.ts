@@ -6,4 +6,6 @@ export const jumping = {
   side: 'left' as 'left' | 'right',
   /** The player was moved this frame: hands pulling them along let go. */
   landed: false,
+  /** RoomWalkSystem has let this player in over the table while building: JumpSystem brings them out when building ends. */
+  inTable: false,
 };
