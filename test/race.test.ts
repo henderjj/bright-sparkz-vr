@@ -166,6 +166,8 @@ describe('two cars touching', () => {
     yaw,
     vx: -Math.sin(yaw) * speed,
     vz: -Math.cos(yaw) * speed,
+    slopeX: 0,
+    slopeZ: 0,
     spec: HYPERCAR,
   });
   const out = createContact();
@@ -193,6 +195,20 @@ describe('two cars touching', () => {
     expect(out.b.off).toBe(true);
     expect(out.a.off).toBe(false);
     expect(out.a.along).toBeLessThan(-1);
+  });
+
+  it('tells cars side by side on a 30 degree bank apart, and when they do touch', () => {
+    // Running along -z, the bank rising to the right: 78 mm between slots on the slope.
+    const lean = Math.PI / 6;
+    const onBank = (across: number, yaw = 0) => ({
+      ...car(across * Math.cos(lean), 0, yaw, 3),
+      y: across * Math.sin(lean),
+      slopeX: Math.tan(lean),
+    });
+    expect(touch(onBank(0), onBank(0.078), out)).toBe(false);
+    expect(touch(onBank(0), onBank(0.06), out)).toBe(true);
+    // A tail swung out into the car above it, though that is higher than a car.
+    expect(touch(onBank(0, -0.3), onBank(0.078), out)).toBe(true);
   });
 
   it('lets a car on a bridge pass over one below', () => {

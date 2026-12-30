@@ -79,13 +79,20 @@ describe('building a track', () => {
     expect(nearestSection([bend], 0.2, -1, 0.05)).toBe(bend);
   });
 
-  it('banks the whole bend at once and lays it flat again', () => {
+  it('banks the whole bend at once, then steeply, and lays it flat again', () => {
     const b = new Builder();
     b.start(oval());
     const bend = b.sections.find((s) => s.kind === 'r3' || s.kind === 'r2')!;
     b.edit(bankRun(b.sections, bend.id)!);
     const banked = b.sections.filter((s) => s.bank).length;
     expect(banked).toBeGreaterThan(1);
+    expect(checkLayout(b.sections)).toEqual([]);
+    // One pulled out and set flat catches up with the rest before any goes further.
+    const uneven = b.sections.map((s) => (s.id === bend.id ? { ...s, bank: 0 as const } : s));
+    expect(bankRun(uneven, bend.id)!.put.every((s) => s.bank === 1)).toBe(true);
+    b.edit(bankRun(b.sections, bend.id)!);
+    expect(b.sections.filter((s) => s.bank === 2)).toHaveLength(banked);
+    expect(unpacked(packed(b.sections))!.map((s) => s.bank)).toEqual(b.sections.map((s) => s.bank));
     expect(checkLayout(b.sections)).toEqual([]);
     b.edit(bankRun(b.sections, bend.id)!);
     expect(b.sections.some((s) => s.bank)).toBe(false);
@@ -96,7 +103,7 @@ describe('building a track', () => {
     const all = oval();
     const cut = all.slice(1);
     const end = openEnds(cut)[0];
-    const on = attach({ kind: 'straight', turn: 1, rise: 0, bank: false }, end, 99);
+    const on = attach({ kind: 'straight', turn: 1, rise: 0, bank: 0 }, end, 99);
     expect(fits([on], cut)).toBe(true);
     expect(fits([{ ...all[2], id: 98 }], cut)).toBe(false);
     const report = reportOn(all);

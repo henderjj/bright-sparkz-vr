@@ -1,5 +1,5 @@
 import { TABLE, LIP } from './play-area.js';
-import { type Run, RADIUS, STRAIGHT, TRACK_WIDTH } from './track.js';
+import { type Bank, type Run, RADIUS, STEEP_RISE, STRAIGHT, TRACK_WIDTH } from './track.js';
 
 /**
  * A track as the course editor sees it, engine-free (docs/track-sections.md):
@@ -90,8 +90,8 @@ export interface Section {
   /** Level of its entry end, and how it changes over the section (ramps only). */
   level: number;
   rise: -1 | 0 | 1;
-  /** Banked 10° (R2 and R3 curves). */
-  bank: boolean;
+  /** Flat, or banked 10° or 30° (R2 and R3 curves). */
+  bank: Bank;
 }
 
 /** One end of a section: where it is, the way out of it, and its level. */
@@ -323,6 +323,8 @@ function slabsOf(s: Section): Slab[] {
   const side = (p: [number, number, number], d: number): [number, number] => [p[0] - Math.cos(p[2]) * d, p[1] + Math.sin(p[2]) * d];
   const out: Slab[] = [];
   const trim = 0.004 / sectionLength(s.kind);
+  // Nothing passes over a steep bend: its outer edge stands nearly as high as the highest bridge.
+  const rise = s.bank === 2 ? STEEP_RISE : 0;
   for (let i = 0; i < steps; i++) {
     const t0 = Math.max(trim, i / steps);
     const t1 = Math.min(1 - trim, (i + 1) / steps);
@@ -330,7 +332,11 @@ function slabsOf(s: Section): Slab[] {
     const b = at(t1);
     const h0 = (s.level + s.rise * t0) * LEVEL;
     const h1 = (s.level + s.rise * t1) * LEVEL;
-    out.push({ corners: [side(a, half), side(a, -half), side(b, -half), side(b, half)], low: Math.min(h0, h1), high: Math.max(h0, h1) });
+    out.push({
+      corners: [side(a, half), side(a, -half), side(b, -half), side(b, half)],
+      low: Math.min(h0, h1),
+      high: Math.max(h0, h1) + rise,
+    });
   }
   if (s.kind === 'cross') {
     const [cx, cz] = at(0.5);
@@ -470,7 +476,7 @@ export interface Part {
   kind: SectionKind;
   turn: 1 | -1;
   rise: -1 | 0 | 1;
-  bank: boolean;
+  bank: Bank;
 }
 
 /** `part` placed with its entry on `end` (or its exit, with `backwards`). */
@@ -481,7 +487,7 @@ export function attach(part: Part, end: End, id: number, backwards = false): Sec
   return { id, ...part, x: out.x, z: out.z, dir: turnDir(out.dir + 8), level: end.level - part.rise };
 }
 
-/** A whole layout in words, `kind` or `kind:LRUDb` (left, right, up, down, banked), laid end to end and centred on the table. */
+/** A whole layout in words, `kind` or `kind:LRUDbB` (left, right, up, down, banked 10° or 30°), laid end to end and centred on the table. */
 export function layChain(words: readonly string[], dir: number): Section[] {
   const sections: Section[] = [];
   let x = 0;
@@ -498,7 +504,17 @@ export function layChain(words: readonly string[], dir: number): Section[] {
     }
     const turn = flags.includes('R') ? -1 : 1;
     const rise = flags.includes('U') ? 1 : flags.includes('D') ? -1 : 0;
-    const section: Section = { id: sections.length + 1, kind, x, z, dir: d, turn, level, rise, bank: flags.includes('b') };
+    const section: Section = {
+      id: sections.length + 1,
+      kind,
+      x,
+      z,
+      dir: d,
+      turn,
+      level,
+      rise,
+      bank: flags.includes('B') ? 2 : flags.includes('b') ? 1 : 0,
+    };
     sections.push(section);
     const out = exitOf(kind, turn, x, z, d);
     x = out.x;
@@ -525,10 +541,11 @@ export function encodeLayout(sections: readonly Section[]): string {
   const bytes = new Uint8Array(1 + sections.length * BYTES);
   const view = new DataView(bytes.buffer);
   bytes[0] = 1;
+  // Steep has a bit of its own beside the one for banked, so a page from before it lays the bend at 10°.
   sections.forEach((s, i) => {
     const o = 1 + i * BYTES;
     view.setUint8(o, SECTION_KINDS.indexOf(s.kind));
-    view.setUint8(o + 1, (s.turn > 0 ? 1 : 0) | (s.bank ? 2 : 0) | ((s.rise + 1) << 2));
+    view.setUint8(o + 1, (s.turn > 0 ? 1 : 0) | (s.bank ? 2 : 0) | ((s.rise + 1) << 2) | (s.bank === 2 ? 16 : 0));
     view.setInt16(o + 2, Math.round((s.x - TABLE.x) * 1e4));
     view.setInt16(o + 4, Math.round((s.z - TABLE.z) * 1e4));
     view.setUint8(o + 6, turnDir(s.dir) | (s.level << 4));
@@ -568,7 +585,7 @@ export function decodeLayout(code: string): Section[] | null {
       turn: flags & 1 ? 1 : -1,
       level,
       rise: (kind === 'ramp' ? rise : 0) as -1 | 0 | 1,
-      bank: (flags & 2) !== 0 && canBank(kind),
+      bank: !(flags & 2) || !canBank(kind) ? 0 : flags & 16 ? 2 : 1,
     });
   }
   return sections;

@@ -20,9 +20,18 @@ export const STRAIGHT = 0.35;
 export const RADIUS = { R1: 0.214, R2: 0.37, R3: 0.526, R4: 0.682 } as const;
 /** How far apart the slots come in a squeeze, m: narrower than a car. */
 export const SQUEEZE_SPACING = 0.04;
-/** A banked curve's lean, and how much of the bend it eases in and out over, radians. */
-export const BANK = (10 * Math.PI) / 180;
-const BANK_EASE = Math.PI / 8;
+/** How a bend is banked: flat, the real sets' 10°, or a speed bowl's 30°. */
+export type Bank = 0 | 1 | 2;
+/** Each bank's lean, and how much of the bend it eases in and out over, radians. */
+export const BANKS: Record<Bank, { lean: number; ease: number }> = {
+  0: { lean: 0, ease: 1 },
+  1: { lean: (10 * Math.PI) / 180, ease: Math.PI / 8 },
+  2: { lean: (30 * Math.PI) / 180, ease: Math.PI / 4 },
+};
+/** How far a steep bend's outer edge stands above its inner one, m. */
+export const STEEP_RISE = TRACK_WIDTH * Math.sin(BANKS[2].lean);
+/** How far a banked bend's middle stands above its inner edge, m. */
+export const bankLift = (bank: Bank): number => (TRACK_WIDTH / 2) * Math.sin(BANKS[bank].lean);
 /** The start line is this far into the start section, m. */
 export const LINE_AT = 0.3;
 
@@ -44,7 +53,7 @@ export interface Run {
   /** Height of its two ends above level 0, m. */
   from: number;
   to: number;
-  bank: boolean;
+  bank: Bank;
   /** The second road through a crossroads. */
   second: boolean;
 }
@@ -101,6 +110,9 @@ interface Profile {
   /** Banked: how far into the banked bend it starts, how far the whole bend turns, radians. */
   bankFrom: number;
   bankTotal: number;
+  /** Its full lean, and the turn it takes to reach it, radians. */
+  lean: number;
+  ease: number;
   turn: number;
   angle: number;
 }
@@ -113,7 +125,7 @@ function smooth(t: number): number {
 function bankAt(p: Profile, u: number): number {
   if (p.bankTotal === 0) return 0;
   const into = p.bankFrom + u * p.angle;
-  return p.turn * BANK * smooth(into / BANK_EASE) * smooth((p.bankTotal - into) / BANK_EASE);
+  return p.turn * p.lean * smooth(into / p.ease) * smooth((p.bankTotal - into) / p.ease);
 }
 
 function heightAt(p: Profile, u: number, offset: number): number {
@@ -216,6 +228,8 @@ export interface Crossing {
 }
 
 const scratch = createTrackPoint();
+/** Places looked at along a ray, for where it meets a steep bend. */
+const RAY_STEPS = 24;
 
 export class Track {
   /** The centre line, for building the model. */
@@ -239,7 +253,7 @@ export class Track {
     readonly runs: readonly Run[],
     readonly closed: boolean,
   ) {
-    this.hilly = runs.some((r) => r.from !== r.to || r.bank);
+    this.hilly = runs.some((r) => r.from !== r.to || r.bank > 0);
     this.profile();
     const last = this.profiles[this.profiles.length - 1];
     this.lap = last ? last.start + last.length : 0;
@@ -334,13 +348,15 @@ export class Track {
         m1: slope(i, i + 1) * length,
         bankFrom: 0,
         bankTotal: 0,
+        lean: 0,
+        ease: 1,
         turn: run.turn,
         angle: run.angle,
       });
       start += length;
     });
-    const banked = (i: number) => runs[i].bank && runs[i].angle > 0;
-    const follows = (i: number, j: number) => banked(i) && banked(j) && runs[i].turn === runs[j].turn;
+    const banked = (i: number) => runs[i].bank > 0 && runs[i].angle > 0;
+    const follows = (i: number, j: number) => banked(i) && runs[i].bank === runs[j].bank && runs[i].turn === runs[j].turn;
     for (let i = 0; i < n; i++) {
       const before = i > 0 ? i - 1 : closed ? n - 1 : -1;
       if (!banked(i) || (before >= 0 && before !== i && follows(before, i))) continue;
@@ -351,11 +367,16 @@ export class Track {
         total += runs[(i + count) % n].angle;
         count++;
       }
+      const { lean, ease } = BANKS[runs[i].bank];
+      // A steep bend too short to reach its full lean leans as far as the same twist takes it by its middle.
+      const share = runs[i].bank === 2 ? Math.min(1, total / 2 / ease) : 1;
       let from = 0;
       for (let k = 0; k < count; k++) {
         const p = this.profiles[(i + k) % n];
         p.bankFrom = from;
         p.bankTotal = total;
+        p.lean = lean * share;
+        p.ease = ease * share;
         from += p.angle;
       }
     }
@@ -403,6 +424,12 @@ export class Track {
     }
     out.y = heightAt(p, u, s.offset);
     out.bank = bankAt(p, u);
+    if (out.bank !== 0 && s.offset !== 0) {
+      // Seen from above, a leaning road is narrower: its slots lie nearer the middle.
+      const nearer = s.offset * (1 - Math.cos(out.bank));
+      out.x += Math.cos(out.yaw) * nearer;
+      out.z -= Math.sin(out.yaw) * nearer;
+    }
     const step = 0.01;
     const u0 = Math.max(0, u - step);
     const u1 = Math.min(1, u + step);
@@ -429,6 +456,45 @@ export class Track {
       t = Math.atan2(forward, radius - turn * left) * radius;
     }
     return Math.max(0, Math.min(s.length, t));
+  }
+
+  /** How high the road is at (x, z), m above level 0, by the centre-line segment `s`; NaN where that isn't under it. */
+  surfaceAt(s: Segment, x: number, z: number): number {
+    const p = this.along(s, this.nearestIn(s, x, z), scratch);
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const half = (TRACK_WIDTH / 2) * Math.cos(p.bank);
+    if (dx * dx + dz * dz > half * half) return Number.NaN;
+    return p.bank === 0 ? p.y : p.y - (Math.sin(p.yaw) * dz - Math.cos(p.yaw) * dx) * Math.tan(p.bank);
+  }
+
+  /**
+   * How far along the ray from (x, y, z) towards the unit vector (ax, ay, az)
+   * it meets the steep bends' road, m, or Infinity; heights are above level 0.
+   * They stand too high to be pointed at as if they lay flat.
+   */
+  meetsSteep(x: number, y: number, z: number, ax: number, ay: number, az: number): number {
+    let best = Number.POSITIVE_INFINITY;
+    if (ay > -0.01) return best;
+    for (const s of this.centre.segments) {
+      const run = this.runs[s.run];
+      if (run.bank !== 2) continue;
+      // From just above its outer edge down to its inner one.
+      const from = Math.max(0, (run.from + STEEP_RISE + 0.002 - y) / ay);
+      const to = (run.from - y) / ay;
+      const step = (to - from) / RAY_STEPS;
+      let above = Number.NaN;
+      for (let i = 0; i <= RAY_STEPS; i++) {
+        const t = from + i * step;
+        const gap = y + ay * t - this.surfaceAt(s, x + ax * t, z + az * t);
+        if (gap <= 0 && above > 0) {
+          best = Math.min(best, t - (step * gap) / (gap - above));
+          break;
+        }
+        above = gap;
+      }
+    }
+    return best;
   }
 
   /** The distance along `path` of its nearest point to (x, z), whatever its height. */

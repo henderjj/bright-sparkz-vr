@@ -58,7 +58,7 @@ import {
 } from '../sim/slot-car.js';
 import { SlowLap } from '../sim/slow-lap.js';
 import { ThrottleFeel } from '../sim/throttle-feel.js';
-import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS, TRACK_WIDTH } from '../sim/track.js';
+import { createTrackPoint, LINE_AT, type Path, TRACK_THICKNESS } from '../sim/track.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
 import { buzz } from './haptics.js';
@@ -227,6 +227,7 @@ export class SlotCarSystem extends createSystem({}) {
   private roof = new Vector3();
   private was = new Vector3();
   private euler = new Euler(0, 0, 0, 'YXZ');
+  private swing = new Quaternion();
   private velocity: [number, number, number] = [0, 0, 0];
   /** The trigger that pressed a menu button must be let go before it drives. */
   private armed = false;
@@ -348,7 +349,7 @@ export class SlotCarSystem extends createSystem({}) {
     shadow.visible = false;
     this.world.createTransformEntity(shadow);
     this.world.createTransformEntity(ring);
-    this.bodies.push({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, spec: car.spec });
+    this.bodies.push({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, slopeX: 0, slopeZ: 0, spec: car.spec });
     const built: FleetCar = {
       id,
       car,
@@ -784,23 +785,29 @@ export class SlotCarSystem extends createSystem({}) {
   /** Put a car's `mesh` (its origin the middle of the car) on `path` with the pin at `distance`; that spot is left in `point`. */
   stand(mesh: Mesh, path: Path, distance: number, angle: number, size: CarSize): void {
     let climb = 0;
-    let middle = 0;
-    if (course.track.hilly) {
-      // The tail stands on the road behind the pin, so the car doesn't dig in at the foot of a ramp.
+    let bank = 0;
+    let along = 0;
+    const hilly = course.track.hilly;
+    if (hilly) {
+      // The tail stands on the road behind the pin, so the car doesn't dig in at the foot of a ramp,
+      // and the car leans as the road does under its middle, where a bank twists.
       const tail = path.at(Math.max(0, distance - size.axle), this.point).y;
       const nose = path.at(distance, this.point).y;
       climb = Math.atan2(nose - tail, size.axle);
-      middle = ((tail - nose) * size.pin) / size.axle;
+      path.at(Math.max(0, distance - size.axle / 2), this.point);
+      bank = this.point.bank;
+      along = this.point.yaw;
     }
-    const { x, y, z, yaw, bank } = path.at(distance, this.point);
+    const { x, y, z, yaw } = path.at(distance, this.point);
     const face = yaw + angle;
-    const lift = size.height / 2;
-    mesh.position.set(
-      x + Math.sin(face) * size.pin - Math.cos(face) * Math.sin(bank) * lift,
-      TRACK_TOP + y + middle + lift * Math.cos(bank),
-      z + Math.cos(face) * size.pin + Math.sin(face) * Math.sin(bank) * lift,
-    );
-    mesh.quaternion.setFromEuler(this.euler.set(climb, face, bank));
+    if (!hilly) along = face;
+    // Turned on the road's own slope: a tail that slides out on a bank goes up it.
+    mesh.quaternion.setFromEuler(this.euler.set(climb, along, bank));
+    if (hilly) mesh.quaternion.multiply(this.swing.setFromEuler(this.euler.set(0, face - along, 0)));
+    mesh.position.set(0, size.height / 2, size.pin).applyQuaternion(mesh.quaternion);
+    mesh.position.x += x;
+    mesh.position.y += TRACK_TOP + y;
+    mesh.position.z += z;
   }
 
   /** The car leaves the slot with the speed and spin it had, and tips outwards. */
@@ -808,8 +815,9 @@ export class SlotCarSystem extends createSystem({}) {
     const l = c.car.launch(c.launch);
     this.markOff(c);
     c.crashes++;
-    c.mesh.position.set(l.x, TRACK_TOP + l.y + c.car.spec.size.height / 2 + 0.004, l.z);
-    c.mesh.quaternion.setFromEuler(this.euler.set(0, l.yaw, 0));
+    // As it stood on the road, a little clear of it.
+    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle, c.car.spec.size);
+    c.mesh.position.y += 0.004;
     const speed = Math.sqrt(l.vx * l.vx + l.vz * l.vz);
     // Rolling over the outside wheels: about the way it is going, away from the bend.
     const roll = Math.min(9, speed * 2.5) * (c.car.slide >= 0 ? 1 : -1);
@@ -1127,10 +1135,15 @@ export class SlotCarSystem extends createSystem({}) {
     if (c.place === 'slot') {
       out.vx = c.heading.x * c.car.speed;
       out.vz = c.heading.z * c.car.speed;
+      const { yaw, bank } = c.car.path.at(c.car.distance, this.point);
+      const lean = bank === 0 ? 0 : Math.tan(bank);
+      out.slopeX = lean * Math.cos(yaw);
+      out.slopeZ = -lean * Math.sin(yaw);
     } else {
       const v = c.entity.getVectorView(PhysicsBody, '_linearVelocity');
       out.vx = v[0];
       out.vz = v[2];
+      out.slopeX = out.slopeZ = 0;
     }
   }
 
@@ -1365,11 +1378,8 @@ export class SlotCarSystem extends createSystem({}) {
     let ground: number = TABLE.height;
     for (let i = 0; i < track.centre.segments.length; i++) {
       const s = track.centre.segments[i];
-      const p = track.along(s, track.nearestIn(s, x, z), this.point);
-      const dx = p.x - x;
-      const dz = p.z - z;
-      if (dx * dx + dz * dz > (TRACK_WIDTH / 2) ** 2) continue;
-      const top = TRACK_TOP + p.y;
+      // (Not a number, so never higher, where it isn't on this stretch of road.)
+      const top = TRACK_TOP + track.surfaceAt(s, x, z);
       if (top > ground && top < y + 0.005) ground = top;
     }
     return ground;

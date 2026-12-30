@@ -1,5 +1,5 @@
 import { chainsOf, LEVEL, type Section, type SectionKind, SECTIONS } from './layout.js';
-import { type Run, SLOT_SPACING, SQUEEZE_SPACING, TRACK_WIDTH } from './track.js';
+import { type Bank, type Run, SLOT_SPACING, SQUEEZE_SPACING, TRACK_WIDTH } from './track.js';
 
 /**
  * A track as a plan drawing seen from above, engine-free: the lines to draw,
@@ -16,7 +16,7 @@ export interface Road {
   slots: readonly Line[];
   /** Twice its middle height in levels: roads are drawn lowest first, so a bridge covers what it crosses. */
   height: number;
-  bank: boolean;
+  bank: Bank;
 }
 
 export interface TrackPicture {
