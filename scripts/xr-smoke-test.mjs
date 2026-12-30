@@ -1292,6 +1292,41 @@ async function main() {
   home();
   squeeze('controller-right', 0);
   await sleep(500);
+  // Building, the table's edge stops nobody: walk into the middle of it, where the menu opens ahead, and on ending the player is put back beside it.
+  iwsdk(['xr', 'set-transform'], { device: 'headset', position: { x: 0, y: 1.6, z: 0 } });
+  iwsdk(['xr', 'look-at'], { device: 'headset', target: { x: 0, y: 1.2, z: -3 } });
+  await sleep(300);
+  thumbstick('controller-right', 0, -1);
+  await waitFor('the walk into the table', () => walkHead()[2] < TABLE.z + 0.3, 8000, 100).catch(() => null);
+  thumbstick('controller-right', 0, 0);
+  await sleep(300);
+  const inside = walkHead();
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-inside.png'], {});
+  await menuButtonPress();
+  await sleep(500);
+  const menuAt = elementPosition('menu-panel', 'menu-about');
+  const menuFrom = Math.hypot(menuAt[0] - inside[0], menuAt[2] - inside[2]);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-build-inside-menu.png'], {});
+  await menuButtonPress();
+  evalInApp("(window.__build.ask('cancel'), true)");
+  const outside = await waitFor(
+    'the player put back beside the table',
+    () => {
+      const p = walkHead();
+      return Math.abs(p[2] - TABLE.z) > TABLE.halfD + 0.4 && !evalInApp('window.__jump.blinking') && p;
+    },
+    8000,
+    100,
+  ).catch(() => walkHead());
+  check(
+    'Building, the player can walk into the table and open the menu there, and is put back beside it when building ends',
+    Math.abs(inside[2] - TABLE.z) < TABLE.halfD && menuFrom > 0.8 && menuFrom < 1.8 && Math.abs(outside[2] - TABLE.z) > TABLE.halfD + 0.4,
+    `head in the table at ${fmt(inside)}, the menu ${menuFrom.toFixed(2)} m away, then at ${fmt(outside)}`,
+  );
+  home();
+  await sleep(300);
+  evalInApp("(window.__build.ask('start'), true)");
+  await sleep(500);
   // A new layout starts from an empty table, with nothing of the old track's gantry left, and cancelling brings that back.
   evalInApp("(window.__build.ask('cancel'), true)");
   await sleep(500);

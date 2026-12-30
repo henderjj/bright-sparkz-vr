@@ -25,6 +25,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - The menus stand in a fixed place over the table, clear of everything, after a playtest found them hard on the eyes ([start-and-menu.md](start-and-menu.md#where-the-menus-stand)).
 - A steep 30° bank for R2 and R3 bends beside the 10° one, and Speed Bowl rebuilt with it ([track-sections.md](track-sections.md#steep-banking)).
 - Three more modern cars: a GT car, a rally car and an open-wheeler, each with its own handling ([cars-and-magnets.md](cars-and-magnets.md)).
+- Players can move into the table while building, and are put back beside it when building ends ([moving.md](moving.md#into-the-table-while-building)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 

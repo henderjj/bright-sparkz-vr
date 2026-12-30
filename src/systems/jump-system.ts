@@ -23,7 +23,10 @@ import {
   landOn,
   PIN_HEIGHT,
   standingOn,
+  wayOut,
 } from '../sim/table-jump.js';
+import { atTable } from '../sim/room-walk.js';
+import { building } from './build-state.js';
 import { buzz } from './haptics.js';
 import { jumping } from './jump-state.js';
 import { netLink } from './net-system.js';
@@ -45,6 +48,9 @@ const SPOT_KEYS = JUMP_SPOTS.map((_, i) => `jump:${i}`);
  * view blinks and the player is there, facing the table. Pointing away from
  * them all, or opening the menu, jumps nowhere. It uses no trigger or grip,
  * so it works while racing and building, and whatever a hand holds comes too.
+ *
+ * It also brings a player who is in the table when building ends out to the
+ * nearest spot, in the same blink.
  */
 export class JumpSystem extends createSystem({}) {
   private pins!: InstancedMesh;
@@ -82,7 +88,7 @@ export class JumpSystem extends createSystem({}) {
       this.dark.removeFromParent();
       this.dark.geometry.dispose();
       this.dark.material.dispose();
-      jumping.aiming = jumping.landed = false;
+      jumping.aiming = jumping.landed = jumping.inTable = false;
     });
     const self = this;
     (window as { __jump?: unknown }).__jump = {
@@ -116,6 +122,7 @@ export class JumpSystem extends createSystem({}) {
     if (!this.compiled) this.compile();
     this.readStick();
     if (jumping.aiming) this.aim();
+    if (jumping.inTable && this.blink < 0) this.leaveTable();
     this.runBlink(Math.min(delta, 0.1));
   }
 
@@ -201,6 +208,17 @@ export class JumpSystem extends createSystem({}) {
     jumping.aiming = false;
     this.spot = -1;
     this.pins.visible = this.picked.visible = false;
+  }
+
+  /** Building is over with the player still in the table, or they have come out by themselves. */
+  private leaveTable(): void {
+    const { head } = this;
+    this.player.head.getWorldPosition(head);
+    if (!atTable(head.x, head.z)) jumping.inTable = false;
+    else if (!building.on) {
+      this.going = wayOut(head.x, head.z, netLink.connected && netLink.haveRemote ? netLink.remote.head : null, !netLink.isHost);
+      this.blink = 0;
+    }
   }
 
   /** The view goes dark, the player moves, and it comes back. */

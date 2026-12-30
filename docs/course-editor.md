@@ -18,6 +18,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Bank a bend | Point at an R2 or R3 bend and pull the trigger: once for 10°, again for 30°, and once more to lay it flat. All the bends joined to it bank together. The trigger banks one you hold too |
 | Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
+| Work from the middle | Pull yourself or walk straight into the table ([moving.md](moving.md#into-the-table-while-building)). You are put back beside it when building ends |
 | Undo | A (X if your throttle is on the left) |
 | Finish the loop, undo, redo, clear | Buttons in the game menu (Y) while you build |
 | Finish | **Race on it**, which goes to the set-up screen with it, or **Stop building**, to save it, finish it later or throw it away |

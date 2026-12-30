@@ -3,7 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { RACK } from '../src/scene-assets/parts-rack.scene-asset.js';
 import { OPPONENT_SPOT, TABLE } from '../src/sim/play-area.js';
 import { limitStep } from '../src/sim/room-walk.js';
-import { aimOff, BLINK_IN, BLINK_OUT, blinkDark, JUMP_AIM, JUMP_SPOTS, landOn, SPOT_BACK, standingOn } from '../src/sim/table-jump.js';
+import {
+  aimOff,
+  BLINK_IN,
+  BLINK_OUT,
+  blinkDark,
+  JUMP_AIM,
+  JUMP_SPOTS,
+  landOn,
+  SPOT_BACK,
+  standingOn,
+  wayOut,
+} from '../src/sim/table-jump.js';
 
 /** The spot a hand at `from` pointing at `at` picks, as JumpSystem does. */
 function pick(from: [number, number, number], at: [number, number, number]): number {
@@ -74,6 +85,22 @@ describe('jumping round the table', () => {
       const looks = new Vector3(0, 0, -1).transformDirection(head.matrixWorld);
       expect(looks.x).toBeCloseTo(-Math.sin(spot.yaw), 9);
       expect(looks.z).toBeCloseTo(-Math.cos(spot.yaw), 9);
+    }
+  });
+
+  it('takes a player out of the table to the nearest free spot, and two at once to different ones', () => {
+    expect(wayOut(0.1, TABLE.z + 0.2, null, false)).toBe(JUMP_SPOTS[0]);
+    expect(wayOut(1.4, TABLE.z, null, false)).toBe(JUMP_SPOTS[2]);
+    expect(wayOut(0.1, TABLE.z - 0.2, null, false)).toBe(JUMP_SPOTS[4]);
+    // Someone already stands there.
+    const there = { px: JUMP_SPOTS[0].x, pz: JUMP_SPOTS[0].z };
+    expect(wayOut(0.1, TABLE.z + 0.2, there, false)).toBe(JUMP_SPOTS[1]);
+    for (let x = -1.5; x <= 1.5; x += 0.25) {
+      for (let z = -0.7; z <= 0.7; z += 0.2) {
+        const host = { px: x, pz: TABLE.z + z };
+        const guest = { px: x + 0.1, pz: TABLE.z + z };
+        expect(wayOut(host.px, host.pz, guest, false)).not.toBe(wayOut(guest.px, guest.pz, host, true));
+      }
     }
   });
 

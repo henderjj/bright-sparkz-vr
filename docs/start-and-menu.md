@@ -69,7 +69,8 @@ It used to stand a set way ahead of the player's head and be drawn over everythi
 
 - **It stays put.** It doesn't follow the head. Going from one menu to another, or closing one and opening it again within about 30 cm of the same spot, moves nothing.
 - **It is on your side.** Opened from another side of the table it stands over the table in front of you there, and it turns to you if you go round with it open.
-- **Facing away** from the table when a menu is open, the left hand has a label: **The menu is over the table**.
+- **In the table**, while building, it opens 1.25 m straight ahead of you, or a little nearer by a wall, and stays there while you look about.
+- **Facing away** from an open menu, the left hand has a label: **The menu is behind you**.
 
 On a PC page the menus are still drawn over the picture.
 

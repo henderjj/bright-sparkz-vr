@@ -300,7 +300,7 @@ export class MenuPointerSystem extends createSystem({}) {
       space.updateWorldMatrix(true, false);
       space.matrixWorld.decompose(this.origin, this.quat, this.scale);
       // The menus stand over the table and don't follow the player's head: turned away, they are told where.
-      if (behind && side === 'left') hand.label.show('The menu is over the table', '', this.origin, this.eye);
+      if (behind && side === 'left') hand.label.show('The menu is behind you', '', this.origin, this.eye);
       else hand.label.hide();
       hand.length = look === 'hit' && valid ? Math.max(0.01, hit.distance) : BEAM_SEARCH_LENGTH;
       const beam = hand.beam;
