@@ -28,7 +28,7 @@ John chose this layout, "Garage", from four on 29 December 2026. One panel, alwa
 | Slot | On the stage |
 | --- | --- |
 | Track | Its plan, name, length and what it is like; cards for the six ready-made tracks, or for the player's own ([saved-tracks.md](saved-tracks.md)), with arrows when there are more than six. **Save it** if it is your own and not kept yet |
-| Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the four cars, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
+| Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the seven cars, four to a page with arrows, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Rules | Only the rows the game has. Race: Opponent (None, Easy, Medium, Hard), Laps, Lanes (with an even number of laps, as two halves need one), Lane button (on a track that has lane changers worked by it). Time trial: the record, and **Forget it**. Practice: Opponent |
 
 Everything picked is on the table at once, behind the panel. Picking a car also picks its style, so the track changes to suit. A track left half built is put away when another is picked or a game is started.
@@ -44,7 +44,7 @@ The same screen sets up a game with a friend, and you stay in that game, with it
 | You host | Set-up comes straight up with the code large at the top. Choose the race while you wait, or **Drive while you wait**. **Back** gives the game up |
 | Your friend arrives | A chime, and Set-up comes up for both of you, over whatever the host was doing. **Back** goes to the table |
 | The host | Has everything single player has except the computer driver, with whose magnets count as well, and **Start the race** |
-| The friend | Starts on their own car: the two of the host's style, a colour, a number and a magnet. The track, the way to play and the rules show what the host has chosen, as it changes. **Go to the table** closes the screen without waiting |
+| The friend | Starts on their own car: those of the host's style, a colour, a number and a magnet. The track, the way to play and the rules show what the host has chosen, as it changes. **Go to the table** closes the screen without waiting |
 | The host starts | Both screens close and both cars are on the grid |
 | Either of you picks **Design** and starts building | Both screens close and you both get the parts. **Race on it** brings both screens back with the new track. If a race is on, the line by the red button says first that this ends it |
 | After a race | Either of you can press **Race again** or **Design a track** |
