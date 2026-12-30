@@ -136,6 +136,8 @@ export class PanelCars {
 
   update(delta: number, shown: boolean): void {
     this.root.visible = shown;
+    // In VR the panel is among the things in the room, and so are they.
+    this.reset.visible = !this.ui.standing;
     if (!shown) return;
     const { panel } = this;
     panel.updateWorldMatrix(true, false);

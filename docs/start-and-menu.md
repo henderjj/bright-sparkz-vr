@@ -6,7 +6,7 @@ How players get into a game and change settings without leaving VR. The rules he
 
 The browser page keeps only what has to happen in the browser: **Enter VR** with a line under it saying how a start is going (the PC VR hints from [spikes/s8-pcvr.md](spikes/s8-pcvr.md)), **Allow microphone** (a permission prompt inside VR is easy to miss), a line saying how the lobby is doing, and a **Game menu** button. Keep the page's own Enter VR button: Quest Browser's own offer goes away once a lobby connects.
 
-When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands 1.3 m in front of the player, a little below eye level, and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). It is drawn over the world, so nothing in the scene cuts through it, and if the player turns well away from it, it moves back in front of them. On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen. While the game menu is open it stands aside.
+When VR starts, the main menu (`public/ui/start.uikitml`, `src/systems/start-screen-system.ts`) stands over the table in front of the player ([below](#where-the-menus-stand)), and is picked with either controller's ray and trigger (the beam, the reticle and how a press counts are in [menu-pointer.md](menu-pointer.md)). On a browser without a headset it shows on the page and takes the mouse, so a desktop opponent or the practice opponent's PC page uses the same screen. While the game menu is open it stands aside.
 
 - **The big button** is one press from racing. On a device that has never raced it is **Quick race**: the Oval, five laps, an easy driver. After that it is the last game again, with a picture of its track and car: **Race again**, **Beat the clock** or **Keep practising**. With a track half built on the table it is **Keep building**.
 - **Single player** opens the set-up screen; **Track designer** opens the same screen on its Design tab.
@@ -61,9 +61,21 @@ The cars are the game's own models (`src/systems/panel-car.ts`), squashed to thr
 
 In code, what is offered and said is `src/setup.ts` (no engine, unit-tested), and the screen is `src/systems/setup-pages.ts`.
 
+### Where the menus stand
+
+In VR every menu stands in the same place: upright over the table, its middle 1.38 m up and 1.25 m in front of the player, turned to them (`src/sim/menu-place.ts`). That air is empty. Its lower edge clears the start gantry by a few centimetres, and the lamps hang well above it.
+
+It used to stand a set way ahead of the player's head and be drawn over everything. Sitting down, its lower part went through the table and still showed on top, and a hand held in front of it was hidden by it. The eyes then see something further away in front of something nearer, which is uncomfortable to look at. Now it is a thing in the room like any other: what is nearer hides it, and nothing it covers is nearer.
+
+- **It stays put.** It doesn't follow the head. Going from one menu to another, or closing one and opening it again within about 30 cm of the same spot, moves nothing.
+- **It is on your side.** Opened from another side of the table it stands over the table in front of you there, and it turns to you if you go round with it open.
+- **Facing away** from the table when a menu is open, the left hand has a label: **The menu is over the table**.
+
+On a PC page the menus are still drawn over the picture.
+
 ## The game menu
 
-**Y** on the left controller opens and closes the game menu (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) in front of the player. The menu button (≡) does too where the browser passes it on, but SteamVR and others often keep that button, so Y is the one to rely on. **B** on the right controller goes one page back, and closes the menu from its first page; it goes back on the main menu's pages too. On a PC page, **M** or the **Game menu** button opens it and **Escape** goes back.
+**Y** on the left controller opens and closes the game menu (`public/ui/menu.uikitml`, `src/systems/game-menu-system.ts`) over the table, where the main menu stands. The menu button (≡) does too where the browser passes it on, but SteamVR and others often keep that button, so Y is the one to rely on. **B** on the right controller goes one page back, and closes the menu from its first page; it goes back on the main menu's pages too. On a PC page, **M** or the **Game menu** button opens it and **Escape** goes back.
 
 It is one panel in the main menu's look that never changes size. Its first page says what is going on and has only the buttons that fit it (`src/game-menu.ts`, no engine, unit-tested):
 
@@ -116,7 +128,7 @@ How a page of settings should look and work (each rule fixed something a headset
 - **Show things as what they are.** Colours and skin tones are round swatches with a ring round the one in effect. No hover styles: under an XR ray a hover outline stays on everything the ray touched.
 - **Numbers step.** Character height is **−** and **+** with a **Your own** button.
 - **Changes apply at once and are kept** in the browser.
-- **Far enough to take in at a glance:** 1.3 m in front, 0.2 m below eye level.
+- **Far enough to take in at a glance:** 1.25 m in front, at eye level or a little below.
 
 Add a Developer button for each feature whose headset check would otherwise mean playing your way there. In a lobby, a guest's button asks the host, who sets it up for both.
 
@@ -132,7 +144,8 @@ Unit tests cover the words on the main menu, set-up screen, lobby page and game 
 
 ## Headset check
 
-1. Open the game in Quest Browser and press **Enter VR** on the page. The main menu should stand in front of you, all of it in view without turning your head. Say whether the smallest words are easy to read.
+1. Open the game in Quest Browser and press **Enter VR** on the page. The main menu should stand over the table in front of you, all of it in view without turning your head. Say whether the smallest words are easy to read.
+   Look from the menu to the track and back, then hold a hand up in front of the menu: the hand should cover it, and nothing should pull at your eyes. Say whether the menu is too high, too low, too near or too far. Try it sitting and standing, and from an end of the table.
 2. Press **Quick race**. You should be on the grid of the Oval with one other car and the lights about to start. Press **Y**, then **Main menu**: the big button now says **Race again**.
 3. Press **Single player** and go through the tabs and the three slots. The panel should never change size or move. Look at the turning car from the front and from either side: it should look like a model standing on the panel, with no flicker and nothing poking out at you.
 4. Pick a car, a colour and a number, then a track and some rules, and press the red button. What you raced should be what you picked. Say whether anything took more presses than you expected.
