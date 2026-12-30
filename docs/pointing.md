@@ -29,7 +29,7 @@ A label stands over the target, facing the player. It names the thing and says w
 | Building | Add a piece at a plus | Point, trigger |
 | Building | Change the piece at a plus | Point, that hand's stick |
 | Building | Lay the start gantry on an empty table | Point at the only plus, trigger |
-| Building | Bank a bend on the table, or lay it flat | Point, trigger |
+| Building | Bank a bend on the table 10°, then 30°, then lay it flat | Point, trigger |
 | Building | Finish the loop | Point at the sign, trigger |
 | Building | Undo | Throttle hand's lower button |
 | Racing | Drive, change lane | Throttle hand's trigger and lower button |
