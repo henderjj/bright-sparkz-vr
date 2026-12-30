@@ -15,6 +15,7 @@ export interface PicturePalette {
   slot: string;
   changeSlot: string;
   start: string;
+  barrier: string;
 }
 
 const LIGHT: PicturePalette = {
@@ -26,6 +27,7 @@ const LIGHT: PicturePalette = {
   slot: '#c4cad2',
   changeSlot: '#5fe0c4',
   start: '#d8342b',
+  barrier: '#d8342b',
 };
 /** For the dark panels (src/systems/panel-look.ts). */
 export const DARK: PicturePalette = {
@@ -37,6 +39,7 @@ export const DARK: PicturePalette = {
   slot: '#c9d6da',
   changeSlot: '#39d3ac',
   start: '#e8402f',
+  barrier: '#e8402f',
 };
 /** Clear space round the track, and the edging each side of the road, as shares of the picture's height. */
 const MARGIN = 0.07;
@@ -95,6 +98,7 @@ export function drawTrackPicture(
     for (const r of here) stroke(r.middle, r.bank === 2 ? palette.steepEdge : r.bank ? palette.bankEdge : palette.edge, road);
     // Its ends lap over the joints, or a hairline shows at each.
     for (const r of here) stroke(r.middle, palette.roads[Math.min(level, palette.roads.length - 1)], road - 2 * edging, 1);
+    for (const r of here) for (const edge of r.barriers) stroke(edge, palette.barrier, Math.max(2 * edging, 2), 1);
     for (const r of here) {
       const changer = CHANGERS.has(r.kind);
       for (const slot of r.slots) stroke(slot, changer ? palette.changeSlot : palette.slot, changer ? thin * 1.5 : thin);

@@ -127,7 +127,7 @@ export class TrialSystem extends createSystem({}) {
     this.progress = car.progress;
     this.pose.path = place === 'slot' ? car.path.id : -1;
     this.pose.distance = car.distance;
-    this.pose.angle = car.angle;
+    this.pose.angle = car.lies;
     const done = this.timer.move(by, pause.on ? 0 : delta, car.speed, this.pose);
     if (done) this.finished(done === 'best');
     if (trial.invalid !== this.timer.invalid) {

@@ -1,3 +1,4 @@
+import { heldAngle, LEFT, RIGHT } from './barriers.js';
 import { racesAtNight } from './car-lamps.js';
 import { createTrackPoint, type Path, type Track, type TrackPoint } from './track.js';
 
@@ -187,6 +188,8 @@ const ROLLING = 0.3;
 const AIR = 0.015;
 /** Extra rolling drag from the magnet's pull. */
 const MAGNET_DRAG = 0.06;
+/** A tail leaning on a barrier scrubs along it: this much drag, m/s², for each radian the barrier holds it back. */
+const SCRAPE = 4;
 /** Slip is judged as if at least this fast, so a crawling car is steady, m/s. */
 const SLIP_SPEED = 0.8;
 
@@ -213,6 +216,8 @@ export interface Launch {
   vz: number;
   /** Turning, radians/s (positive left). */
   spin: number;
+  /** Rolling over its outside wheels, radians/s about the way it is going. */
+  roll: number;
 }
 
 export class SlotCar {
@@ -226,7 +231,7 @@ export class SlotCar {
   gaps = 0;
   /** m/s */
   speed = 0;
-  /** The body's angle to the lane at the pin, radians. */
+  /** The body's angle to the lane at the pin, radians, as if no barrier were in its way (see `lies`). */
   angle = 0;
   /** How fast the body turns over the ground, radians/s. */
   turning = 0;
@@ -253,6 +258,16 @@ export class SlotCar {
   /** How far round the lap it is, m along the centre line. */
   get progress(): number {
     return this.path.progress(this.distance);
+  }
+
+  /**
+   * The angle the body really lies at: no further out than a barrier lets it
+   * (docs/barriers.md). The sums carry on with `angle`, so a barrier holds
+   * the tail up without making any bend easier: past the limit the pin still
+   * lifts out.
+   */
+  get lies(): number {
+    return heldAngle(this.path, this.distance, this.angle, this.spec.size);
   }
 
   /** Put the car on `path` with its pin at `distance`, at a standstill. */
@@ -315,8 +330,12 @@ export class SlotCar {
     const drag = ROLLING + AIR * v * v + MAGNET_DRAG * magnetPull;
     const scrub = Math.abs(hold * sin);
     let acceleration = drive * cos - scrub - climb;
-    if (v > 0) acceleration -= drag;
-    else if (drive * cos > drag + Math.max(0, climb) || acceleration > PARKED) acceleration -= drag;
+    if (v > 0) {
+      acceleration -= drag;
+      // Pressed on a barrier by the slide, not merely steered along it as it follows the pin.
+      const pressed = this.track.fenced ? this.angle - this.lies : 0;
+      if (pressed * slide > 0) acceleration -= SCRAPE * Math.abs(pressed);
+    } else if (drive * cos > drag + Math.max(0, climb) || acceleration > PARKED) acceleration -= drag;
     else acceleration = 0;
     const next = Math.max(0, v + acceleration * dt);
     const real = (next - v) / dt;
@@ -386,7 +405,7 @@ export class SlotCar {
   body(out: TrackPoint): TrackPoint {
     const { pin } = this.spec.size;
     this.path.at(this.distance, out);
-    out.yaw += this.angle;
+    out.yaw += this.lies;
     out.x += Math.sin(out.yaw) * pin;
     out.y -= Math.sin(out.pitch) * pin;
     out.z += Math.cos(out.yaw) * pin;
@@ -397,7 +416,7 @@ export class SlotCar {
   launch(out: Launch): Launch {
     const { pin } = this.spec.size;
     const p = this.path.at(this.distance, this.point);
-    out.yaw = p.yaw + this.angle;
+    out.yaw = p.yaw + this.lies;
     // The middle swings about the pin: behind it is (sin yaw, cos yaw).
     const bx = Math.sin(out.yaw) * pin;
     const bz = Math.cos(out.yaw) * pin;
@@ -408,6 +427,14 @@ export class SlotCar {
     out.vz = -Math.cos(p.yaw) * this.speed - this.turning * bx;
     out.vy = Math.sin(p.pitch) * this.speed;
     out.spin = this.turning;
+    out.roll = 0;
+    // It hops and tips outwards, unless there is a barrier on that side to slide along.
+    const side = this.slide >= 0 ? RIGHT : LEFT;
+    if (!((this.track.runs[this.path.runAt(this.distance)].barriers ?? 0) & side)) {
+      const speed = Math.sqrt(out.vx * out.vx + out.vz * out.vz);
+      out.vy += 0.12 * speed;
+      out.roll = Math.min(9, speed * 2.5) * (side === RIGHT ? 1 : -1);
+    }
     return out;
   }
 }

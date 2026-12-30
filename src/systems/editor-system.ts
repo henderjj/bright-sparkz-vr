@@ -27,18 +27,24 @@ import {
   createPartsRack,
   createTrackGhost,
   OFFER,
+  looseBarrier,
+  partLabel,
   partsRackGeometry,
   RACK,
   RACK_SCALE,
   RACK_SLOTS,
 } from '../scene-assets/parts-rack.scene-asset.js';
-import { trackGeometry } from '../scene-assets/track.scene-asset.js';
+import { barrierGeometry, trackGeometry } from '../scene-assets/track.scene-asset.js';
 import { onSettingChange } from '../live-settings.js';
 import { settings } from '../settings.js';
+import { BARRIER, canFence, type Edge, LEFT, RIGHT } from '../sim/barriers.js';
 import {
+  alongEdge,
   bankRun,
   Builder,
   type Edit,
+  edgeAt,
+  fence,
   fits,
   flipped,
   groupOf,
@@ -95,6 +101,20 @@ const RACK_REACH = 0.1;
 /** Pointing at a section on the table from this far off its middle line picks it, m. */
 const POINT_REACH = 0.09;
 const MAX_ENDS = 40;
+/** A barrier in the hand goes to the edge of a section pointed at from this far off its middle line, m. */
+const BARRIER_REACH = 0.11;
+/** The table has changed since the ghost was made. */
+const STALE = 'stale';
+const BARRIER_TIPS = {
+  on: {
+    one: 'Trigger: clip it on\nStick left or right: all along this side',
+    all: 'Trigger: clip on all along this side\nStick left or right: only one',
+  },
+  off: {
+    one: 'Trigger: take this one off\nStick left or right: all along this side',
+    all: 'Trigger: take off all along this side\nStick left or right: only one',
+  },
+} as const;
 /** Tracks of fewer sections than this are only just begun: no offer to finish them. */
 const OFFER_FROM = 4;
 /** The search for a way to finish the loop may have this much of each frame, ms. */
@@ -120,7 +140,25 @@ const SEND_EVERY = 1 / 30;
 /** The practice opponent adds a piece this long after the player last did, s. */
 const BOT_ADDS_AFTER = 8;
 
-/** A section, or a joined group of them, in a hand. */
+/** A barrier in a hand: the edge it is at, and what clipping it on there would do. */
+interface BarrierHold {
+  /** Pull the trigger for the whole of this side of the road, not only one section. */
+  all: boolean;
+  /** Something was clipped on or taken off since it was picked up, so letting go adds nothing more. */
+  used: boolean;
+  /** The section it is at, or -1, and which edge. */
+  id: number;
+  edge: Edge;
+  change: ReturnType<typeof fence>;
+  /** The hand is at the edge itself rather than pointing at it. */
+  near: boolean;
+  hits: boolean;
+  /** Where on the table, and what the ghost was last made for. */
+  point: Vector3;
+  shown: string;
+}
+
+/** A section, or a joined group of them, in a hand; or a barrier, whose `sections` are only its shape. */
 interface Hold {
   sections: Section[];
   /** The point it turns about, room space. */
@@ -143,6 +181,7 @@ interface Hold {
   title: string;
   tip: string;
   shownFor: number;
+  barrier: BarrierHold | null;
 }
 
 /** What a hand is at while it holds nothing. */
@@ -600,7 +639,11 @@ export class EditorSystem extends createSystem({}) {
     );
     this.wrong.position.y = TABLE.height;
     this.wrong.visible = bad.size > 0;
-    for (const side of SIDES) this.forget(this.pointers[side]);
+    for (const side of SIDES) {
+      this.forget(this.pointers[side]);
+      const barrier = this.holds[side]?.barrier;
+      if (barrier) barrier.shown = STALE;
+    }
     this.dropOffer();
     if (sections.length >= OFFER_FROM && this.ends.length > 1) this.search = closing(sections);
     this.tellMenu();
@@ -702,9 +745,10 @@ export class EditorSystem extends createSystem({}) {
   }
 
   /** Give `mesh` the shape of `sections`, about (px, pz) on the table top. */
-  private reshape(mesh: Mesh, sections: readonly Section[], px: number, pz: number): void {
+  private reshape(mesh: Mesh, sections: readonly Section[], px: number, pz: number, onlyBarriers = false): void {
     mesh.geometry.dispose();
-    mesh.geometry = trackGeometry(sections, settings.style).translate(-px, -TABLE.height, -pz);
+    const shape = onlyBarriers ? barrierGeometry(sections, settings.style) : trackGeometry(sections, settings.style);
+    mesh.geometry = shape.translate(-px, -TABLE.height, -pz);
   }
 
   // --- By hand --------------------------------------------------------------
@@ -726,13 +770,39 @@ export class EditorSystem extends createSystem({}) {
       const taken = p.all ? groupOf(sections, near.id) : [near];
       if (this.change({ take: taken.map((s) => s.id), put: [] })) this.hold(side, taken, near, true);
     } else if (p.kind === 'part') {
-      const section = newSection(RACK_SLOTS[p.which].kind, this.newId(), this.hand.x, this.hand.z);
+      const { kind } = RACK_SLOTS[p.which];
+      if (kind === 'barrier') {
+        this.holdBarrier(side);
+        return;
+      }
+      const section = newSection(kind, this.newId(), this.hand.x, this.hand.z);
       this.hold(side, [section], section, false);
     }
   }
 
-  private hold(side: Side, sections: Section[], about: Section, taken: boolean): void {
-    const { x, z } = middleOf(about);
+  private holdBarrier(side: Side): void {
+    const { x, z } = this.hand;
+    this.hold(side, [looseBarrier(x, z)], { x, z }, false, {
+      all: false,
+      used: false,
+      id: -1,
+      edge: LEFT,
+      change: null,
+      near: false,
+      hits: false,
+      point: new Vector3(),
+      shown: '',
+    });
+  }
+
+  private hold(
+    side: Side,
+    sections: Section[],
+    about: Section | { x: number; z: number },
+    taken: boolean,
+    barrier: BarrierHold | null = null,
+  ): void {
+    const { x, z } = 'kind' in about ? middleOf(about) : about;
     const mesh = this.heldMeshes[side];
     const ghost = this.heldGhosts[side];
     const hold: Hold = {
@@ -748,9 +818,10 @@ export class EditorSystem extends createSystem({}) {
       place: null,
       snaps: false,
       at: new Vector3(Infinity, 0, 0),
-      title: sections.length === 1 ? SECTIONS[about.kind].label : `${sections.length} sections`,
+      title: barrier ? partLabel('barrier') : sections.length === 1 ? SECTIONS[sections[0].kind].label : `${sections.length} sections`,
       tip: this.heldTip(sections),
       shownFor: 0,
+      barrier,
     };
     this.holds[side] = hold;
     handUse[side] = 'section';
@@ -781,11 +852,13 @@ export class EditorSystem extends createSystem({}) {
 
   /** Draw what is held, here and on the other page. */
   private shape(side: Side, hold: Hold): void {
-    this.reshape(hold.mesh, hold.sections, hold.px, hold.pz);
-    this.reshape(hold.ghost, hold.sections, hold.px, hold.pz);
+    const only = hold.barrier !== null;
+    this.reshape(hold.mesh, hold.sections, hold.px, hold.pz, only);
+    if (only) hold.ghost.visible = false;
+    else this.reshape(hold.ghost, hold.sections, hold.px, hold.pz);
     hold.at.x = Infinity;
     if (netLink.connected) {
-      netLink.sendEvent({ t: 'build-held', side, s: packed(hold.sections), px: hold.px, pz: hold.pz } as { t: string });
+      netLink.sendEvent({ t: 'build-held', side, s: packed(hold.sections), px: hold.px, pz: hold.pz, barrier: only } as { t: string });
     }
   }
 
@@ -794,6 +867,10 @@ export class EditorSystem extends createSystem({}) {
     const { mesh, ghost } = hold;
     mesh.position.copy(hold.pos).applyQuaternion(this.turn).add(this.hand);
     mesh.quaternion.copy(this.turn).multiply(hold.quat);
+    if (hold.barrier) {
+      this.aimBarrier(side, hold, hold.barrier);
+      return;
+    }
     if (mesh.position.distanceTo(hold.at) < REPLACE_AFTER) return;
     hold.at.copy(mesh.position);
     // Which way it is turned, seen from above.
@@ -824,9 +901,84 @@ export class EditorSystem extends createSystem({}) {
     (ghost.material as MeshBasicMaterial).color.setHex(fits(hold.place, this.builder.sections) ? FITS : CLASHES);
   }
 
+  /** Which edge a barrier in the hand is at, or points at, with a ghost of what the trigger would do there. */
+  private aimBarrier(side: Side, hold: Hold, b: BarrierHold): void {
+    const { sections } = this.builder;
+    const { ghost } = hold;
+    const { from, along } = this;
+    const h = this.hand;
+    let found = nearestSection(sections, h.x, h.z, REACH, h.y - TABLE.height);
+    b.near = found !== null;
+    b.hits = false;
+    if (found) b.point.copy(h);
+    else if (!anyPanelShown() && !(jumping.aiming && jumping.side === side)) {
+      const ray = this.player.raySpaces[side];
+      ray.getWorldPosition(from);
+      ray.getWorldQuaternion(this.turn);
+      along.set(0, 0, -1).applyQuaternion(this.turn);
+      const top = TABLE.height + TRACK_THICKNESS;
+      let steep = Number.POSITIVE_INFINITY;
+      for (const road of this.steepRoads) {
+        steep = Math.min(steep, road.meetsSteep(from.x, from.y - top, from.z, along.x, along.y, along.z));
+      }
+      // The highest road the beam comes to first, then the table.
+      for (let level = MAX_LEVEL; level >= 0 && !found && along.y < -0.05; level--) {
+        const t = (top + level * LEVEL - from.y) / along.y;
+        if (t <= 0) continue;
+        if (steep > 0 && steep <= t) {
+          b.point.copy(along).multiplyScalar(steep).add(from);
+          b.hits = true;
+          found = nearestSection(
+            sections.filter((s) => s.bank === 2),
+            b.point.x,
+            b.point.z,
+            BARRIER_REACH,
+          );
+          break;
+        }
+        b.point.copy(along).multiplyScalar(t).add(from);
+        b.hits = Math.abs(b.point.x - TABLE.x) < TABLE.width / 2 && Math.abs(b.point.z - TABLE.z) < TABLE.depth / 2;
+        // On a ramp the road is between two levels.
+        if (b.hits) found = nearestSection(sections, b.point.x, b.point.z, BARRIER_REACH, level * LEVEL);
+      }
+    }
+    if (found && !canFence(found.kind)) found = null;
+    b.id = found?.id ?? -1;
+    if (found) b.edge = edgeAt(found, b.point.x, b.point.z);
+    const shown = found ? `${b.id}:${b.edge}:${b.all}` : '';
+    if (shown === b.shown) return;
+    // A light tick at each new edge, but not over the buzz of clipping one on.
+    if (found && b.shown !== STALE) this.pulse(side, 0.15, 12);
+    b.shown = shown;
+    b.change = found && fence(sections, b.all ? alongEdge(sections, b.id, b.edge) : [{ id: b.id, edge: b.edge }]);
+    ghost.visible = b.change !== null;
+    if (!b.change) return;
+    const { edges, on } = b.change;
+    const barriers = new Map(edges.map((e) => [e.id, e.edge]));
+    this.reshape(
+      ghost,
+      sections.filter((s) => barriers.has(s.id)).map((s) => ({ ...s, barriers: barriers.get(s.id) })),
+      0,
+      0,
+      true,
+    );
+    ghost.position.set(0, TABLE.height, 0);
+    ghost.rotation.set(0, 0, 0);
+    (ghost.material as MeshBasicMaterial).color.setHex(on ? FITS : CLASHES);
+  }
+
+  /** Clip barriers on where the ghost shows, or take them off, and keep hold of this one for the next. */
+  private clip(side: Side, b: BarrierHold): void {
+    if (this.dirty || !b.change) return;
+    if (!this.change(b.change.edit)) return;
+    b.used = true;
+    this.pulse(side, b.change.on ? 0.8 : 0.4, 40);
+  }
+
   /** It clicks on where the ghost shows; away from the table it is put away. */
   private letGo(side: Side, hold: Hold): void {
-    const { place, taken, snaps } = hold;
+    const { place, taken, snaps, barrier } = hold;
+    if (barrier && !barrier.used && barrier.change?.on) this.clip(side, barrier);
     this.freeHand(side);
     if (!place) return;
     this.change({ take: [], put: place, follows: taken });
@@ -958,6 +1110,16 @@ export class EditorSystem extends createSystem({}) {
     if (p.kind !== p.shown.kind || p.which !== p.shown.which || p.all !== p.shown.all || p.choice !== p.shown.choice) this.mark(p);
     const pointer = worldPointer[side];
     const hold = this.holds[side];
+    if (hold?.barrier) {
+      const b = hold.barrier;
+      pointer.look = b.near ? 'near' : b.hits ? 'hit' : 'search';
+      pointer.point.copy(b.point);
+      pointer.labelAt.copy(b.near ? hold.mesh.position : b.point);
+      if (!b.hits && !b.near) pointer.labelAt.copy(hold.mesh.position);
+      pointer.title = hold.title;
+      pointer.tip = b.change ? BARRIER_TIPS[b.change.on ? 'on' : 'off'][b.all ? 'all' : 'one'] : 'Point at an edge of the track';
+      return;
+    }
     if (hold) {
       // How to turn it, for a moment after it is picked up.
       if (hold.shownFor > HELD_LABEL_FOR || !settings.tips) return;
@@ -1011,12 +1173,13 @@ export class EditorSystem extends createSystem({}) {
       if (!this.world.session) this.hint(p.fits ? `${label}: Enter adds it, left and right change it` : `${label} doesn't fit there`);
     } else if (p.kind === 'part') {
       const slot = RACK_SLOTS[p.which];
-      this.reshape(mark, [newSection(slot.kind, -1, 0, 0)], 0, 0);
-      mark.position.set(slot.x, RACK.top + 0.0004, slot.z);
+      if (slot.kind === 'barrier') this.reshape(mark, [looseBarrier(0, 0)], 0, 0, true);
+      else this.reshape(mark, [newSection(slot.kind, -1, 0, 0)], 0, 0);
+      mark.position.set(slot.x, RACK.top + 0.0004 + (slot.kind === 'barrier' ? (BARRIER.skirt - TRACK_THICKNESS) * RACK_SCALE : 0), slot.z);
       mark.rotation.y = slot.side > 0 ? 0 : Math.PI;
       mark.scale.setScalar(RACK_SCALE);
-      p.title = SECTIONS[slot.kind].label;
-      p.tip = 'Squeeze the grip: take one';
+      p.title = partLabel(slot.kind);
+      p.tip = slot.kind === 'barrier' ? 'Squeeze the grip: take one\nIt clips along any edge' : 'Squeeze the grip: take one';
       p.labelAt.copy(mark.position);
     } else {
       const section = sections.find((s) => s.id === p.which);
@@ -1128,6 +1291,11 @@ export class EditorSystem extends createSystem({}) {
       if (pushed) this.stepChoice(p, pushed);
       return;
     }
+    if (hold.barrier) {
+      if (pushed) hold.barrier.all = !hold.barrier.all;
+      if (pad?.getButtonDown(InputComponent.Trigger)) this.clip(side, hold.barrier);
+      return;
+    }
     const lone = hold.sections.length === 1 ? hold.sections[0] : null;
     if (pushed && lone && (isBend(lone.kind) || lone.kind === 'ramp')) {
       hold.sections = [flipped(lone)];
@@ -1154,6 +1322,16 @@ export class EditorSystem extends createSystem({}) {
     this.pulse(side, 0.5, 30);
   }
 
+  /** On a page without a headset: barriers along every edge, or none. */
+  private fenceAll(): void {
+    const { sections } = this.builder;
+    const made = fence(
+      sections,
+      sections.map((s) => ({ id: s.id, edge: LEFT | RIGHT })),
+    );
+    if (made) this.change(made.edit);
+  }
+
   private onKey(event: KeyboardEvent): void {
     if (!building.on || event.repeat || anyPanelShown()) return;
     if ((event.target as Element | null)?.closest?.('input, textarea, select')) return;
@@ -1167,6 +1345,7 @@ export class EditorSystem extends createSystem({}) {
       Enter: () => this.addQuick('right'),
       Backspace: () => this.ask('undo'),
       KeyC: () => this.ask('close'),
+      KeyB: () => this.fenceAll(),
     };
     if (!keys[event.code]) return;
     if (this.world.session) return;
@@ -1188,7 +1367,7 @@ export class EditorSystem extends createSystem({}) {
     mesh.visible = false;
     const sections = e.s === undefined ? null : unpacked(e.s);
     mesh.userData.holding = sections !== null;
-    if (sections) this.reshape(mesh, sections, Number(e.px) || 0, Number(e.pz) || 0);
+    if (sections) this.reshape(mesh, sections, Number(e.px) || 0, Number(e.pz) || 0, e.barrier === true);
   }
 
   private sendHeld(delta: number): void {
@@ -1268,7 +1447,7 @@ export class EditorSystem extends createSystem({}) {
     ctx.font = '600 21px sans-serif';
     for (const slot of RACK_SLOTS) {
       if (slot.side > 0) {
-        ctx.fillText(SECTIONS[slot.kind].label, ((slot.x - TABLE.x) / TABLE.width + 0.5) * canvas.width, 17, 118);
+        ctx.fillText(partLabel(slot.kind), ((slot.x - TABLE.x) / TABLE.width + 0.5) * canvas.width, 17, 112);
       }
     }
     const map = new CanvasTexture(canvas);
@@ -1318,7 +1497,15 @@ export class EditorSystem extends createSystem({}) {
       ends: () => this.ends.map((e) => ({ x: e.x, z: e.z, dir: e.dir, level: e.level })),
       held: (side: Side) => {
         const h = this.holds[side];
-        return h ? { count: h.sections.length, snaps: h.snaps, at: h.mesh.position.toArray(), ghost: h.ghost.visible } : null;
+        return (
+          h && {
+            count: h.sections.length,
+            snaps: h.snaps,
+            at: h.mesh.position.toArray(),
+            ghost: h.ghost.visible,
+            barrier: h.barrier && { id: h.barrier.id, edge: h.barrier.edge, all: h.barrier.all, on: h.barrier.change?.on ?? null },
+          }
+        );
       },
       remoteHeld: (side: Side) => {
         const { mesh } = this.remote[side];
@@ -1332,6 +1519,11 @@ export class EditorSystem extends createSystem({}) {
         if (!put) return false;
         const base = this.newId(put.length);
         return this.change({ take: this.builder.sections.map((s) => s.id), put: put.map((s, i) => ({ ...s, id: base + i })) });
+      },
+      /** Clip barriers on these edges (1 left, 2 right), or take them off if all are there. */
+      fence: (edges: { id: number; edge: number }[]) => {
+        const made = fence(this.builder.sections, edges);
+        return made !== null && this.change(made.edit);
       },
       /** Take sections by id out of the layout, as a hand would. */
       remove: (ids: number[]) => this.change({ take: ids, put: [] }),
