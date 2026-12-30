@@ -1,4 +1,4 @@
-import { CAR_MODELS, type CarModel } from './slot-car.js';
+import type { CarModel } from './slot-car.js';
 
 /**
  * Where each car's lamps are, for the light they throw at night
@@ -15,7 +15,7 @@ export interface Lamp {
 }
 
 export interface CarLamps {
-  /** The headlamps, both sides. A single-seater has none of its own. */
+  /** The headlamps, both sides. A single-seater has none, so it doesn't race at night. */
   readonly head: readonly Lamp[];
   readonly tail: readonly Lamp[];
 }
@@ -33,27 +33,8 @@ export const CAR_LAMPS: Record<CarModel, CarLamps> = {
   sixties: { head: pair(18.4, 14.1, -59.7), tail: pair(15, 12.4, 63.5) },
 };
 
-/** Lamps clipped on for the night where a car has none, so its driver can see and be seen. */
-const CLIPPED: Partial<Record<CarModel, Partial<CarLamps>>> = {
-  grandprix: { head: pair(6.5, 19.4, -45), tail: [{ x: 0, y: 0.0166, z: 0.051 }] },
-  formula: { head: pair(5.8, 17, -56) },
-};
-
-/** What has to be clipped to a car at night: its lamps' outer faces. */
-export function clippedLamps(model: CarModel): CarLamps {
-  const own = CAR_LAMPS[model];
-  const clipped = CLIPPED[model];
-  return { head: own.head.length > 0 ? [] : (clipped?.head ?? []), tail: own.tail.length > 0 ? [] : (clipped?.tail ?? []) };
-}
-
-/** The lamps a car races at night with. */
-export const NIGHT_LAMPS = Object.fromEntries(
-  CAR_MODELS.map((model) => {
-    const own = CAR_LAMPS[model];
-    const clipped = clippedLamps(model);
-    return [model, { head: own.head.length > 0 ? own.head : clipped.head, tail: own.tail.length > 0 ? own.tail : clipped.tail }];
-  }),
-) as unknown as Record<CarModel, CarLamps>;
+/** Whether a car can race at night: only by headlamps of its own. */
+export const racesAtNight = (model: CarModel): boolean => CAR_LAMPS[model].head.length > 0;
 
 /** Lamps older cars had were yellower than today's: linear red, green and blue. */
 export const HEADLAMP_WHITE = [0.86, 0.94, 1] as const;

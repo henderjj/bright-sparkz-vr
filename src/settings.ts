@@ -288,7 +288,7 @@ export const settings: Settings =
 
 if (typeof window !== 'undefined') (window as { __settings?: Settings }).__settings = settings;
 
-/** The car this player drives: the one they chose, or its opposite number in the style being raced. */
+/** The car this player drives: the one they chose, or what stands in for it in the style being raced, or at night. */
 export function myCar(): CarModel {
-  return carIn(settings.style, settings.car);
+  return carIn(settings.style, settings.car, settings.night);
 }

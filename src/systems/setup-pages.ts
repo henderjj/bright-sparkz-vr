@@ -33,7 +33,7 @@ import {
 } from '../setup.js';
 import { decodeLayout, encodeLayout } from '../sim/layout.js';
 import { lapTime } from '../sim/race.js';
-import { CAR_MODELS, type CarModel, MAGNETS, type MagnetKind, RACE_STYLES, STYLES } from '../sim/slot-car.js';
+import { CAR_MODELS, type CarModel, CARS, isOffered, MAGNETS, type MagnetKind, RACE_STYLES } from '../sim/slot-car.js';
 import { layReady, READY_TRACKS } from '../sim/tracks.js';
 import { DARK } from '../track-picture.js';
 import { building } from './build-state.js';
@@ -70,8 +70,8 @@ interface Card {
   choose: () => void;
 }
 
-/** Whether this car races in the style on the table. */
-const inStyle = (model: CarModel): boolean => (STYLES[settings.style] as readonly CarModel[]).includes(model);
+/** The style a car this player may pick belongs to, if they may: a friend has the host's style, and at night there are only cars with headlamps. */
+const styleOf = (model: CarModel) => (watching() ? [settings.style] : RACE_STYLES).find((style) => isOffered(model, style, settings.night));
 
 /** Whether the track has a lane changer that works by the button. */
 const hasButtons = () => course.sections.some((s) => s.kind === 'change' || s.kind === 'changeCurve');
@@ -167,11 +167,11 @@ export class SetupPages {
     on('setup-cards-on', () => this.turnPage(1));
     for (const model of CAR_MODELS) {
       on(`setup-car-${model}`, () => {
-        // Each style has its own cars: picking the car picks the style. A friend picks from the host's style.
-        if (watching() && !inStyle(model)) return;
-        const style = RACE_STYLES.find((s) => (STYLES[s] as readonly CarModel[]).includes(model));
+        // Each style has its own cars: picking the car picks the style.
+        const style = styleOf(model);
+        if (!style) return;
         setSetting('car', model);
-        if (style) setSetting('style', style);
+        setSetting('style', style);
       });
     }
     for (const [id, by] of [
@@ -204,7 +204,7 @@ export class SetupPages {
       rule(`setup-halves-${Number(on)}`, () => setSetting('halves', on));
       rule(`setup-laneButton-${Number(on)}`, () => setSetting('laneButton', on));
       rule(`setup-sameMagnet-${Number(on)}`, () => setSetting('sameMagnet', on));
-      rule(`setup-night-${Number(on)}`, () => setSetting('night', on));
+      rule(`setup-night-${Number(on)}`, () => this.pickNight(on));
     }
     on('setup-record-clear', () => clearRecord());
     on('setup-go', () => this.start());
@@ -334,7 +334,10 @@ export class SetupPages {
     if (this.asking) return `${friend} keeps the table. You can come back with the code ${lobbyControls.room}.`;
     const racing = raceInfo.phase === 'lights' || raceInfo.phase === 'racing';
     if (design) return designSummary(this.designStage, course.name, racing, friend, draft);
-    const race = raceSummary(settings, course.name, myCar(), friend);
+    const race =
+      settings.night && this.stage === 'car'
+        ? 'Only cars with headlamps race at night.'
+        : raceSummary(settings, course.name, myCar(), friend);
     return role === 'guest' ? `${friend} starts it. ${race}` : race;
   }
 
@@ -493,9 +496,9 @@ export class SetupPages {
     }));
   }
 
-  /** The cars this player may pick: a friend's are those of the host's style. */
+  /** The cars this player may pick. */
   private carChoices(): CarModel[] {
-    return watching() ? CAR_MODELS.filter(inStyle) : CAR_MODELS;
+    return CAR_MODELS.filter((model) => styleOf(model) !== undefined);
   }
 
   private carsOnPage(): CarModel[] {
@@ -557,6 +560,15 @@ export class SetupPages {
 
   private dressCars(): void {
     this.cars.wear(PLAYER_COLORS[lobbyControls.color % PLAYER_COLORS.length], settings.number);
+  }
+
+  /** Day or night; at night a car without headlamps gives way to one that has them, and the line below says so. */
+  private pickNight(night: boolean): void {
+    const was = myCar();
+    setSetting('night', night);
+    const now = myCar();
+    if (night && now !== was)
+      this.say(`The ${CARS[was].name.toLowerCase()} has no headlamps. Tonight you drive the ${CARS[now].name.toLowerCase()}.`);
   }
 
   private pickMode(mode: SetupMode): void {

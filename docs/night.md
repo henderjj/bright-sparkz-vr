@@ -13,7 +13,7 @@ Pick **Day** or **Night** at the top right of the rules on the set-up screen ([s
 | What they light | The road with its rails and kerbs, the table beside it, banking and bridges, the gantry, the lip of the table, and the car in front |
 | Tail lamps | Red, with a glow on the road behind. They are 2.6 times as bright while the trigger is let go at speed, as a slot car's motor is its brake |
 | A car in the hand, or off the track | Its lamps stay on and shine where it points, so you can find it, and look for things with it |
-| A car with no lamps | The two single-seaters have two small spotlights clipped to the nose, only at night, and the sixties one a red lamp at its tail too (the open-wheeler has its rain lamp) |
+| A car without headlamps | Doesn't race at night: that is the two single-seaters. The set-up screen offers only the other five, and whoever had chosen one drives the hypercar, or the sixties coupe in the traditional style, until it is day again |
 | The other car | The same, from what is already known about it. Nothing new is sent but the choice itself, with the rest of the host's rules |
 
 ## How it is lit
@@ -26,7 +26,7 @@ The house limit is one directional light and one ambient, and the number of ligh
 - **Lamp faces** glow by themselves. They are the parts of a car model painted `LAMP` or `TAIL_LAMP`, so use those two colours for nothing else.
 - **The haze round each lamp** is a small ball, brightest where you look through the most of it: the same thing to both eyes, not a flat picture turned to face you. All of them are one draw call.
 
-`src/sim/car-lamps.ts` has where each car's lamps are, the clipped-on ones, the brake lamps and the dusk. A new car needs an entry in `CAR_LAMPS`; `test/car-lamps.test.ts` checks that it matches the model. A new material that the lamps should light goes through `litByCars`. `src/systems/night-system.ts` runs it all, and the test hook is `window.__night`. `?night=1` in the address starts at night.
+`src/sim/car-lamps.ts` has where each car's lamps are, which cars race at night, the brake lamps and the dusk. A new car needs an entry in `CAR_LAMPS`, and one without headlamps a stand-in in `AT_NIGHT` (`src/sim/slot-car.ts`); `test/car-lamps.test.ts` checks that it matches the model. A new material that the lamps should light goes through `litByCars`. `src/systems/night-system.ts` runs it all, and the test hook is `window.__night`. `?night=1` in the address starts at night.
 
 ## Headset check
 
@@ -36,5 +36,5 @@ The house limit is one directional light and one ambient, and the number of ligh
 4. Let go of the trigger before a bend. The tail lamps should brighten.
 5. Bend down and look at a car from in front and from behind, sitting and standing. The haze round its lamps should look like light and not like a ball, with nothing that pulls at your eyes.
 6. Knock the car off, pick it up and point it about. Its lamps should light what it points at.
-7. Race once with the open-wheeler, and once in the traditional style with the grand prix car, and look at the lamps clipped to them.
+7. By day choose the open-wheeler, then pick **Night**. The line at the bottom should say which car you drive instead, and the Car page should offer five cars. Pick **Day**, and the open-wheeler should be back.
 8. With a friend, change it to **Day** and back from the host's side. It should change for both of you.

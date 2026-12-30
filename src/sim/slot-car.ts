@@ -1,3 +1,4 @@
+import { racesAtNight } from './car-lamps.js';
 import { createTrackPoint, type Path, type Track, type TrackPoint } from './track.js';
 
 /**
@@ -152,10 +153,17 @@ const OPPOSITE: Record<CarModel, CarModel> = {
   sixties: 'gt',
 };
 
-/** The car a player who chose `model` drives in `style`: that one, or its opposite number if it belongs to the other. */
-export function carIn(style: RaceStyle, model: CarModel): CarModel {
-  const cars: readonly CarModel[] = STYLES[style];
-  return cars.includes(model) ? model : OPPOSITE[model];
+/** What a car without headlamps gives way to at night, in its own style. */
+const AT_NIGHT: Partial<Record<CarModel, CarModel>> = { formula: 'hypercar', grandprix: 'sixties' };
+
+/** Whether `model` can be raced in `style`, and by `night` if that is when it is. */
+export const isOffered = (model: CarModel, style: RaceStyle, night: boolean): boolean =>
+  (STYLES[style] as readonly CarModel[]).includes(model) && (!night || racesAtNight(model));
+
+/** The car a player who chose `model` drives in `style`: that one, its opposite number if it belongs to the other, or one with headlamps at `night`. */
+export function carIn(style: RaceStyle, model: CarModel, night = false): CarModel {
+  const car = isOffered(model, style, false) ? model : OPPOSITE[model];
+  return night ? (AT_NIGHT[car] ?? car) : car;
 }
 
 /** The magnet clipped under the car. Downforce in kg of extra weight, as slot racers measure it. */

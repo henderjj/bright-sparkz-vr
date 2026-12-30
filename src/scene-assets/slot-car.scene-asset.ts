@@ -12,7 +12,6 @@ import {
   RingGeometry,
   SphereGeometry,
 } from '@iwsdk/core';
-import { clippedLamps } from '../sim/car-lamps.js';
 import { type CarModel, CARS, type MagnetKind } from '../sim/slot-car.js';
 import { litByCars } from './car-light.js';
 import { beam, mergeParts, type Part, shade } from './lowpoly.js';
@@ -403,8 +402,6 @@ export interface CarLook {
   /** Race number, 1 to 99. */
   number: number;
   magnet: MagnetKind;
-  /** Lamps are clipped on if it has none of its own. */
-  night?: boolean;
 }
 
 /** Paint stands this far proud of the bodywork, mm: enough not to flicker, too little to see. */
@@ -646,22 +643,7 @@ const gearOf = (model: CarModel) => (model === 'grandprix' ? CIGAR : model === '
 /** The magnet's two halves: how wide each is, and how far along. Narrow under a single-seater. */
 const MAGNET_AT: Partial<Record<CarModel, readonly [number, number]>> = { grandprix: [6, 16], formula: [6, 38] };
 
-/** Lamps for a car that has none, clipped on for the night: each a small dark pod with its face proud of it. */
-function clipLamps(box: Box, model: CarModel): void {
-  const { head, tail } = clippedLamps(model);
-  for (const { x, y, z } of head) {
-    const at = [x / mm, y / mm, z / mm] as const;
-    box([6.4, 6.4, 7], [at[0], at[1], at[2] + 4.1], CARBON);
-    box([5, 5, 1.6], [at[0], at[1], at[2] + 0.8], LAMP);
-  }
-  for (const { x, y, z } of tail) {
-    const at = [x / mm, y / mm, z / mm] as const;
-    box([6.4, 4.4, 5], [at[0], at[1], at[2] - 3.1], CARBON);
-    box([5, 3, 1.6], [at[0], at[1], at[2] - 0.8], TAIL_LAMP);
-  }
-}
-
-function carParts({ model, paint, number, magnet, night }: CarLook): Part[] {
+function carParts({ model, paint, number, magnet }: CarLook): Part[] {
   const parts =
     model === 'grandprix'
       ? cigarParts(paint, number)
@@ -692,7 +674,6 @@ function carParts({ model, paint, number, magnet, night }: CarLook): Part[] {
     const [wide, along] = MAGNET_AT[model] ?? [11, 22];
     for (const side of [-1, 1]) box([wide, 1.6, long], [(side * wide) / 2, 2.6, along], side > 0 ? 0xc8322a : 0x9aa3ad);
   }
-  if (night) clipLamps(box, model);
   // The guide under the nose that runs in the slot, with the pickup braids beside it.
   parts.push({ geometry: new BoxGeometry(0.0024, 0.009, 0.012), color: CARBON, position: [0, -0.0015, -pin] });
   for (const side of [-1, 1]) {

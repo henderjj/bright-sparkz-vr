@@ -28,7 +28,7 @@ John chose this layout, "Garage", from four on 29 December 2026. One panel, alwa
 | Slot | On the stage |
 | --- | --- |
 | Track | Its plan, name, length and what it is like; cards for the six ready-made tracks, or for the player's own ([saved-tracks.md](saved-tracks.md)), with arrows when there are more than six. **Save it** if it is your own and not kept yet |
-| Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the seven cars, four to a page with arrows, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
+| Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the seven cars, or at night the five with headlamps, four to a page with arrows, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Rules | Only the rows the game has. Race: Opponent (None, Easy, Medium, Hard), Laps, Lanes (with an even number of laps, as two halves need one), Lane button (on a track that has lane changers worked by it). Time trial: the record, and **Forget it**. Practice: Opponent |
 
 **Day** and **Night** are at the top right of the rules for every way to play, and the room lights go down as you pick ([night.md](night.md)).

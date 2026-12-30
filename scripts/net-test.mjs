@@ -1044,7 +1044,10 @@ async function raceChecks(host, guest) {
     window.__startScreen.click('setup-sameMagnet-0');
   });
 
-  // Night falls on both pages when the host picks it, and day comes back.
+  // Night falls on both pages when the host picks it, and day comes back. A car without headlamps sits it out.
+  await guest.page.evaluate(() => window.__startScreen.click('setup-car-formula'));
+  const both = (cars) => waitFor(cars, async () => (await models()).every((m) => m.join() === cars), 20000).catch(() => false);
+  const byDay = await both('hypercar,formula');
   const dark = () =>
     Promise.all([host, guest].map((n) => n.page.evaluate(() => ({ dark: window.__night.dark, lamps: window.__night.lamps }))));
   await host.page.evaluate(() => window.__startScreen.click('setup-night-1'));
@@ -1056,12 +1059,20 @@ async function raceChecks(host, guest) {
     },
     20000,
   ).catch(dark);
+  const swapped = await both('hypercar,hypercar');
   await host.page.evaluate(() => window.__startScreen.click('setup-night-0'));
+  const restored = await both('hypercar,formula');
+  await guest.page.evaluate(() => window.__startScreen.click('setup-car-hypercar'));
   const day = await waitFor('day on both pages', async () => (await dark()).every((s) => s.dark === 0), 20000).catch(() => false);
   check(
     'Night, picked by the host, falls on both pages with both cars lit, and Day ends it',
     day && night.every((s) => s.dark === 1 && s.lamps.every((l) => l.head > 0 && l.tail > 0)),
     `${JSON.stringify(night)}, ${day ? 'day again' : 'still dark'}`,
+  );
+  check(
+    'A car without headlamps gives way to one with them at night on both pages, and is back by day',
+    byDay && swapped && restored,
+    JSON.stringify({ byDay, swapped, restored }),
   );
 
   // A race of two laps, set up by the host from the menu, with nothing on the screen that is only for playing alone.

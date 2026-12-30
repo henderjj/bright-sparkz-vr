@@ -581,7 +581,7 @@ export class SlotCarSystem extends createSystem({}) {
     for (const c of this.cars) {
       const own = c.id === this.me;
       let index = own ? mine : theirs;
-      let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar);
+      let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar, settings.night);
       let number = own ? settings.number : playerLook.opponentNumber;
       if (this.isComputer(c.id)) {
         index = mine + 1;
@@ -593,14 +593,11 @@ export class SlotCarSystem extends createSystem({}) {
       const paint = PLAYER_COLORS[index % PLAYER_COLORS.length];
       const { magnet } = c.car;
       const { look } = c;
-      const { night } = settings;
-      if (look.paint === paint && look.model === model && look.number === number && look.magnet === magnet && look.night === night)
-        continue;
+      if (look.paint === paint && look.model === model && look.number === number && look.magnet === magnet) continue;
       look.paint = c.paint = paint;
       look.model = model;
       look.number = number;
       look.magnet = magnet;
-      look.night = night;
       this.shape(c);
       (c.ring.material as MeshBasicMaterial).color.setHex(paint);
       if (own) this.ghost.geometry.copy(carGeometry(look));

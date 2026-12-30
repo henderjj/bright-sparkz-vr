@@ -11,7 +11,7 @@ import {
 import { carLight, createLampGlows } from '../scene-assets/car-light.js';
 import { lampLight } from '../scene-assets/race-room.scene-asset.js';
 import { settings } from '../settings.js';
-import { HEADLAMP_WARM, HEADLAMP_WHITE, type Lamp, NIGHT_LAMPS, nightfall, TAIL_RED, tailGlow } from '../sim/car-lamps.js';
+import { CAR_LAMPS, HEADLAMP_WARM, HEADLAMP_WHITE, type Lamp, nightfall, TAIL_RED, tailGlow } from '../sim/car-lamps.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { MAX_CARS } from '../sim/race.js';
 import { type CarModel, STYLES } from '../sim/slot-car.js';
@@ -142,7 +142,7 @@ export class NightSystem extends createSystem({}) {
       const tail = this.tail[id];
       power.set(on, on * tail, view.place === 'slot' ? DOWN : ALL_THE_WAY, 0);
       const { model } = view.look;
-      const lamps = NIGHT_LAMPS[model];
+      const lamps = CAR_LAMPS[model];
       const tint = WARM.includes(model) ? HEADLAMP_WARM : HEADLAMP_WHITE;
       carLight.tint.value[id].setRGB(tint[0], tint[1], tint[2]);
       // The mesh's origin is the middle of the car; the lamps are measured from the road under it.
