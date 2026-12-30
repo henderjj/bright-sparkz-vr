@@ -323,6 +323,29 @@
     color: #ffffff;
   }
 
+  .car-cards {
+    flex-direction: row;
+    gap: 6px;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+  }
+
+  .car-card {
+    padding-right: 0px;
+    padding-left: 0px;
+  }
+
+  .car-card-picture {
+    width: 76px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+
+  .car-card-name {
+    width: 76px;
+  }
+
   .turn {
     width: 40px;
     flex-shrink: 0;
@@ -333,6 +356,10 @@
     font-weight: 700;
     color: #ffffff;
     cursor: pointer;
+  }
+
+  .car-turn {
+    width: 34px;
   }
 
   .choices {
@@ -445,7 +472,7 @@
 
   .fit {
     flex-direction: column;
-    width: 246px;
+    width: 236px;
     flex-shrink: 0;
     gap: 8px;
     justify-content: center;
@@ -773,21 +800,37 @@
           </div>
         </div>
         <div class="strip">
-          <div id="setup-car-hypercar" class="card">
-            <div id="setup-car-hypercar-picture" class="card-picture"></div>
-            <div class="card-name">Hypercar</div>
-          </div>
-          <div id="setup-car-eighties" class="card">
-            <div id="setup-car-eighties-picture" class="card-picture"></div>
-            <div class="card-name">Eighties</div>
-          </div>
-          <div id="setup-car-grandprix" class="card">
-            <div id="setup-car-grandprix-picture" class="card-picture"></div>
-            <div class="card-name">Grand prix</div>
-          </div>
-          <div id="setup-car-sixties" class="card">
-            <div id="setup-car-sixties-picture" class="card-picture"></div>
-            <div class="card-name">Coupe</div>
+          <div class="car-cards">
+            <div id="setup-cars-back" class="turn car-turn">&lt;</div>
+            <div id="setup-car-hypercar" class="card car-card">
+              <div id="setup-car-hypercar-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Hypercar</div>
+            </div>
+            <div id="setup-car-eighties" class="card car-card">
+              <div id="setup-car-eighties-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Eighties</div>
+            </div>
+            <div id="setup-car-gt" class="card car-card">
+              <div id="setup-car-gt-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">GT car</div>
+            </div>
+            <div id="setup-car-rally" class="card car-card">
+              <div id="setup-car-rally-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Rally</div>
+            </div>
+            <div id="setup-car-formula" class="card car-card" style="display: none">
+              <div id="setup-car-formula-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Open-wheel</div>
+            </div>
+            <div id="setup-car-grandprix" class="card car-card" style="display: none">
+              <div id="setup-car-grandprix-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Grand prix</div>
+            </div>
+            <div id="setup-car-sixties" class="card car-card" style="display: none">
+              <div id="setup-car-sixties-picture" class="car-card-picture"></div>
+              <div class="card-name car-card-name">Coupe</div>
+            </div>
+            <div id="setup-cars-on" class="turn car-turn">&gt;</div>
           </div>
           <div class="fit">
             <div class="number">

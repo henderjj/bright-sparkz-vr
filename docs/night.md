@@ -13,7 +13,7 @@ Pick **Day** or **Night** at the top right of the rules on the set-up screen ([s
 | What they light | The road with its rails and kerbs, the table beside it, banking and bridges, the gantry, the lip of the table, and the car in front |
 | Tail lamps | Red, with a glow on the road behind. They are 2.6 times as bright while the trigger is let go at speed, as a slot car's motor is its brake |
 | A car in the hand, or off the track | Its lamps stay on and shine where it points, so you can find it, and look for things with it |
-| A car with no lamps | The sixties grand prix car has two small spotlights clipped to its nose and a red lamp at its tail, only at night |
+| A car with no lamps | The two single-seaters have two small spotlights clipped to the nose, only at night, and the sixties one a red lamp at its tail too (the open-wheeler has its rain lamp) |
 | The other car | The same, from what is already known about it. Nothing new is sent but the choice itself, with the rest of the host's rules |
 
 ## How it is lit
@@ -36,5 +36,5 @@ The house limit is one directional light and one ambient, and the number of ligh
 4. Let go of the trigger before a bend. The tail lamps should brighten.
 5. Bend down and look at a car from in front and from behind, sitting and standing. The haze round its lamps should look like light and not like a ball, with nothing that pulls at your eyes.
 6. Knock the car off, pick it up and point it about. Its lamps should light what it points at.
-7. Race once in the traditional style with the grand prix car, and look at the lamps clipped to it.
+7. Race once with the open-wheeler, and once in the traditional style with the grand prix car, and look at the lamps clipped to them.
 8. With a friend, change it to **Day** and back from the host's side. It should change for both of you.

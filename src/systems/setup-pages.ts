@@ -6,7 +6,9 @@ import { PLAYER_COLORS } from '../scene-assets/avatar.scene-asset.js';
 import { myCar, settings } from '../settings.js';
 import {
   CAR_ABOUT,
+  CAR_CARDS,
   carBars,
+  carPageOf,
   cardPage,
   DESIGN_STAGES,
   designSummary,
@@ -90,6 +92,8 @@ export class SetupPages {
   private designStage: DesignStage = 'new';
   private list: List = 'ready';
   private page = 0;
+  /** The page of the car cards. */
+  private carPage = 0;
   private cards: Card[] = [];
   private shown = false;
   /** Leave this game, or Delete, has been pressed once, and asks to be sure. */
@@ -152,6 +156,7 @@ export class SetupPages {
     for (const stage of RACE_STAGES) {
       on(`setup-tab-${stage}`, () => {
         this.raceStage = stage;
+        this.carPage = carPageOf(this.carChoices(), myCar());
         this.render();
       });
     }
@@ -167,6 +172,15 @@ export class SetupPages {
         const style = RACE_STYLES.find((s) => (STYLES[s] as readonly CarModel[]).includes(model));
         setSetting('car', model);
         if (style) setSetting('style', style);
+      });
+    }
+    for (const [id, by] of [
+      ['back', -1],
+      ['on', 1],
+    ] as const) {
+      on(`setup-cars-${id}`, () => {
+        this.carPage += by;
+        this.render();
       });
     }
     PLAYER_COLORS.forEach((color, i) => {
@@ -241,6 +255,7 @@ export class SetupPages {
     }
     this.mode = design ? 'design' : settings.mode;
     this.raceStage = watching() ? 'car' : 'track';
+    this.carPage = carPageOf(this.carChoices(), myCar());
     this.designStage = draftCode() ? 'draft' : 'new';
     this.listFor(course.ready < 0 ? 'mine' : 'ready');
   }
@@ -306,7 +321,8 @@ export class SetupPages {
     this.dressCars();
     this.railCar.show(design ? '' : 'setup-tab-car-picture', car);
     this.turning.show(stage === 'car' ? 'setup-car-picture' : '', car);
-    for (const model of CAR_MODELS) this.cardCars[model].show(stage === 'car' ? `setup-car-${model}-picture` : '', model);
+    const cards = stage === 'car' ? this.carsOnPage() : [];
+    for (const model of CAR_MODELS) this.cardCars[model].show(cards.includes(model) ? `setup-car-${model}-picture` : '', model);
 
     ui.setText('setup-summary', this.note || this.summary(design, role, friend, draft !== ''));
     ui.setText('setup-go', goLabel(this.mode, role));
@@ -477,6 +493,18 @@ export class SetupPages {
     }));
   }
 
+  /** The cars this player may pick: a friend's are those of the host's style. */
+  private carChoices(): CarModel[] {
+    return watching() ? CAR_MODELS.filter(inStyle) : CAR_MODELS;
+  }
+
+  private carsOnPage(): CarModel[] {
+    const all = this.carChoices();
+    const { page, from, size } = cardPage(all.length, this.carPage, CAR_CARDS, CAR_CARDS);
+    this.carPage = page;
+    return all.slice(from, from + size);
+  }
+
   private renderCar(car: CarModel): void {
     const { ui, choices } = this;
     ui.setText('setup-car-name', carName(car));
@@ -485,10 +513,14 @@ export class SetupPages {
     for (const key of ['grip', 'pull', 'speed'] as const) {
       ui.asset.getElementById(`setup-bar-${key}`)?.setProperties({ width: Math.round(BAR * bars[key]) });
     }
+    const cards = this.carsOnPage();
     for (const model of CAR_MODELS) {
       choices.ring(`setup-car-${model}`, model === car);
-      ui.show(`setup-car-${model}`, !watching() || inStyle(model));
+      ui.show(`setup-car-${model}`, cards.includes(model));
     }
+    const more = this.carChoices().length > CAR_CARDS;
+    ui.show('setup-cars-back', more);
+    ui.show('setup-cars-on', more);
     PLAYER_COLORS.forEach((_, i) => choices.ring(`setup-colour-${i}-dot`, i === lobbyControls.color));
     ui.setText('setup-number', String(settings.number));
     for (const kind of Object.keys(MAGNETS) as MagnetKind[]) choices.fill(`setup-magnet-${kind}`, kind === settings.magnet);
@@ -584,6 +616,9 @@ export class SetupPages {
 const SHORT: Record<CarModel, string> = {
   hypercar: 'Hypercar',
   eighties: 'Eighties prototype',
+  gt: 'GT car',
+  rally: 'Rally car',
+  formula: 'Open-wheeler',
   grandprix: 'Grand prix car',
   sixties: 'Sixties coupe',
 };

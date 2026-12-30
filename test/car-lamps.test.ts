@@ -20,6 +20,11 @@ function glowing(model: (typeof CAR_MODELS)[number], night: boolean): Vector3[] 
   return out;
 }
 
+/** Lamps that glow and light nothing: the rally car's extra row, whose beam is its headlamps'. Middles of their faces, m. */
+const EXTRA: Partial<Record<(typeof CAR_MODELS)[number], Vector3[]>> = {
+  rally: [-11.4, -3.9, 3.9, 11.4].map((x) => new Vector3(x / 1000, 0.0154, -0.0665)),
+};
+
 describe('lamps for night racing', () => {
   it.each(CAR_MODELS)('has the lamps of the %s on the faces that glow, and no face without one', (model) => {
     const { head, tail } = NIGHT_LAMPS[model];
@@ -30,7 +35,8 @@ describe('lamps for night racing', () => {
     const faces = glowing(model, true);
     const lamps = [...head, ...tail].map((l) => new Vector3(l.x, l.y, l.z));
     for (const lamp of lamps) expect(Math.min(...faces.map((f) => f.distanceTo(lamp)))).toBeLessThan(0.003);
-    for (const face of faces) expect(Math.min(...lamps.map((l) => l.distanceTo(face)))).toBeLessThan(0.0085);
+    const known = [...lamps, ...(EXTRA[model] ?? [])];
+    for (const face of faces) expect(Math.min(...known.map((l) => l.distanceTo(face)))).toBeLessThan(0.0085);
     // Head to the nose, tail to the tail, and the same on both sides.
     for (const l of head) expect(l.z).toBeLessThan(0);
     for (const l of tail) expect(l.z).toBeGreaterThan(0);

@@ -1,36 +1,42 @@
 import { CAR_MODELS, type CarModel } from './slot-car.js';
 
 /**
- * Where each car's lamps are (docs/night.md), m in the car's own frame: its
- * origin is the middle of the body on the track's surface, nose towards -Z.
- * A point is the middle of a lamp's outer face. Both sides are listed.
+ * Where each car's lamps are, for the light they throw at night
+ * (docs/night.md). Metres in
+ * the car's own frame: from the middle of the body on the track's surface,
+ * nose towards -Z. Each is the middle of a lamp's outer face, as modelled in
+ * src/scene-assets/slot-car.scene-asset.ts (test/car-body.test.ts checks
+ * they agree).
  */
 export interface Lamp {
-  x: number;
-  y: number;
-  z: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
 }
 
 export interface CarLamps {
-  head: readonly Lamp[];
-  tail: readonly Lamp[];
+  /** The headlamps, both sides. A single-seater has none of its own. */
+  readonly head: readonly Lamp[];
+  readonly tail: readonly Lamp[];
 }
 
-/** A pair of lamps `x` either side of the middle, or one in the middle; mm. */
-const pair = (x: number, y: number, z: number): Lamp[] =>
-  (x === 0 ? [0] : [-x, x]).map((side) => ({ x: side / 1000, y: y / 1000, z: z / 1000 }));
+/** One on each side, from mm. */
+const pair = (x: number, y: number, z: number): Lamp[] => [-1, 1].map((side) => ({ x: (side * x) / 1000, y: y / 1000, z: z / 1000 }));
 
-/** The lamps each car has in real life. Grand prix cars have none. */
 export const CAR_LAMPS: Record<CarModel, CarLamps> = {
   hypercar: { head: pair(24, 17.2, -72.1), tail: pair(22, 14.5, 78.8) },
   eighties: { head: pair(21.5, 13.7, -70.6), tail: pair(19, 9.5, 78.8) },
-  sixties: { head: pair(17.9, 14.1, -59.7), tail: pair(15, 12.4, 63.5) },
+  gt: { head: pair(22.8, 14.5, -69.5), tail: pair(18.5, 18.5, 72.2) },
+  rally: { head: pair(19.8, 15.9, -63.8), tail: pair(21.5, 19.5, 66.7) },
+  formula: { head: [], tail: [{ x: 0, y: 0.0095, z: 0.0797 }] },
   grandprix: { head: [], tail: [] },
+  sixties: { head: pair(18.4, 14.1, -59.7), tail: pair(15, 12.4, 63.5) },
 };
 
 /** Lamps clipped on for the night where a car has none, so its driver can see and be seen. */
 const CLIPPED: Partial<Record<CarModel, Partial<CarLamps>>> = {
-  grandprix: { head: pair(6.5, 19.4, -45), tail: pair(0, 16.6, 51) },
+  grandprix: { head: pair(6.5, 19.4, -45), tail: [{ x: 0, y: 0.0166, z: 0.051 }] },
+  formula: { head: pair(5.8, 17, -56) },
 };
 
 /** What has to be clipped to a car at night: its lamps' outer faces. */

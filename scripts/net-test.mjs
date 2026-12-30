@@ -1008,7 +1008,7 @@ async function raceChecks(host, guest) {
   await guest.page.evaluate(() => {
     const m = window.__startScreen;
     m.click('setup-car-sixties');
-    m.click('setup-car-eighties');
+    m.click('setup-car-formula');
     m.click('setup-number-ten');
     m.click('setup-magnet-none');
   });
@@ -1025,13 +1025,13 @@ async function raceChecks(host, guest) {
         }),
       ),
     );
-  await waitFor('the same car', async () => (await looks()).every((c) => c.model === 'eighties' && c.magnet === 'strong'), 5000).catch(
+  await waitFor('the same car', async () => (await looks()).every((c) => c.model === 'formula' && c.magnet === 'strong'), 5000).catch(
     () => null,
   );
   const [hC, gC] = await looks();
   check(
     "The guest's car, number and the host's magnet show on both pages",
-    [hC, gC].every((c) => c.model === 'eighties' && c.number === 17 && c.magnet === 'strong'),
+    [hC, gC].every((c) => c.model === 'formula' && c.number === 17 && c.magnet === 'strong'),
     `host ${JSON.stringify(hC)}, guest ${JSON.stringify(gC)}`,
   );
   await guest.page.evaluate(() => {
