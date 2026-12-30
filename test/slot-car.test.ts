@@ -279,6 +279,29 @@ describe('hills, banks and lane changes', () => {
     for (const [speed, designed] of table) expect(Math.abs(speed - designed)).toBeLessThan(0.07);
   });
 
+  it('a 30 degree bank is faster still, in every car', () => {
+    for (const spec of Object.values(CARS)) {
+      const at = (degrees: number) => cornerSpeed(RADIUS.R3, spec, 'none', (degrees * Math.PI) / 180);
+      expect(at(30)).toBeGreaterThan(at(10) * 1.2);
+    }
+  });
+
+  it('every car can creep round a 30 degree bank without its tail sliding down', () => {
+    for (const spec of Object.values(CARS)) {
+      for (const lane of [0, 1]) {
+        const track = loop(['start', ...Array<string>(4).fill('r2:LB'), 'straight', ...Array<string>(4).fill('r2:LB')]);
+        const car = new SlotCar(track.lanes[lane], spec);
+        car.magnet = 'none';
+        car.place(track.lanes[lane], 0);
+        for (let i = 0; i < 90 * 12; i++) {
+          expect(car.update(1 / 90, Math.max(0, 0.9 / spec.topSpeed + 0.06 + (0.9 - car.speed)))).toBe(true);
+          expect(Math.abs(car.slide)).toBeLessThan(0.2);
+        }
+        expect(car.speed).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
   it('a banked bend holds a speed that throws the car off a flat one', () => {
     const words = (b: string) => ['start', ...Array<string>(4).fill(`r3:L${b}`), 'straight', ...Array<string>(4).fill(`r3:L${b}`)];
     const survives = (b: string) => {
@@ -291,6 +314,7 @@ describe('hills, banks and lane changes', () => {
     };
     expect(survives('')).toBe(false);
     expect(survives('b')).toBe(true);
+    expect(survives('B')).toBe(true);
   });
 
   it('slows up a ramp, gains going down, and stays parked on one', () => {

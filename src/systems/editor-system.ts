@@ -52,6 +52,7 @@ import {
   moved,
   nearestSection,
   newSection,
+  nextBank,
   offered,
   packed,
   QUICK,
@@ -64,6 +65,7 @@ import { type Closing, closing, closingNow, settled } from '../sim/close-loop.js
 import {
   attach,
   canBank,
+  chainsOf,
   decodeLayout,
   encodeLayout,
   type End,
@@ -79,7 +81,7 @@ import {
 import { frameDelta } from '../sim/frame-clock.js';
 import { TABLE } from '../sim/play-area.js';
 import { AIM, aimScore, KEEP_NEAR, offRay, sideways } from '../sim/pointing.js';
-import { TRACK_THICKNESS } from '../sim/track.js';
+import { bankLift, Track, TRACK_THICKNESS } from '../sim/track.js';
 import { keepDraft, savedTracks, trackWithCode } from '../saved-tracks.js';
 import { building } from './build-state.js';
 import { grip, handUse } from './grip-system.js';
@@ -282,6 +284,8 @@ export class EditorSystem extends createSystem({}) {
   private hand = new Vector3();
   private turn = new Quaternion();
   private inverse = new Quaternion();
+  /** The roads with a steep bend, which stand up into the way of a beam. */
+  private steepRoads: Track[] = [];
   private from = new Vector3();
   private along = new Vector3();
   private to = new Vector3();
@@ -593,6 +597,11 @@ export class EditorSystem extends createSystem({}) {
     this.tracks?.show(sections);
     this.ends = openEnds(sections).slice(0, MAX_ENDS);
     this.end = Math.min(this.end, this.ends.length - 1);
+    this.steepRoads = sections.some((s) => s.bank === 2)
+      ? chainsOf(sections)
+          .filter((c) => c.runs.some((r) => r.bank === 2))
+          .map((c) => new Track(c.runs, c.closed))
+      : [];
     const m = new Matrix4();
     this.ends.forEach((end, i) => {
       const yaw = end.dir * sixteenth;
@@ -810,7 +819,7 @@ export class EditorSystem extends createSystem({}) {
       snaps: false,
       at: new Vector3(Infinity, 0, 0),
       title: barrier ? partLabel('barrier') : sections.length === 1 ? SECTIONS[sections[0].kind].label : `${sections.length} sections`,
-      tip: `${this.turningTip(sections)}\nLet go off the table: put it away`,
+      tip: this.heldTip(sections),
       shownFor: 0,
       barrier,
     };
@@ -829,11 +838,15 @@ export class EditorSystem extends createSystem({}) {
     this.pulse(side, 0.4, 30);
   }
 
+  private heldTip(sections: readonly Section[]): string {
+    return `${this.turningTip(sections)}\nLet go off the table: put it away`;
+  }
+
   private turningTip(sections: readonly Section[]): string {
     const [{ kind }] = sections;
     if (sections.length > 1) return 'Stick left or right: turn them';
     if (kind === 'ramp') return 'Stick left or right: tip it over';
-    if (canBank(kind)) return 'Stick: flip it. Trigger: bank it';
+    if (canBank(kind)) return `Stick: flip it. Trigger: ${['bank it 10°', 'bank it 30°', 'lay it flat'][sections[0].bank]}`;
     return isBend(kind) ? 'Stick left or right: flip it' : 'Stick left or right: turn it';
   }
 
@@ -903,10 +916,26 @@ export class EditorSystem extends createSystem({}) {
       ray.getWorldPosition(from);
       ray.getWorldQuaternion(this.turn);
       along.set(0, 0, -1).applyQuaternion(this.turn);
+      const top = TABLE.height + TRACK_THICKNESS;
+      let steep = Number.POSITIVE_INFINITY;
+      for (const road of this.steepRoads) {
+        steep = Math.min(steep, road.meetsSteep(from.x, from.y - top, from.z, along.x, along.y, along.z));
+      }
       // The highest road the beam comes to first, then the table.
       for (let level = MAX_LEVEL; level >= 0 && !found && along.y < -0.05; level--) {
-        const t = (TABLE.height + TRACK_THICKNESS + level * LEVEL - from.y) / along.y;
+        const t = (top + level * LEVEL - from.y) / along.y;
         if (t <= 0) continue;
+        if (steep > 0 && steep <= t) {
+          b.point.copy(along).multiplyScalar(steep).add(from);
+          b.hits = true;
+          found = nearestSection(
+            sections.filter((s) => s.bank === 2),
+            b.point.x,
+            b.point.z,
+            BARRIER_REACH,
+          );
+          break;
+        }
         b.point.copy(along).multiplyScalar(t).add(from);
         b.hits = Math.abs(b.point.x - TABLE.x) < TABLE.width / 2 && Math.abs(b.point.z - TABLE.z) < TABLE.depth / 2;
         // On a ramp the road is between two levels.
@@ -1017,7 +1046,9 @@ export class EditorSystem extends createSystem({}) {
       return;
     }
     if (along.y > -0.05) return;
-    const t = (TABLE.height + TRACK_THICKNESS - from.y) / along.y;
+    const top = TABLE.height + TRACK_THICKNESS;
+    let t = (top - from.y) / along.y;
+    for (const road of this.steepRoads) t = Math.min(t, road.meetsSteep(from.x, from.y - top, from.z, along.x, along.y, along.z));
     if (t <= 0) return;
     p.at.copy(along).multiplyScalar(t).add(from);
     if (Math.abs(p.at.x - TABLE.x) > TABLE.width / 2 || Math.abs(p.at.z - TABLE.z) > TABLE.depth / 2) return;
@@ -1157,11 +1188,11 @@ export class EditorSystem extends createSystem({}) {
       p.labelAt.set(x, TABLE.height + (section.level + section.rise / 2) * LEVEL, z);
       if (p.kind === 'bend') {
         // Clear of the dot, which may be anywhere on the bend.
-        p.labelAt.y += 0.04;
+        p.labelAt.y += 0.04 + bankLift(section.bank);
         const put = bankRun(sections, p.which)?.put ?? [];
         this.reshape(mark, put, 0, 0);
         p.title = SECTIONS[section.kind].label;
-        p.tip = put[0]?.bank ? 'Trigger: bank this bend' : 'Trigger: lay this bend flat';
+        p.tip = ['Trigger: lay this bend flat', 'Trigger: bank this bend 10°', 'Trigger: bank this bend 30°'][put[0]?.bank ?? 0];
       } else {
         this.reshape(mark, p.all ? groupOf(sections, p.which) : [section], 0, 0);
         p.title = p.all ? 'All that is joined to it' : SECTIONS[section.kind].label;
@@ -1274,7 +1305,8 @@ export class EditorSystem extends createSystem({}) {
       hold.at.x = Infinity;
     }
     if (lone && canBank(lone.kind) && pad?.getButtonDown(InputComponent.Trigger)) {
-      hold.sections = [{ ...hold.sections[0], bank: !lone.bank }];
+      hold.sections = [{ ...hold.sections[0], bank: nextBank(lone.bank) }];
+      hold.tip = this.heldTip(hold.sections);
       this.shape(side, hold);
       this.pulse(side, 0.4, 30);
     }

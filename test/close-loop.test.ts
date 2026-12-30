@@ -83,7 +83,7 @@ describe('finishing the loop', () => {
     expect(openEnds(whole)).toHaveLength(2);
     expect(checkLayout(closed(whole))).toEqual([]);
     const cut = all.filter((s) => s.id !== 4);
-    const odd = attach({ kind: 'half', turn: 1, rise: 0, bank: false }, { ...openEnds(all.slice(0, 1))[0], x: 0, z: -1.25 }, 90);
+    const odd = attach({ kind: 'half', turn: 1, rise: 0, bank: 0 }, { ...openEnds(all.slice(0, 1))[0], x: 0, z: -1.25 }, 90);
     expect(openEnds(closed([...cut, odd]))).toHaveLength(2);
   });
 

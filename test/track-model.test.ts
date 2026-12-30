@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { partsRackGeometry } from '../src/scene-assets/parts-rack.scene-asset.js';
-import { trackGeometry } from '../src/scene-assets/track.scene-asset.js';
+import { trackColliders, trackGeometry } from '../src/scene-assets/track.scene-asset.js';
 import { NO_SLOT } from '../src/scene-assets/track-material.js';
 import { chainsOf } from '../src/sim/layout.js';
 import { TABLE } from '../src/sim/play-area.js';
@@ -52,6 +52,19 @@ describe('the track model', () => {
     expect(straight).toBeLessThan(0.0004);
     // Bends are built from flat steps that cut the corner a little, and a bank is narrower from above. The slot reaches 1.8 mm either side.
     expect(bent).toBeLessThan(0.0014);
+  });
+
+  it('has a steep bend stand on boxes that never reach above its road', () => {
+    const sections = layReady(1);
+    const track = new Track(chainsOf(sections)[0].runs, true);
+    const boxes = trackColliders(sections);
+    const walls = boxes.filter((b) => b.size[1] > b.size[0]);
+    expect(walls.length).toBeGreaterThan(4);
+    for (const { center, size } of walls) {
+      const heights = track.centre.segments.map((s) => track.surfaceAt(s, center[0], center[2])).filter((y) => !Number.isNaN(y));
+      expect(Math.max(...heights) + TABLE.height + TRACK_THICKNESS - (center[1] + size[1] / 2)).toBeGreaterThan(0);
+      expect(center[1] - size[1] / 2).toBeCloseTo(TABLE.height + TRACK_THICKNESS, 3);
+    }
   });
 
   it.each(RACE_STYLES)('keeps what its material reads on the parts rack, and paints nothing on the wood: %s', (style) => {

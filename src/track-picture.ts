@@ -7,7 +7,9 @@ import { TRACK_WIDTH } from './sim/track.js';
 export interface PicturePalette {
   background: string;
   edge: string;
+  /** The edging of bends banked 10° and 30°. */
   bankEdge: string;
+  steepEdge: string;
   /** Road at table height, and higher up: lighter the higher it is. */
   roads: readonly string[];
   slot: string;
@@ -20,6 +22,7 @@ const LIGHT: PicturePalette = {
   background: '#dfe5dc',
   edge: '#ffffff',
   bankEdge: '#e8a33d',
+  steepEdge: '#d9581c',
   roads: ['#33363b', '#3f4a5c', '#4b5f7f', '#5a76a3', '#6b8fc6', '#7fa8e6'],
   slot: '#c4cad2',
   changeSlot: '#5fe0c4',
@@ -31,6 +34,7 @@ export const DARK: PicturePalette = {
   background: '#0a2b35',
   edge: '#ffffff',
   bankEdge: '#f6cb1c',
+  steepEdge: '#ff7a1a',
   roads: ['#2b3a40', '#41555d', '#566f78', '#6b858e', '#7f9aa3', '#94afb8'],
   slot: '#c9d6da',
   changeSlot: '#39d3ac',
@@ -91,7 +95,7 @@ export function drawTrackPicture(
   // One height at a time, edging first, so a bridge's edging cuts across the road beneath and never across its own.
   for (const level of new Set(picture.roads.map((r) => r.height))) {
     const here = picture.roads.filter((r) => r.height === level);
-    for (const r of here) stroke(r.middle, r.bank ? palette.bankEdge : palette.edge, road);
+    for (const r of here) stroke(r.middle, r.bank === 2 ? palette.steepEdge : r.bank ? palette.bankEdge : palette.edge, road);
     // Its ends lap over the joints, or a hairline shows at each.
     for (const r of here) stroke(r.middle, palette.roads[Math.min(level, palette.roads.length - 1)], road - 2 * edging, 1);
     for (const r of here) for (const edge of r.barriers) stroke(edge, palette.barrier, Math.max(2 * edging, 2), 1);

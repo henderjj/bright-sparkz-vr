@@ -99,7 +99,7 @@ interface Move extends Part {
   cost: number;
 }
 
-const flat = (kind: SectionKind, turn: 1 | -1, run: number, cost: number): Move => ({ kind, turn, run, cost, rise: 0, bank: false });
+const flat = (kind: SectionKind, turn: 1 | -1, run: number, cost: number): Move => ({ kind, turn, run, cost, rise: 0, bank: 0 });
 const bends = (kind: SectionKind, run: number, cost: number): Move[] => [flat(kind, 1, run, cost), flat(kind, -1, run, cost)];
 const MOVES: readonly Move[] = [
   flat('straight', 1, 6, 1),
@@ -111,7 +111,7 @@ const MOVES: readonly Move[] = [
   ...bends('r2half', 1, 1.6),
   ...bends('r3half', 1, 1.6),
 ];
-const RAMPS: readonly Move[] = ([1, -1] as const).map((rise) => ({ kind: 'ramp', turn: 1, run: MAX_LEVEL, cost: 1.5, rise, bank: false }));
+const RAMPS: readonly Move[] = ([1, -1] as const).map((rise) => ({ kind: 'ramp', turn: 1, run: MAX_LEVEL, cost: 1.5, rise, bank: 0 }));
 
 /** Somewhere the search has got to, and the section that got it there. */
 interface Step {

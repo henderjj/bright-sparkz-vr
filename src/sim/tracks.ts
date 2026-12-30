@@ -21,13 +21,13 @@ export const READY_TRACKS: readonly ReadyTrack[] = [
   },
   {
     name: 'Speed Bowl',
-    about: 'A banked end, and lane changers to pass at.',
+    about: 'A steep 30° banked end, and lane changers to pass at.',
     dir: 12,
     words: [
       'start',
       'change',
       'straight',
-      ...times(4, 'r3:Lb'),
+      ...times(4, 'r3:LB'),
       ...times(2, 'straight'),
       'change',
       ...times(2, 'straight'),

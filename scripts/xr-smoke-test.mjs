@@ -1249,9 +1249,28 @@ async function main() {
       leftNext.key.startsWith('end') &&
       leftNext.label !== leftFirst.label &&
       Math.abs(turnedAt() - facing) < 1e-6 &&
-      banked === true &&
+      banked === 1 &&
       built().count === extra.count,
     `undo ${undone}, left "${leftFirst.label.split('\n')[0]}" then "${leftNext.label.split('\n')[0]}", right "${rightBend.label.split('\n')[0]}", banked ${banked}`,
+  );
+  // Again for a 30 degree bank, which stands up into the beam, and once more to lay it flat.
+  const bankNow = () => evalInApp(`window.__build.sections.find((s) => s.id === ${bend.id})?.bank`);
+  const banks = [];
+  for (const [tip, to] of [
+    ['bank this bend 30°', 2],
+    ['lay this bend flat', 0],
+  ]) {
+    await labelled('right', tip);
+    if (to === 0) iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-steep-bend.png'], {});
+    trigger(1);
+    await sleep(400);
+    trigger(0);
+    banks.push(await waitFor(`bank ${to}`, () => bankNow() === to, 5000, 200).catch(() => bankNow()));
+  }
+  check(
+    'The trigger banks a bend at 30 degrees next, and then lays it flat',
+    banks.every((b) => b === true) && built().count === extra.count,
+    `banked ${banks.join(', ')}`,
   );
   aimAt('left', [-0.4, 1.0, 0.2], [-0.4, 1.4, 1]);
   // A barrier from the rack: one clipped on where the hand points, then the whole of that side, then all of those off again.

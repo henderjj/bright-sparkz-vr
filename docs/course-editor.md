@@ -15,7 +15,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Turn it | Turn your hand, or push that hand's stick sideways. A bend flips from left to right, a ramp from up to down |
 | Throw it away | Let go anywhere off the table |
 | Add quickly | Point at a green plus. That hand's stick changes the piece, its trigger adds it. An empty table has one plus, for the start gantry |
-| Bank a bend | Point at an R2 or R3 bend and pull the trigger. The trigger banks one you hold too |
+| Bank a bend | Point at an R2 or R3 bend and pull the trigger: once for 10°, again for 30°, and once more to lay it flat. All the bends joined to it bank together. The trigger banks one you hold too |
 | Add barriers | Take a **Barrier** from the rack, point at an edge and pull the trigger ([barriers.md](barriers.md)) |
 | Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
@@ -94,7 +94,7 @@ The practice opponent adds one piece about eight seconds after each change you m
 1. Menu, **Design a track**, **Ready-made**, **Start building**. The cars should go and the rack appear in front of you. Say whether you can read the labels and reach the ends of the rack, and whether the parts you want most are in the middle.
 2. Pull a section off and click it back on. Then move the whole track with grip and trigger together.
 3. In the menu press **Stop building**, then **Design a track** from an empty table: the table should be empty, with no start lights left hanging. Take a part from the rack, then build a loop by pointing at green pluses. Time it: the aim is under five minutes with two of you.
-4. Do the pointing check in [pointing.md](pointing.md#headset-check). Then bank a bend and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
+4. Do the pointing check in [pointing.md](pointing.md#headset-check). Then bank a bend at 10° and at 30°, lay it flat again, and build a bridge. Then bring the ends roughly back towards each other and point at the **Finish the loop** sign. Say whether you noticed the sign by yourself, whether it gets in the way while you build, and whether you like the sections it chose.
 5. **Race on it**, then **Save this track** under a name.
 6. Build a plain loop with only R3 bends and hardly any straight, and read the boards: they should say the inside lane has a big advantage. Swap a straight for a **Lane swap** and they should say it is fair. Say whether you can read the lines from where you build.
 7. With a second player, both pull at the same section. One of you should get it.

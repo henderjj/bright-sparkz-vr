@@ -20,7 +20,7 @@ Without a headset, B puts barriers along every edge, or takes them all off.
 
 ## What they do in a race
 
-- **A car that comes off stays on the road.** It slides along the barrier and stops, instead of flying across the table or onto the floor. You still have to put it back.
+- **A car that comes off stays on the road.** It slides along the barrier and stops, instead of flying across the table or onto the floor. You still have to put it back. On a [steep 30° bend](track-sections.md#steep-banking) it slides back down the slope afterwards, and in about 1 crash in 30 it tumbles over a barrier and ends on the table within 25 cm of the road.
 - **A sliding tail rubs along the barrier** instead of swinging out over the edge. The scraping slows the car a little.
 - **They don't make bends easier.** Too fast still brings the car off, at the same speed as without a barrier to within 5 %. Otherwise the outside lane could be driven flat out, leaning on the wall. Driven well, laps are as quick as without.
 - A barrier also stops a loose car coming from elsewhere on the table.
@@ -56,4 +56,5 @@ Not covered: a tail sliding in its slot on one road can brush through a barrier 
 2. Push the stick sideways and pull the trigger: the whole outside should get barriers. Take one off by pointing at it.
 3. **Race on it**, choose Practice and crash in a bend, in each lane. The car should stay on the road.
 4. Take the outside lane a little too fast. The tail should rub along the barrier without going through it. Say whether it feels right.
-5. Sit and stand. Say whether the barriers on the near side hide too much of the cars, and whether their blocks look steady from across the table.
+5. On **Speed Bowl** with barriers along the outside, come off on the steep bend. The car should stop at the outer barrier and slide back down, and hardly ever tumble over it. While building, point at the steep bend's outer edge: the ghost should be on the edge you mean.
+6. Sit and stand. Say whether the barriers on the near side hide too much of the cars, and whether their blocks look steady from across the table.

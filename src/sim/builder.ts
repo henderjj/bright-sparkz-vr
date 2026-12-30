@@ -23,7 +23,7 @@ import {
   turnDir,
 } from './layout.js';
 import { HYPERCAR } from './slot-car.js';
-import { Track } from './track.js';
+import { bankLift, type Bank, Track } from './track.js';
 
 /**
  * Building a track (docs/course-editor.md), free of the engine: changes to a
@@ -133,7 +133,7 @@ export function flipped(s: Section): Section {
 
 /** A fresh section with its middle at (x, z), running along the table. */
 export function newSection(kind: (typeof SECTION_KINDS)[number], id: number, x: number, z: number): Section {
-  const s: Section = { id, kind, x: 0, z: 0, dir: 12, turn: 1, level: 0, rise: kind === 'ramp' ? 1 : 0, bank: false };
+  const s: Section = { id, kind, x: 0, z: 0, dir: 12, turn: 1, level: 0, rise: kind === 'ramp' ? 1 : 0, bank: 0 };
   const m = middleOf(s);
   return { ...s, x: x - m.x, z: z - m.z };
 }
@@ -168,7 +168,7 @@ export function nearestSection(sections: readonly Section[], x: number, z: numbe
       const end = yaw + s.turn * shape.sweep * sixteenth * t;
       const px = shape.sweep ? s.x + s.turn * shape.radius * (Math.cos(end) - Math.cos(yaw)) : s.x - Math.sin(yaw) * shape.length * t;
       const pz = shape.sweep ? s.z - s.turn * shape.radius * (Math.sin(end) - Math.sin(yaw)) : s.z - Math.cos(yaw) * shape.length * t;
-      const up = y === undefined ? 0 : y - (s.level + s.rise * t) * 0.03;
+      const up = y === undefined ? 0 : y - (s.level + s.rise * t) * 0.03 - bankLift(s.bank);
       const d = Math.sqrt((px - x) ** 2 + (pz - z) ** 2 + up * up);
       if (d < nearest) {
         nearest = d;
@@ -247,7 +247,7 @@ export const QUICK: readonly (Part & { label: string })[] = (
     ['Ramp down', 'ramp', 1, -1],
     ['Start gantry', 'start', 1, 0],
   ] as const
-).map(([label, kind, turn, rise]) => ({ label, kind, turn, rise, bank: false }));
+).map(([label, kind, turn, rise]) => ({ label, kind, turn, rise, bank: 0 }));
 
 /** Whether quick add can offer `part` at `end`. */
 export function offered(part: Part, end: End, sections: readonly Section[]): boolean {
@@ -256,7 +256,10 @@ export function offered(part: Part, end: End, sections: readonly Section[]): boo
   return level >= 0 && level <= MAX_LEVEL;
 }
 
-/** The run of bankable bends section `id` is in, banked if any is flat, else flat again; null if it can't bank. */
+/** What the trigger makes of a bend's bank: flat, 10°, 30° and flat again. */
+export const nextBank = (bank: Bank): Bank => ((bank + 1) % 3) as Bank;
+
+/** The run of bankable bends section `id` is in, banked one step further; one banked in parts is first made all as steep as its steepest. Null if it can't bank. */
 export function bankRun(sections: readonly Section[], id: number): Edit | null {
   const first = sections.find((s) => s.id === id);
   if (!first || !canBank(first.kind)) return null;
@@ -264,7 +267,8 @@ export function bankRun(sections: readonly Section[], id: number): Edit | null {
     sections.filter((s) => canBank(s.kind) && s.turn !== undefined),
     id,
   );
-  const bank = run.some((s) => !s.bank);
+  const most = Math.max(...run.map((s) => s.bank)) as Bank;
+  const bank = run.some((s) => s.bank !== most) ? most : nextBank(most);
   return { take: run.map((s) => s.id), put: run.map((s) => ({ ...s, bank })) };
 }
 
@@ -421,7 +425,7 @@ export function packed(sections: readonly Section[]): Packed[] {
     s.turn,
     s.level,
     s.rise,
-    s.bank ? 1 : 0,
+    s.bank,
     // Left off where there are none, as pages from before barriers expect.
     ...((s.barriers ? [s.barriers] : []) as [number?]),
   ]);
@@ -446,7 +450,7 @@ export function unpacked(list: unknown): Section[] | null {
       turn: turn === -1 ? -1 : 1,
       level: Math.max(-MAX_LEVEL, Math.min(MAX_LEVEL, Math.round(level))),
       rise: kind === 'ramp' ? (rise === -1 ? -1 : 1) : 0,
-      bank: bank === 1 && canBank(kind),
+      bank: canBank(kind) && (bank === 1 || bank === 2) ? bank : 0,
       ...(barriers && canFence(kind) ? { barriers } : null),
     });
   }

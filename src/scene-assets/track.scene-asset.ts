@@ -270,18 +270,18 @@ export function barrierGeometry(sections: readonly Section[], style: RaceStyle =
   return plainForTrack(mergeParts(chainsOf(sections).flatMap((chain) => barrierParts(new Track(chain.runs, chain.closed), style))));
 }
 
-/** Brass pillars under a bridge, wherever they would not stand on the road below. */
+/** Brass pillars under a bridge, wherever they would not stand on the road below. A bank stands on its own sides. */
 function pillarParts(track: Track, sections: readonly Section[]): Part[] {
   const parts: Part[] = [];
   const p = createTrackPoint();
   track.runs.forEach((run, i) => {
     for (const u of [0.02, 0.5]) {
       track.centre.at(track.progressAt(i, u), p);
-      if (p.y < 0.012) continue;
-      const height = p.y;
+      const height = p.y - HALF * Math.abs(Math.sin(p.bank));
+      if (height < 0.012) continue;
       for (const side of [-1, 1]) {
         const [x, , z] = beside(p, side * (HALF - 0.012), 0);
-        if (sectionAt(sections, x, z, run.section, p.y / 0.03 - 0.5)) continue;
+        if (sectionAt(sections, x, z, run.section, height / 0.03 - 0.5)) continue;
         parts.push({
           geometry: new CylinderGeometry(0.0045, 0.0055, height, 7),
           color: PILLAR,
@@ -289,6 +289,31 @@ function pillarParts(track: Track, sections: readonly Section[]): Part[] {
         });
         parts.push({ geometry: new CylinderGeometry(0.011, 0.012, 0.004, 9), color: GANTRY, position: [x, TABLE.height + 0.002, z] });
       }
+    }
+  });
+  return parts;
+}
+
+/** Brass props against the tall outer side of a steep bend, as the pillars are under a bridge. */
+function propParts(track: Track): Part[] {
+  const parts: Part[] = [];
+  const p = createTrackPoint();
+  track.runs.forEach((run, i) => {
+    if (run.bank !== 2) return;
+    const count = Math.round(run.angle / (Math.PI / 16));
+    for (let k = 0; k < count; k++) {
+      track.centre.at(track.progressAt(i, (k + 0.5) / count), p);
+      const edge = beside(p, -run.turn * HALF, 0);
+      // From the foot of the side to a little below the road's edge.
+      const height = 2 * HALF * Math.abs(Math.sin(p.bank)) + TRACK_THICKNESS - 0.006;
+      if (height < 0.02) continue;
+      const out = run.turn * 0.001;
+      parts.push({
+        geometry: new BoxGeometry(0.008, height, 0.01),
+        color: PILLAR,
+        position: [edge[0] + Math.cos(p.yaw) * out, edge[1] - 0.006 - height / 2, edge[2] - Math.sin(p.yaw) * out],
+        rotation: [0, p.yaw, 0],
+      });
     }
   });
   return parts;
@@ -348,7 +373,7 @@ export function trackGeometry(sections: readonly Section[], style: RaceStyle = '
   const tracks = chainsOf(sections).map((chain) => new Track(chain.runs, chain.closed));
   const crossroads = crossroadsOf(tracks);
   for (const track of tracks) {
-    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections), ...barrierParts(track, style));
+    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections), ...propParts(track), ...barrierParts(track, style));
     const start = track.runs.findIndex((r) => r.kind === 'start');
     if (start >= 0) parts.push(...gantryParts(track, start));
   }
@@ -402,23 +427,50 @@ export function barrierCollider(sections: readonly Section[]): BufferGeometry | 
   return boxes.length > 0 ? mergeParts(boxes) : null;
 }
 
-/** Boxes under the road: a car that comes off slides along the top of it. */
+/** A steep bend's boxes are this thick, m, as a car runs up them, and so are those behind its outer side. */
+const STEEP_THICKNESS = 0.03;
+const WALL_THICKNESS = 0.012;
+
+/** Boxes under the road: a car that comes off slides along the top of it, and against a steep bend's outer side. */
 export function trackColliders(sections: readonly Section[]): TrackCollider[] {
   const out: TrackCollider[] = [];
   const p = createTrackPoint();
+  const end = createTrackPoint();
   for (const chain of chainsOf(sections)) {
     const track = new Track(chain.runs, chain.closed);
     track.runs.forEach((run, i) => {
       const length = run.angle ? run.radius * run.angle : run.length;
-      const parts = run.angle ? Math.max(1, Math.round(run.angle / (Math.PI / 8))) : run.from !== run.to ? 3 : 1;
+      const steep = run.bank === 2;
+      const parts = run.angle ? Math.max(1, Math.round(run.angle / (steep ? Math.PI / 16 : Math.PI / 8))) : run.from !== run.to ? 3 : 1;
       for (let k = 0; k < parts; k++) {
         track.centre.at(track.progressAt(i, (k + 0.5) / parts), p);
+        const thickness = steep ? STEEP_THICKNESS : TRACK_THICKNESS;
+        const top = beside(p, 0, 0);
+        // Half its thickness down, square to the road.
+        const down = thickness / 2;
+        const inward = down * Math.sin(p.bank);
         out.push({
-          center: [p.x, TABLE.height + TRACK_THICKNESS / 2 + p.y, p.z],
-          size: [TRACK_WIDTH, TRACK_THICKNESS, length / parts],
+          center: [top[0] + Math.cos(p.yaw) * inward, top[1] - down * Math.cos(p.bank), top[2] - Math.sin(p.yaw) * inward],
+          size: [TRACK_WIDTH, thickness, length / parts],
           yaw: p.yaw,
           pitch: p.pitch,
           bank: p.bank,
+        });
+        if (!steep) continue;
+        // The wall under its outer edge, from its level up to just under the lowest of the road over it.
+        const outer = -run.turn * HALF;
+        const edge = beside(p, outer, 0);
+        const bottom = edge[1] - 2 * HALF * Math.abs(Math.sin(p.bank));
+        const lean = Math.min(...[k + 0.01, k + 0.99].map((e) => Math.abs(track.centre.at(track.progressAt(i, e / parts), end).bank)));
+        const height = 2 * HALF * Math.sin(lean) - WALL_THICKNESS * Math.tan(lean) - 0.001;
+        if (height < 0.01) continue;
+        const behind = -run.turn * (WALL_THICKNESS / 2);
+        out.push({
+          center: [edge[0] + Math.cos(p.yaw) * behind, bottom + height / 2, edge[2] - Math.sin(p.yaw) * behind],
+          size: [WALL_THICKNESS, height, ((run.radius + HALF) * run.angle) / parts],
+          yaw: p.yaw,
+          pitch: 0,
+          bank: 0,
         });
       }
     });

@@ -40,23 +40,27 @@ const road = createTrackPoint();
 
 /** How far a car whose body lies at `angle` to its slot reaches past the inner face of the barriers on `side`, m; negative if it is clear. */
 function past(track: Track, progress: number, angle: number, side: Edge, size: CarSize): number {
-  const yaw = pin.yaw + angle;
-  const sin = Math.sin(yaw);
-  const cos = Math.cos(yaw);
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
   const sign = side === LEFT ? 1 : -1;
   const lean = Math.cos(pin.bank);
-  const half = (sign * lean * size.width) / 2;
+  const sinYaw = Math.sin(pin.yaw);
+  const cosYaw = Math.cos(pin.yaw);
+  const half = (sign * size.width) / 2;
   let most = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < TOUCHES.length; i++) {
     const back = TOUCHES[i] * (size.length / 2 + size.pin);
     const at = track.closed ? track.wrapLap(progress - back) : Math.max(0, progress - back);
     const segment = track.centre.segments[track.centre.runAt(at)];
     if (!((track.runs[segment.run].barriers ?? 0) & side)) continue;
-    const x = pin.x + sin * back - cos * half;
-    const z = pin.z + cos * back + sin * half;
+    // The body turns on the road's own slope, so from above a leaning road brings its sides nearer.
+    const behind = cos * back + sin * half;
+    const across = (cos * half - sin * back) * lean;
+    const x = pin.x + sinYaw * behind - cosYaw * across;
+    const z = pin.z + cosYaw * behind + sinYaw * across;
     track.along(segment, track.nearestIn(segment, x, z), road);
     const left = -Math.cos(road.yaw) * (x - road.x) + Math.sin(road.yaw) * (z - road.z);
-    most = Math.max(most, sign * left - BARRIER.inner * lean);
+    most = Math.max(most, (sign * left) / Math.cos(road.bank) - BARRIER.inner);
   }
   return most;
 }

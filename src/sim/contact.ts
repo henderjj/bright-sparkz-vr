@@ -15,6 +15,9 @@ export interface CarBody {
   yaw: number;
   vx: number;
   vz: number;
+  /** How the road it is on leans: its rise in height for each m along x and z. */
+  slopeX: number;
+  slopeZ: number;
   spec: CarSpec;
 }
 
@@ -94,9 +97,19 @@ function corners(a: CarBody, b: CarBody): void {
 
 /** Whether cars `a` and `b` touch; if so, what it does to each, into `out`. */
 export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  if (Math.abs(b.y - a.y) > Math.max(a.spec.size.height, b.spec.size.height) || dx * dx + dz * dz > 0.03) return false;
+  let dx = b.x - a.x;
+  let dz = b.z - a.z;
+  // On a banked bend, how far apart they are is measured on the road, not from above.
+  const steepest = a.slopeX ** 2 + a.slopeZ ** 2 >= b.slopeX ** 2 + b.slopeZ ** 2 ? a : b;
+  const { slopeX, slopeZ } = steepest;
+  const slope2 = slopeX * slopeX + slopeZ * slopeZ;
+  const rise = dx * slopeX + dz * slopeZ;
+  if (slope2 > 0) {
+    const longer = (rise * (Math.sqrt(1 + slope2) - 1)) / slope2;
+    dx += slopeX * longer;
+    dz += slopeZ * longer;
+  }
+  if (Math.abs(b.y - a.y - rise) > Math.max(a.spec.size.height, b.spec.size.height) || dx * dx + dz * dz > 0.03) return false;
   // The direction they overlap least in, from a to b.
   let depth = Number.POSITIVE_INFINITY;
   let nx = 0;
