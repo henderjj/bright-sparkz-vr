@@ -356,14 +356,27 @@
 
   .rules {
     flex-direction: column;
-    gap: 14px;
+    gap: 11px;
     flex-grow: 1;
-    padding-top: 18px;
+    padding-top: 14px;
     padding-right: 26px;
-    padding-bottom: 18px;
+    padding-bottom: 14px;
     padding-left: 26px;
     border-radius: 10px;
     background-color: #0a2b35;
+  }
+
+  .rules-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    height: 48px;
+    flex-shrink: 0;
+  }
+
+  .day-night {
+    flex-grow: 0;
+    flex-basis: 110px;
   }
 
   .rule {
@@ -793,7 +806,12 @@
       </div>
       <div id="setup-stage-rules" class="stage" style="display: none">
         <div class="rules">
-          <div id="setup-rules-title" class="name">Race</div>
+          <div class="rules-head">
+            <div id="setup-rules-title" class="name">Race</div>
+            <div class="space"></div>
+            <div id="setup-night-0" class="choice day-night">Day</div>
+            <div id="setup-night-1" class="choice day-night">Night</div>
+          </div>
           <div id="setup-rules-about" class="words">-</div>
           <div id="setup-rule-opponent" class="rule">
             <div class="label">Opponent</div>

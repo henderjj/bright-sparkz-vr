@@ -47,6 +47,12 @@ const SCENES = [
     setup:
       "window.__startScreen.skip(); window.__track.choose('6'); window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
   },
+  // The same at night, by the cars' lamps.
+  {
+    name: 'night',
+    setup:
+      "window.__startScreen.skip(); window.__track.choose('6'); window.__settings.night = true; window.__settings.rivals = 1; window.__settings.mode = 'race'; window.__race.start(); window.__car.drive(0.3)",
+  },
   // Design with six saved tracks and their pictures.
   {
     name: 'tracks',

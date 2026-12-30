@@ -12,7 +12,9 @@ import {
   RingGeometry,
   SphereGeometry,
 } from '@iwsdk/core';
+import { clippedLamps } from '../sim/car-lamps.js';
 import { type CarModel, CARS, type MagnetKind } from '../sim/slot-car.js';
+import { litByCars } from './car-light.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
 import { cutHole, type Facing, numberStrokes, type Outline, paintOn, roundOutline } from './markings.js';
 
@@ -29,6 +31,7 @@ const RIM = 0xb8bcc4;
 const CARBON = 0x202226;
 const ARCH_DARK = 0x0c0d0f;
 const STRIPE = 0xf1ede2;
+/** Only lamps' faces are these two colours: they glow at night (docs/night.md). */
 const LAMP = 0xfff3c4;
 const TAIL_LAMP = 0xd8281e;
 
@@ -272,6 +275,8 @@ export interface CarLook {
   /** Race number, 1 to 99. */
   number: number;
   magnet: MagnetKind;
+  /** Lamps are clipped on if it has none of its own. */
+  night?: boolean;
 }
 
 /** Paint stands this far proud of the bodywork, mm: enough not to flicker, too little to see. */
@@ -415,7 +420,22 @@ function cigarParts(paint: number, number: number): Part[] {
   return parts;
 }
 
-function carParts({ model, paint, number, magnet }: CarLook): Part[] {
+/** Lamps for a car that has none, clipped on for the night: each a small dark pod with its face proud of it. */
+function clipLamps(box: Box, model: CarModel): void {
+  const { head, tail } = clippedLamps(model);
+  for (const { x, y, z } of head) {
+    const at = [x / mm, y / mm, z / mm] as const;
+    box([6.4, 6.4, 7], [at[0], at[1], at[2] + 4.1], CARBON);
+    box([5, 5, 1.6], [at[0], at[1], at[2] + 0.8], LAMP);
+  }
+  for (const { x, y, z } of tail) {
+    const at = [x / mm, y / mm, z / mm] as const;
+    box([6.4, 4.4, 5], [at[0], at[1], at[2] - 3.1], CARBON);
+    box([5, 3, 1.6], [at[0], at[1], at[2] - 0.8], TAIL_LAMP);
+  }
+}
+
+function carParts({ model, paint, number, magnet, night }: CarLook): Part[] {
   const cigar = model === 'grandprix';
   const parts = cigar ? cigarParts(paint, number) : shellParts(SHAPES[model], paint, number);
   const gear = cigar ? CIGAR : SHAPES[model];
@@ -442,6 +462,7 @@ function carParts({ model, paint, number, magnet }: CarLook): Part[] {
     for (const side of [-1, 1])
       box([cigar ? 6 : 11, 1.6, long], [side * (cigar ? 3 : 5.5), 2.6, cigar ? 16 : 22], side > 0 ? 0xc8322a : 0x9aa3ad);
   }
+  if (night) clipLamps(box, model);
   // The guide under the nose that runs in the slot, with the pickup braids beside it.
   parts.push({ geometry: new BoxGeometry(0.0024, 0.009, 0.012), color: CARBON, position: [0, -0.0015, -pin] });
   for (const side of [-1, 1]) {
@@ -450,10 +471,16 @@ function carParts({ model, paint, number, magnet }: CarLook): Part[] {
   return parts;
 }
 
-const paintwork = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const paintwork = litByCars(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), true);
 
 export function carGeometry(look: CarLook): BufferGeometry {
-  return mergeParts(carParts(look));
+  const parts = carParts(look);
+  for (const { geometry, color } of parts) {
+    if (color !== LAMP && color !== TAIL_LAMP) continue;
+    const corners = geometry.getAttribute('position').count;
+    geometry.setAttribute('glow', new BufferAttribute(new Float32Array(corners).fill(1), 1));
+  }
+  return mergeParts(parts);
 }
 
 export function createCar(look: CarLook): Mesh {

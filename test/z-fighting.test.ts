@@ -82,7 +82,12 @@ describe('no faces that flicker through each other (z-fighting)', () => {
 
   it.each(CAR_MODELS)('on the %s', (model) => {
     for (const number of [7, 28, 45, 96, 13]) {
-      expectNone([car.createCar({ model, paint: 0x2f6db3, number, magnet: 'strong' })], MINIATURE_GAP, undefined, 4e-6);
+      expectNone(
+        [car.createCar({ model, paint: 0x2f6db3, number, magnet: 'strong', night: number === 7 })],
+        MINIATURE_GAP,
+        undefined,
+        4e-6,
+      );
     }
   });
 

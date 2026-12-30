@@ -3,6 +3,7 @@ import projectOptions from 'virtual:iwsdk-project';
 import { preferHighPerformanceGpu } from './gpu-preference.js';
 import { patchSyncedAccessors } from './perf/synced-accessors.js';
 import { BodyHeightSystem } from './systems/body-height-system.js';
+import { NightSystem } from './systems/night-system.js';
 import { OpponentBotSystem } from './systems/opponent-bot-system.js';
 import { OpponentStatusSystem } from './systems/opponent-status-system.js';
 import { EditorSystem } from './systems/editor-system.js';
@@ -63,6 +64,8 @@ void World.create(document.getElementById('scene-container') as HTMLDivElement, 
   world.registerSystem(RaceSystem);
   world.registerSystem(TrialSystem);
   world.registerSystem(SparkSystem);
+  // After the cars, whose lamps it points.
+  world.registerSystem(NightSystem);
   world.registerSystem(SoundSystem);
   world.registerSystem(ThrowablesSystem);
   // After the systems it drives; their scripted hands are functions of time, so a frame late costs nothing.

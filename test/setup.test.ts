@@ -42,6 +42,10 @@ describe('set-up screen', () => {
     expect(rulesName({ ...race, mode: 'free', rivals: 0 })).toBe('No opponent');
     expect(raceSummary(race, 'Oval', 'eighties')).toBe('Oval, 5 laps, easy opponent, eighties prototype');
     expect(raceSummary({ ...race, mode: 'trial' }, 'Oval', 'hypercar')).toBe('Oval, against the clock, hypercar');
+    expect(rulesName({ ...race, night: true })).toBe('5 laps at night, easy opponent');
+    expect(rulesName({ ...race, night: true, mode: 'trial' })).toBe('Beat your best lap at night');
+    expect(rulesName({ ...race, night: true, mode: 'free', rivals: 0 })).toBe('No opponent at night');
+    expect(raceSummary({ ...race, night: true }, 'Oval', 'eighties')).toBe('Oval at night, 5 laps, easy opponent, eighties prototype');
     expect(designSummary('new', 'Oval')).not.toContain('Oval');
     expect(designSummary('ready', 'Oval')).toContain('Oval');
     expect(designSummary('ready', 'Oval')).not.toContain('race');

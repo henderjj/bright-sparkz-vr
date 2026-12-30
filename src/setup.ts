@@ -74,22 +74,23 @@ export function goLabel(mode: SetupMode, role: SetupRole = 'alone'): string {
 }
 
 const DRIVERS: Record<Opponent, string> = { none: 'no opponent', easy: 'easy opponent', medium: 'medium opponent', hard: 'hard opponent' };
-type Game = Pick<Settings, 'mode' | 'laps' | 'rivals' | 'skill'>;
+type Game = Pick<Settings, 'mode' | 'laps' | 'rivals' | 'skill'> & { night?: boolean };
 /** Who it is against: `friend` by name, or the computer. */
 const against = (s: Game, friend: string): string => (friend ? `against ${friend}` : DRIVERS[opponentOf(s)]);
 
 /** The Rules slot: the rules in a few words. `friend`: who is playing too, '' for nobody. */
 export function rulesName(s: Game, friend = ''): string {
-  if (s.mode === 'trial') return 'Beat your best lap';
+  const night = s.night ? ' at night' : '';
+  if (s.mode === 'trial') return `Beat your best lap${night}`;
   const driver = against(s, friend);
-  return s.mode === 'race' ? `${s.laps} laps, ${driver}` : `${driver[0].toUpperCase()}${driver.slice(1)}`;
+  return s.mode === 'race' ? `${s.laps} laps${night}, ${driver}` : `${driver[0].toUpperCase()}${driver.slice(1)}${night}`;
 }
 
 /** The line beside the Start button: everything about to happen. */
 export function raceSummary(s: Game, track: string, car: CarModel, friend = ''): string {
   const what = { race: `${s.laps} laps`, trial: 'against the clock', free: 'no lap limit' }[s.mode];
   const who = s.mode === 'trial' ? '' : `, ${against(s, friend)}`;
-  return `${track}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
+  return `${track}${s.night ? ' at night' : ''}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
 }
 
 /** `racing`: a race is on, which building would end. `friend`: who builds too, '' for nobody. `draft`: a track was left half built, and there is room for one. */

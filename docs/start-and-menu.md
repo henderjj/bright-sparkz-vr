@@ -31,6 +31,8 @@ John chose this layout, "Garage", from four on 29 December 2026. One panel, alwa
 | Car | The car turning, its name, what it is like, bars for grip, pull and top speed, the eight colours; cards for the four cars, the race number, the magnet ([cars-and-magnets.md](cars-and-magnets.md)) |
 | Rules | Only the rows the game has. Race: Opponent (None, Easy, Medium, Hard), Laps, Lanes (with an even number of laps, as two halves need one), Lane button (on a track that has lane changers worked by it). Time trial: the record, and **Forget it**. Practice: Opponent |
 
+**Day** and **Night** are at the top right of the rules for every way to play, and the room lights go down as you pick ([night.md](night.md)).
+
 Everything picked is on the table at once, behind the panel. Picking a car also picks its style, so the track changes to suit. A track left half built is put away when another is picked or a game is started.
 
 The first time, Single player opens as Quick race's race. After that it opens as it was left. The setting `raced` remembers which it is.

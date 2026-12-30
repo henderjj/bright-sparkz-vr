@@ -1044,6 +1044,26 @@ async function raceChecks(host, guest) {
     window.__startScreen.click('setup-sameMagnet-0');
   });
 
+  // Night falls on both pages when the host picks it, and day comes back.
+  const dark = () =>
+    Promise.all([host, guest].map((n) => n.page.evaluate(() => ({ dark: window.__night.dark, lamps: window.__night.lamps }))));
+  await host.page.evaluate(() => window.__startScreen.click('setup-night-1'));
+  const night = await waitFor(
+    'night on both pages',
+    async () => {
+      const seen = await dark();
+      return seen.every((s) => s.dark === 1 && s.lamps.every((l) => l.head > 0 && l.tail > 0)) && seen;
+    },
+    20000,
+  ).catch(dark);
+  await host.page.evaluate(() => window.__startScreen.click('setup-night-0'));
+  const day = await waitFor('day on both pages', async () => (await dark()).every((s) => s.dark === 0), 20000).catch(() => false);
+  check(
+    'Night, picked by the host, falls on both pages with both cars lit, and Day ends it',
+    day && night.every((s) => s.dark === 1 && s.lamps.every((l) => l.head > 0 && l.tail > 0)),
+    `${JSON.stringify(night)}, ${day ? 'day again' : 'still dark'}`,
+  );
+
   // A race of two laps, set up by the host from the menu, with nothing on the screen that is only for playing alone.
   const hostSetup = await host.page.evaluate(() => {
     const [m, s] = [window.__gameMenu, window.__startScreen];

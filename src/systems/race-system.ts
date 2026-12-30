@@ -76,7 +76,7 @@ interface RaceNews {
 }
 
 /** The settings that are shared rather than each player's own. */
-const RULES = ['mode', 'laps', 'halves', 'laneButton', 'sameMagnet', 'style'] as const;
+const RULES = ['mode', 'laps', 'halves', 'laneButton', 'sameMagnet', 'night', 'style'] as const;
 
 function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[number]> | null {
   const laps = Math.round(Number(e.laps));
@@ -88,6 +88,7 @@ function readRules(e: Record<string, unknown>): Pick<Settings, (typeof RULES)[nu
     halves: e.halves === true,
     laneButton: e.laneButton !== false,
     sameMagnet: e.sameMagnet === true,
+    night: e.night === true,
     style: e.style === 'traditional' ? 'traditional' : 'modern',
   };
 }
@@ -308,8 +309,8 @@ export class RaceSystem extends createSystem({}) {
 
   private sendRules(): void {
     if (!netLink.connected) return;
-    const { mode, laps, halves, laneButton, sameMagnet, style, magnet } = settings;
-    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, laneButton, sameMagnet, style, magnet } as { t: string });
+    const { mode, laps, halves, laneButton, sameMagnet, night, style, magnet } = settings;
+    netLink.sendEvent({ t: 'race-rules', mode, laps, halves, laneButton, sameMagnet, night, style, magnet } as { t: string });
   }
 
   /** The rules changed: whatever race was on is off. */

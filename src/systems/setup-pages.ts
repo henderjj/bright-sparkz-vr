@@ -190,6 +190,7 @@ export class SetupPages {
       rule(`setup-halves-${Number(on)}`, () => setSetting('halves', on));
       rule(`setup-laneButton-${Number(on)}`, () => setSetting('laneButton', on));
       rule(`setup-sameMagnet-${Number(on)}`, () => setSetting('sameMagnet', on));
+      rule(`setup-night-${Number(on)}`, () => setSetting('night', on));
     }
     on('setup-record-clear', () => clearRecord());
     on('setup-go', () => this.start());
@@ -516,6 +517,7 @@ export class SetupPages {
       option(`setup-halves-${Number(on)}`, on === settings.halves);
       option(`setup-laneButton-${Number(on)}`, on === settings.laneButton);
       option(`setup-sameMagnet-${Number(on)}`, on === settings.sameMagnet);
+      option(`setup-night-${Number(on)}`, on === settings.night);
     }
     ui.setText('setup-record-time', trial.record > 0 ? `${lapTime(trial.record)} s` : 'None yet');
     ui.show('setup-record-clear', trial.record > 0);

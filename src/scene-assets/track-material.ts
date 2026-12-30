@@ -1,4 +1,5 @@
 import { Color, MeshLambertMaterial } from '@iwsdk/core';
+import { litByCars } from './car-light.js';
 
 /**
  * The track's material (docs/track-sections.md#smooth-rails): the vertex
@@ -85,5 +86,5 @@ export function createTrackMaterial(): MeshLambertMaterial {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_PAINT}`);
   };
   material.customProgramCacheKey = () => 'track';
-  return material;
+  return litByCars(material);
 }

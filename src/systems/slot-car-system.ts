@@ -153,13 +153,13 @@ export interface CarView {
   launch: Launch;
   /** The trigger as this page knows it, 0 to 1. */
   throttle: number;
-  /** Its paint, and the mesh as drawn. */
+  /** Its paint, what else it looks like, and the mesh as drawn. */
   paint: number;
+  look: CarLook;
   mesh: Mesh;
 }
 
 interface FleetCar extends CarView {
-  look: CarLook;
   entity: Entity;
   shadow: Mesh;
   ring: Mesh;
@@ -592,11 +592,14 @@ export class SlotCarSystem extends createSystem({}) {
       const paint = PLAYER_COLORS[index % PLAYER_COLORS.length];
       const { magnet } = c.car;
       const { look } = c;
-      if (look.paint === paint && look.model === model && look.number === number && look.magnet === magnet) continue;
+      const { night } = settings;
+      if (look.paint === paint && look.model === model && look.number === number && look.magnet === magnet && look.night === night)
+        continue;
       look.paint = c.paint = paint;
       look.model = model;
       look.number = number;
       look.magnet = magnet;
+      look.night = night;
       this.shape(c);
       (c.ring.material as MeshBasicMaterial).color.setHex(paint);
       if (own) this.ghost.geometry.copy(carGeometry(look));
