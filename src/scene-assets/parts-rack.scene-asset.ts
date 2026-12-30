@@ -1,18 +1,10 @@
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  CylinderGeometry,
-  InstancedMesh,
-  Mesh,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  type Texture,
-} from '@iwsdk/core';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, InstancedMesh, Mesh, MeshBasicMaterial, type Texture } from '@iwsdk/core';
 import { newSection } from '../sim/builder.js';
 import type { SectionKind } from '../sim/layout.js';
 import { TABLE } from '../sim/play-area.js';
 import type { RaceStyle } from '../sim/slot-car.js';
 import { mergeParts, type Part } from './lowpoly.js';
+import { createTrackMaterial } from './track-material.js';
 import { trackGeometry } from './track.scene-asset.js';
 
 /**
@@ -104,7 +96,7 @@ export function partsRackGeometry(style: RaceStyle): BufferGeometry {
 }
 
 export function createPartsRack(style: RaceStyle = 'modern'): Mesh {
-  const mesh = new Mesh(partsRackGeometry(style), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const mesh = new Mesh(partsRackGeometry(style), createTrackMaterial());
   mesh.name = 'Parts Rack';
   mesh.visible = false;
   return mesh;

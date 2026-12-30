@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Euler, Matrix4, Quaternion, Vector3 } from '@iwsdk/core';
+import { NO_SLOT } from './track-material.js';
 
 /**
  * Helpers for building flat-shaded, vertex-coloured low-poly geometry and
@@ -26,9 +27,16 @@ const tmpScale = new Vector3();
 const tmpColor = new Color();
 const centroid = new Vector3();
 
+/** What the track's material reads at each corner (track-material.ts), and what a part without it gets. */
+const TRACK_ATTRIBUTES = [
+  { name: 'slots', size: 4, without: NO_SLOT },
+  { name: 'edge', size: 4, without: 0 },
+] as const;
+
 /**
  * Merge parts into one non-indexed geometry with flat normals and a `color`
- * attribute. Use with a material that has `vertexColors: true`.
+ * attribute. Use with a material that has `vertexColors: true`. The track's
+ * own attributes are kept if any part has them.
  */
 export function mergeParts(parts: Part[]): BufferGeometry {
   const prepared: BufferGeometry[] = [];
@@ -75,8 +83,15 @@ export function mergeParts(parts: Part[]): BufferGeometry {
 
   const positions = new Float32Array(vertexCount * 3);
   const colors = new Float32Array(vertexCount * 3);
+  const extras = TRACK_ATTRIBUTES.filter((e) => prepared.some((g) => g.hasAttribute(e.name))).map((e) => ({
+    ...e,
+    array: new Float32Array(vertexCount * e.size).fill(e.without),
+  }));
   let offset = 0;
   for (const g of prepared) {
+    for (const e of extras) {
+      if (g.hasAttribute(e.name)) e.array.set(g.getAttribute(e.name).array as ArrayLike<number>, (offset / 3) * e.size);
+    }
     const pos = g.getAttribute('position').array as ArrayLike<number>;
     const col = g.getAttribute('color').array as ArrayLike<number>;
     positions.set(pos, offset);
@@ -87,6 +102,7 @@ export function mergeParts(parts: Part[]): BufferGeometry {
   const merged = new BufferGeometry();
   merged.setAttribute('position', new BufferAttribute(positions, 3));
   merged.setAttribute('color', new BufferAttribute(colors, 3));
+  for (const e of extras) merged.setAttribute(e.name, new BufferAttribute(e.array, e.size));
   merged.computeVertexNormals();
   merged.computeBoundingBox();
   merged.computeBoundingSphere();

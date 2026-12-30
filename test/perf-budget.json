@@ -3,8 +3,8 @@
   "scenes": {
     "start": {
       "drawCalls": 18,
-      "triangles": 11367,
-      "sceneTriangles": 11438,
+      "triangles": 9154,
+      "sceneTriangles": 9198,
       "visibleMeshes": 55,
       "programs": 11,
       "geometries": 19,
@@ -13,8 +13,8 @@
     },
     "setup": {
       "drawCalls": 26,
-      "triangles": 22766,
-      "sceneTriangles": 22837,
+      "triangles": 20553,
+      "sceneTriangles": 20597,
       "visibleMeshes": 63,
       "programs": 11,
       "geometries": 27,
@@ -23,8 +23,8 @@
     },
     "play": {
       "drawCalls": 12,
-      "triangles": 8952,
-      "sceneTriangles": 9023,
+      "triangles": 6739,
+      "sceneTriangles": 6783,
       "visibleMeshes": 48,
       "programs": 10,
       "geometries": 17,
@@ -33,8 +33,8 @@
     },
     "race": {
       "drawCalls": 17,
-      "triangles": 18865,
-      "sceneTriangles": 18897,
+      "triangles": 14771,
+      "sceneTriangles": 14815,
       "visibleMeshes": 51,
       "programs": 10,
       "geometries": 22,
@@ -43,8 +43,8 @@
     },
     "tracks": {
       "drawCalls": 25,
-      "triangles": 17292,
-      "sceneTriangles": 17363,
+      "triangles": 13345,
+      "sceneTriangles": 13389,
       "visibleMeshes": 60,
       "programs": 12,
       "geometries": 22,
@@ -53,8 +53,8 @@
     },
     "menu": {
       "drawCalls": 15,
-      "triangles": 9458,
-      "sceneTriangles": 9532,
+      "triangles": 7245,
+      "sceneTriangles": 7289,
       "visibleMeshes": 52,
       "programs": 11,
       "geometries": 20,
@@ -63,8 +63,8 @@
     },
     "build": {
       "drawCalls": 17,
-      "triangles": 22791,
-      "sceneTriangles": 22862,
+      "triangles": 15868,
+      "sceneTriangles": 15912,
       "visibleMeshes": 52,
       "programs": 13,
       "geometries": 25,

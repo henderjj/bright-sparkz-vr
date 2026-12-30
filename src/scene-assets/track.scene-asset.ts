@@ -1,20 +1,34 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshLambertMaterial } from '@iwsdk/core';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Mesh } from '@iwsdk/core';
 import { chainsOf, type Section, sectionAt } from '../sim/layout.js';
 import type { RaceStyle } from '../sim/slot-car.js';
 import { TABLE } from '../sim/play-area.js';
-import { createTrackPoint, LINE_AT, type Path, SLOT_SPACING, Track, TRACK_THICKNESS, TRACK_WIDTH, type TrackPoint } from '../sim/track.js';
+import {
+  createTrackPoint,
+  LINE_AT,
+  type Segment,
+  SLOT_SPACING,
+  Track,
+  TRACK_THICKNESS,
+  TRACK_WIDTH,
+  type TrackPoint,
+} from '../sim/track.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
+import { createTrackMaterial, NO_SLOT, RAIL_OUT } from './track-material.js';
 
 /**
  * The track laid on the table (docs/track-sections.md), built from its layout
  * as one mesh (one draw call): road, slots and rails, kerbs, banking, ramps,
  * bridge pillars and the start gantry. The road follows the same paths the
  * cars drive, so the slots are always where the guide pins go.
+ *
+ * The slots, rails and edge lines are a few millimetres wide, less than a
+ * pixel across the table, so they are not faces of their own, which shimmer.
+ * The road's corners carry how far they are from each slot, and the material
+ * paints them on, smoothed over each pixel (track-material.ts).
  */
 
 const ASPHALT = 0x33363b;
 const UNDERSIDE = 0x1f2125;
-const RAIL = 0xc4cad2;
 const SLOT = 0x0c0d0f;
 const LINE = 0xe9e6dc;
 const KERB = 0xc23b2e;
@@ -25,14 +39,10 @@ const PILLAR = 0xb9862f;
 const CHANGER = 0x2f4a5e;
 
 const HALF = TRACK_WIDTH / 2;
-/** Half the slot's width, how far its rails reach from its middle, and its depth, m. */
-const SLOT_HALF = 0.0018;
-const RAIL_OUT = 0.0052;
-const SLOT_DEPTH = 0.007;
-const EDGE_LINE = [0.0685, 0.071] as const;
-/** Where slots cross, they are laid on the road instead: this far above it, m (test/z-fighting.test.ts). */
-const RAIL_PROUD = 0.0005;
-const SLOT_PROUD = 0.001;
+/** Across the road, its corners are this far left of the middle, m: enough of them for a bank to twist smoothly. */
+const COLUMNS = [-HALF, -SLOT_SPACING / 2, 0, SLOT_SPACING / 2, HALF] as const;
+/** Along sections whose slots wander, corners at most this far apart, m. */
+const WANDER_STEP = 0.02;
 
 /** Triangles by colour, turned into one part each. */
 class Faces {
@@ -60,83 +70,94 @@ function beside(p: TrackPoint, d: number, up: number): [number, number, number] 
   return [p.x - Math.cos(p.yaw) * flat, TABLE.height + TRACK_THICKNESS + p.y - d * Math.sin(p.bank) + up, p.z + Math.sin(p.yaw) * flat];
 }
 
-/** A strip of road from `a` to `b` m left of the centre, `up` above the road (falling to `to`). */
-interface Strip {
-  a: number;
-  b: number;
-  up: number;
-  to?: number;
-  color: (section: number, step: number, bend: boolean) => number;
-}
-
 const asphalt = (section: number) => (section % 2 ? ASPHALT : shade(ASPHALT, 0.86));
+const changer = (section: number) => shade(CHANGER, section % 2 ? 1 : 0.86);
 
-/** Road with two slots sunk into it. The strips meet edge to edge, so none lies over another. */
-function slottedStrips(kerbs: boolean): Strip[] {
-  const lane = SLOT_SPACING / 2;
-  const kerb = (_section: number, step: number, bend: boolean) => (bend && kerbs ? (step % 2 ? KERB : LINE) : ASPHALT);
-  const edge = () => (kerbs ? LINE : ASPHALT);
-  const strips: Strip[] = [
-    { a: -HALF, b: -EDGE_LINE[1], up: 0, color: kerb },
-    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: edge },
-  ];
-  let from: number = -EDGE_LINE[0];
-  for (const c of [-lane, lane]) {
-    strips.push({ a: from, b: c - RAIL_OUT, up: 0, color: asphalt });
-    strips.push({ a: c - RAIL_OUT, b: c - SLOT_HALF, up: 0, color: () => RAIL });
-    strips.push({ a: c - SLOT_HALF, b: c - SLOT_HALF, up: 0, to: -SLOT_DEPTH, color: () => SLOT });
-    strips.push({ a: c - SLOT_HALF, b: c + SLOT_HALF, up: -SLOT_DEPTH, color: () => SLOT });
-    strips.push({ a: c + SLOT_HALF, b: c + SLOT_HALF, up: -SLOT_DEPTH, to: 0, color: () => SLOT });
-    strips.push({ a: c + SLOT_HALF, b: c + RAIL_OUT, up: 0, color: () => RAIL });
-    from = c + RAIL_OUT;
+/** The road's top, with what the material needs to paint the slots, rails, edge lines and kerbs on it. */
+class RoadTop {
+  private positions: number[] = [];
+  private colors: number[] = [];
+  private slots: number[] = [];
+  private edges: number[] = [];
+  private base = new Color();
+  private kerb = new Color();
+
+  /** The paint of the quads to come: the road, and outside its edge lines the kerb (null: neither lines nor kerbs). */
+  paint(base: number, kerb: number | null): void {
+    this.base.setHex(base);
+    this.kerb.setHex(kerb ?? base);
+    this.lined = kerb !== null;
   }
-  strips.push({ a: from, b: EDGE_LINE[0], up: 0, color: asphalt });
-  strips.push({ a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: edge });
-  strips.push({ a: EDGE_LINE[1], b: HALF, up: 0, color: kerb });
-  return strips;
+  private lined = false;
+
+  /** A corner `d` m left of the middle, and how far left it is of up to four slots, m. */
+  corner(at: readonly [number, number, number], d: number, slots: readonly number[]): void {
+    this.positions.push(at[0], at[1], at[2]);
+    this.colors.push(this.base.r, this.base.g, this.base.b);
+    this.edges.push(this.kerb.r, this.kerb.g, this.kerb.b, this.lined ? Math.abs(d) : 0);
+    for (let i = 0; i < 4; i++) this.slots.push(slots[i] ?? NO_SLOT);
+  }
+
+  part(): Part {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
+    geometry.setAttribute('slots', new BufferAttribute(new Float32Array(this.slots), 4));
+    geometry.setAttribute('edge', new BufferAttribute(new Float32Array(this.edges), 4));
+    return { geometry, color: 'own' };
+  }
 }
 
-/** Plain road, for sections whose slots wander: they are laid on top. */
-function plainStrips(color: (section: number) => number, lined: boolean, line = LINE): Strip[] {
-  if (!lined) return [{ a: -HALF, b: HALF, up: 0, color }];
-  return [
-    { a: -HALF, b: -EDGE_LINE[1], up: 0, color: () => ASPHALT },
-    { a: -EDGE_LINE[1], b: -EDGE_LINE[0], up: 0, color: () => line },
-    { a: -EDGE_LINE[0], b: EDGE_LINE[0], up: 0, color },
-    { a: EDGE_LINE[0], b: EDGE_LINE[1], up: 0, color: () => line },
-    { a: EDGE_LINE[1], b: HALF, up: 0, color: () => ASPHALT },
-  ];
+/** One stretch of slot, and the track it is on. */
+interface SlotPiece {
+  track: Track;
+  segment: Segment;
 }
 
-/** Today's track has red and white kerbs and edge lines; the sixties' was plain. */
-const LOOKS = {
-  modern: roadStrips(true),
-  traditional: roadStrips(false),
-} as const satisfies Record<RaceStyle, unknown>;
-
-function roadStrips(kerbs: boolean) {
-  const line = kerbs ? LINE : ASPHALT;
-  return {
-    slotted: slottedStrips(kerbs),
-    plain: plainStrips(asphalt, true, line),
-    changers: plainStrips((i) => shade(CHANGER, i % 2 ? 1 : 0.86), true, line),
-  };
+/** The slots in run `run`, each as its stretches in order. */
+function slotsIn(track: Track, run: number): SlotPiece[][] {
+  return track.paths
+    .map((path) => path.segments.filter((segment) => segment.run === run).map((segment) => ({ track, segment })))
+    .filter((pieces) => pieces.length > 0);
 }
-/** Both roads of a crossroads are one colour, so nothing shows where they meet. */
-const BARE = plainStrips(() => ASPHALT, false);
 
-function roadParts(track: Track, style: RaceStyle): Part[] {
-  const look = LOOKS[style];
+const near = createTrackPoint();
+
+/** How far the point (x, z) lies left of a slot, m, where the slot passes `u` (0 to 1) of the way through its section. */
+function leftOf(pieces: readonly SlotPiece[], u: number, x: number, z: number): number {
+  const { track, segment } = pieces.find((p) => u <= p.segment.u1) ?? pieces[pieces.length - 1];
+  track.along(segment, track.nearestIn(segment, x, z), near);
+  return -Math.cos(near.yaw) * (x - near.x) + Math.sin(near.yaw) * (z - near.z);
+}
+
+/** The slots of each crossroads' two roads, by section: each is painted on the other's asphalt too. */
+type Crossroads = ReadonlyMap<number, readonly SlotPiece[][]>;
+
+function crossroadsOf(tracks: readonly Track[]): Crossroads {
+  const out = new Map<number, SlotPiece[][]>();
+  for (const track of tracks) {
+    track.runs.forEach((run, i) => {
+      if (run.kind === 'cross') out.set(run.section, [...(out.get(run.section) ?? []), ...slotsIn(track, i)]);
+    });
+  }
+  return out;
+}
+
+function roadParts(track: Track, style: RaceStyle, crossroads: Crossroads): Part[] {
+  // Today's track has red and white kerbs and edge lines; the sixties' was plain.
+  const modern = style === 'modern';
   const faces = new Faces();
+  const top = new RoadTop();
   const p = createTrackPoint();
   const q = createTrackPoint();
   track.runs.forEach((run, i) => {
     const bend = run.angle > 0;
     const hill = run.from !== run.to;
-    const wanders =
-      run.kind === 'swap' || run.kind === 'change' || run.kind === 'changeCurve' || run.kind === 'squeeze' || run.kind === 'cross';
-    const strips = !wanders ? look.slotted : run.kind === 'cross' ? BARE : run.kind === 'squeeze' ? look.plain : look.changers;
-    const steps = bend ? Math.round(run.angle / (Math.PI / 32)) : hill ? 8 : 1;
+    const cross = run.kind === 'cross';
+    const changes = run.kind === 'swap' || run.kind === 'change' || run.kind === 'changeCurve';
+    const wanders = changes || run.kind === 'squeeze';
+    const length = bend ? run.radius * run.angle : run.length;
+    const steps = wanders ? Math.ceil(length / WANDER_STEP) : bend ? Math.round(run.angle / (Math.PI / 32)) : hill ? 8 : 1;
     // The second road of a crossroads is only its two arms: the first covers the middle.
     const arm = 0.5 - HALF / Math.max(run.length, 1e-6);
     const spans = run.second
@@ -150,13 +171,27 @@ function roadParts(track: Track, style: RaceStyle): Part[] {
       // The very end of a loop is its beginning; anywhere else, the end of this section.
       return track.centre.at(u === 1 && i === track.runs.length - 1 ? track.lap : u === 1 ? d - 1e-9 : d, out);
     };
+    const slots = cross ? crossroads.get(run.section)! : wanders ? slotsIn(track, i) : [];
+    const corner = (at: TrackPoint, u: number, d: number) => {
+      const place = beside(at, d, 0);
+      const left = cross || wanders ? slots.map((s) => leftOf(s, u, place[0], place[2])) : [d + SLOT_SPACING / 2, d - SLOT_SPACING / 2];
+      top.corner(place, d, left);
+    };
     spans.forEach(([u0, u1], step) => {
       at(u0, p);
       at(u1, q);
-      for (const s of strips) {
-        const to = s.to ?? s.up;
+      // Both roads of a crossroads are one colour, so nothing shows where they meet.
+      const kerb = bend && !wanders && step % 2 ? KERB : bend && !wanders ? LINE : ASPHALT;
+      top.paint(cross ? ASPHALT : changes ? changer(i) : asphalt(i), modern && !cross ? kerb : null);
+      for (let c = 1; c < COLUMNS.length; c++) {
         // Seen from above with the track running up, a is on the right of b.
-        faces.quad(s.color(i, step, bend), beside(p, s.a, s.up), beside(q, s.a, s.up), beside(q, s.b, to), beside(p, s.b, to));
+        const [a, b] = [COLUMNS[c - 1], COLUMNS[c]];
+        corner(p, u0, a);
+        corner(q, u1, a);
+        corner(q, u1, b);
+        corner(p, u0, a);
+        corner(q, u1, b);
+        corner(p, u0, b);
       }
       // The sides, down to the table under a bank, and the underside of a bridge.
       const side = shade(ASPHALT, 0.7);
@@ -170,25 +205,7 @@ function roadParts(track: Track, style: RaceStyle): Part[] {
       if (Math.max(p.y, q.y) > 0.002) faces.quad(UNDERSIDE, foot(p, HALF), foot(q, HALF), foot(q, -HALF), foot(p, -HALF));
     });
   });
-  // Slots laid along the paths the cars take, where they wander.
-  const lay = (path: Path) => {
-    for (const s of path.segments) {
-      const run = track.runs[s.run];
-      if (path.id < 2 && !['swap', 'squeeze', 'cross', 'change', 'changeCurve'].includes(run.kind)) continue;
-      const steps = Math.max(1, Math.ceil(s.length / 0.03));
-      for (let k = 0; k < steps; k++) {
-        track.along(s, (s.length * k) / steps, p);
-        track.along(s, (s.length * (k + 1)) / steps, q);
-        const strip = (a: number, b: number, up: number, color: number) => {
-          faces.quad(color, beside(p, a, up), beside(q, a, up), beside(q, b, up), beside(p, b, up));
-        };
-        strip(-RAIL_OUT, RAIL_OUT, RAIL_PROUD, RAIL);
-        strip(-SLOT_HALF, SLOT_HALF, SLOT_PROUD, SLOT);
-      }
-    }
-  };
-  track.paths.forEach(lay);
-  return faces.parts();
+  return [top.part(), ...faces.parts()];
 }
 
 /** Brass pillars under a bridge, wherever they would not stand on the road below. */
@@ -261,15 +278,16 @@ function gantryParts(track: Track, run: number): Part[] {
   return parts;
 }
 
-const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const material = createTrackMaterial();
 
 /** Everything a layout looks like, finished or not. */
 export function trackGeometry(sections: readonly Section[], style: RaceStyle = 'modern'): BufferGeometry {
   const parts: Part[] = [];
-  for (const chain of chainsOf(sections)) {
-    const track = new Track(chain.runs, chain.closed);
-    parts.push(...roadParts(track, style), ...pillarParts(track, sections));
-    const start = chain.runs.findIndex((r) => r.kind === 'start');
+  const tracks = chainsOf(sections).map((chain) => new Track(chain.runs, chain.closed));
+  const crossroads = crossroadsOf(tracks);
+  for (const track of tracks) {
+    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections));
+    const start = track.runs.findIndex((r) => r.kind === 'start');
     if (start >= 0) parts.push(...gantryParts(track, start));
   }
   return mergeParts(parts);
