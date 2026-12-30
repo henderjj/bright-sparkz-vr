@@ -13,6 +13,7 @@ import {
   SphereGeometry,
 } from '@iwsdk/core';
 import { type CarModel, CARS, type MagnetKind } from '../sim/slot-car.js';
+import { litByCars } from './car-light.js';
 import { beam, mergeParts, type Part, shade } from './lowpoly.js';
 import { cutHole, type Facing, numberStrokes, type Outline, paintOn, roundOutline } from './markings.js';
 
@@ -32,6 +33,7 @@ const RIM = 0xb8bcc4;
 const CARBON = 0x202226;
 const ARCH_DARK = 0x0c0d0f;
 const STRIPE = 0xf1ede2;
+/** Only lamps' faces are these two colours: they glow at night (docs/night.md). */
 const LAMP = 0xfff3c4;
 const TAIL_LAMP = 0xd8281e;
 
@@ -680,10 +682,16 @@ function carParts({ model, paint, number, magnet }: CarLook): Part[] {
   return parts;
 }
 
-const paintwork = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const paintwork = litByCars(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), true);
 
 export function carGeometry(look: CarLook): BufferGeometry {
-  return mergeParts(carParts(look));
+  const parts = carParts(look);
+  for (const { geometry, color } of parts) {
+    if (color !== LAMP && color !== TAIL_LAMP) continue;
+    const corners = geometry.getAttribute('position').count;
+    geometry.setAttribute('glow', new BufferAttribute(new Float32Array(corners).fill(1), 1));
+  }
+  return mergeParts(parts);
 }
 
 export function createCar(look: CarLook): Mesh {

@@ -153,13 +153,13 @@ export interface CarView {
   launch: Launch;
   /** The trigger as this page knows it, 0 to 1. */
   throttle: number;
-  /** Its paint, and the mesh as drawn. */
+  /** Its paint, what else it looks like, and the mesh as drawn. */
   paint: number;
+  look: CarLook;
   mesh: Mesh;
 }
 
 interface FleetCar extends CarView {
-  look: CarLook;
   entity: Entity;
   shadow: Mesh;
   ring: Mesh;
@@ -581,7 +581,7 @@ export class SlotCarSystem extends createSystem({}) {
     for (const c of this.cars) {
       const own = c.id === this.me;
       let index = own ? mine : theirs;
-      let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar);
+      let model: CarModel = own ? myCar() : carIn(settings.style, playerLook.opponentCar, settings.night);
       let number = own ? settings.number : playerLook.opponentNumber;
       if (this.isComputer(c.id)) {
         index = mine + 1;

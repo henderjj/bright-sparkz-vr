@@ -41,6 +41,16 @@
       "textures": 5,
       "objects": 1445
     },
+    "night": {
+      "drawCalls": 16,
+      "triangles": 16454,
+      "sceneTriangles": 16498,
+      "visibleMeshes": 38,
+      "programs": 13,
+      "geometries": 23,
+      "textures": 5,
+      "objects": 1255
+    },
     "tracks": {
       "drawCalls": 25,
       "triangles": 13345,

@@ -1,4 +1,5 @@
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Mesh, MeshBasicMaterial, Shape, Vector2, MeshLambertMaterial } from '@iwsdk/core';
+import { litByCars } from './car-light.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
 import { LIP, ROOM, TABLE } from '../sim/play-area.js';
 
@@ -188,7 +189,9 @@ function tableParts(): Part[] {
   return parts;
 }
 
-const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const material = litByCars(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+/** The lamps' lit undersides, which the scene's light would leave dark. NightSystem puts them out. */
+export const lampLight = new MeshBasicMaterial({ vertexColors: true });
 
 function mesh(parts: Part[], name: string): Mesh {
   const m = new Mesh(mergeParts(parts), material);
@@ -199,13 +202,12 @@ function mesh(parts: Part[], name: string): Mesh {
 /** Walls, floor and ceiling. */
 export function createRoom(): Mesh {
   const room = mesh(roomParts(), 'Race Room');
-  // The lamps' lit undersides, which the scene's light would leave dark.
   const lit = [-1, 1].map((side): Part => ({
     geometry: new CylinderGeometry(0.215, 0.215, 0.012, 14),
     color: GLOW,
     position: [TABLE.x + side * LAMP_SPREAD, LAMP_RIM - 0.012, TABLE.z],
   }));
-  room.add(new Mesh(mergeParts(lit), new MeshBasicMaterial({ vertexColors: true })));
+  room.add(new Mesh(mergeParts(lit), lampLight));
   return room;
 }
 

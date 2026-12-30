@@ -27,16 +27,17 @@ const tmpScale = new Vector3();
 const tmpColor = new Color();
 const centroid = new Vector3();
 
-/** What the track's material reads at each corner (track-material.ts), and what a part without it gets. */
-const TRACK_ATTRIBUTES = [
+/** What the track's material reads at each corner (track-material.ts), which faces are lamps (car-light.ts), and what a part without them gets. */
+const EXTRA_ATTRIBUTES = [
   { name: 'slots', size: 4, without: NO_SLOT },
   { name: 'edge', size: 4, without: 0 },
+  { name: 'glow', size: 1, without: 0 },
 ] as const;
 
 /**
  * Merge parts into one non-indexed geometry with flat normals and a `color`
- * attribute. Use with a material that has `vertexColors: true`. The track's
- * own attributes are kept if any part has them.
+ * attribute. Use with a material that has `vertexColors: true`. The extra
+ * attributes above are kept if any part has them.
  */
 export function mergeParts(parts: Part[]): BufferGeometry {
   const prepared: BufferGeometry[] = [];
@@ -83,7 +84,7 @@ export function mergeParts(parts: Part[]): BufferGeometry {
 
   const positions = new Float32Array(vertexCount * 3);
   const colors = new Float32Array(vertexCount * 3);
-  const extras = TRACK_ATTRIBUTES.filter((e) => prepared.some((g) => g.hasAttribute(e.name))).map((e) => ({
+  const extras = EXTRA_ATTRIBUTES.filter((e) => prepared.some((g) => g.hasAttribute(e.name))).map((e) => ({
     ...e,
     array: new Float32Array(vertexCount * e.size).fill(e.without),
   }));

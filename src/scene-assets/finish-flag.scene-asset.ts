@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, CylinderGeometry, Mesh, MeshLambertMaterial, SphereGeometry } from '@iwsdk/core';
+import { litByCars } from './car-light.js';
 import { mergeParts, type Part } from './lowpoly.js';
 
 /**
  * The chequered flags that come up on either side of the start gantry at the
  * end of a race (docs/racing.md). A flag stands on its pole at the origin and
  * streams towards +X. Both sides of the cloth are modelled, so it draws with
- * the same shader as the track and none has to be compiled as a race ends.
+ * the same shader as the room and none has to be compiled as a race ends.
  */
 
 const WHITE = 0xf1eee6;
@@ -29,7 +30,7 @@ const SWING = 0.016;
 const RIPPLE = 55;
 const PACE = 9;
 
-const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const material = litByCars(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 
 function cloth(color: number, odd: number): Part {
   const at: number[] = [];

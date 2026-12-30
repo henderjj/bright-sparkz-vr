@@ -4,7 +4,7 @@ import { carGeometry, createGhostCar } from '../scene-assets/slot-car.scene-asse
 import { myCar, settings } from '../settings.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { ghostAt, type GhostLap, LapTimer, readGhost } from '../sim/ghost-lap.js';
-import { CARS } from '../sim/slot-car.js';
+import { carIn, CARS } from '../sim/slot-car.js';
 import { LINE_AT } from '../sim/track.js';
 import { building } from './build-state.js';
 import { pause } from './pause-state.js';
@@ -75,6 +75,8 @@ export class TrialSystem extends createSystem({}) {
       () => course.changed.delete(again),
       onSettingChange((key) => {
         if (key === 'mode' || key === 'car' || key === 'style' || key === 'magnet') this.fresh();
+        // Night only matters to the clock if it changes the car.
+        else if (key === 'night' && carIn(settings.style, settings.car, true) !== carIn(settings.style, settings.car)) this.fresh();
       }),
       () => {
         if (active === this) active = null;

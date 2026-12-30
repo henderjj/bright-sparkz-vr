@@ -91,6 +91,8 @@ export interface Settings {
   laneButton: boolean;
   /** Every car has the host's magnet. */
   sameMagnet: boolean;
+  /** The room lights are down, and the cars race by their own lamps (docs/night.md). */
+  night: boolean;
   /** Small sixties cars on plain track, or today's bigger ones: everyone at the table races the same style. */
   style: RaceStyle;
   /** This player's car, and its race number, 1 to 99. */
@@ -155,6 +157,7 @@ export const DEFAULT_SETTINGS: Settings = {
   halves: false,
   laneButton: true,
   sameMagnet: false,
+  night: false,
   style: 'modern',
   car: 'hypercar',
   number: 7,
@@ -229,6 +232,7 @@ export function parseSettings(search: string): Settings {
     halves: bool(params, 'halves', d.halves),
     laneButton: bool(params, 'laneButton', d.laneButton),
     sameMagnet: bool(params, 'sameMagnet', d.sameMagnet),
+    night: bool(params, 'night', d.night),
     style: oneOf(params, 'style', RACE_STYLES, d.style),
     car: oneOf(params, 'car', CAR_MODELS, d.car),
     number: Math.round(num(params, 'number', d.number, 1, 99)),
@@ -284,7 +288,7 @@ export const settings: Settings =
 
 if (typeof window !== 'undefined') (window as { __settings?: Settings }).__settings = settings;
 
-/** The car this player drives: the one they chose, or its opposite number in the style being raced. */
+/** The car this player drives: the one they chose, or what stands in for it in the style being raced, or at night. */
 export function myCar(): CarModel {
-  return carIn(settings.style, settings.car);
+  return carIn(settings.style, settings.car, settings.night);
 }

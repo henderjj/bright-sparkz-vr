@@ -1448,6 +1448,33 @@ async function main() {
     },
     5000,
   ).catch(() => evalInApp('window.__car.all()'));
+  // Night, picked with the ray: the room goes dark and both cars' lamps come on. Then day again for the race.
+  const night = () =>
+    evalInApp('({ dark: window.__night.dark, glows: window.__night.glows, lamps: window.__night.lamps.map((l) => l.head) })');
+  await rayClick(elementPosition('start-panel', 'setup-night-1'));
+  const fallen = await waitFor(
+    'night to fall',
+    () => {
+      const n = night();
+      return n.dark === 1 && n;
+    },
+    20000,
+  ).catch(night);
+  iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-night.png'], {});
+  await rayClick(elementPosition('start-panel', 'setup-night-0'));
+  const risen = await waitFor(
+    'day to come back',
+    () => {
+      const n = night();
+      return n.dark === 0 && n;
+    },
+    20000,
+  ).catch(night);
+  check(
+    "Night, picked on the set-up screen, darkens the room and lights both cars' lamps; Day puts them out",
+    fallen.dark === 1 && fallen.glows === 8 && fallen.lamps.every((l) => l === 1) && risen.dark === 0 && risen.glows === 0,
+    `${JSON.stringify(fallen)}, then ${JSON.stringify(risen)}`,
+  );
   // The page watches the wait before the lights itself, with the trigger pulled for its first second, so a slow reply can't miss it.
   evalInApp(`(() => {
     const seen = (window.__early = { looks: 0, moved: 0, done: false });
