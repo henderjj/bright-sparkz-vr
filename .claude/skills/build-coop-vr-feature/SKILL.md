@@ -75,7 +75,7 @@ Rendering traps:
 - **No CDN assets** (controller or hand models, fonts): the headless tests can't fetch them and the drawn gloves already replace the controllers.
 - **T-junction cracks.** Where one face is split (a hole cut, a bake that subdivides near the player) beside a coplanar face that isn't, the shared edge gets a crack that sparkles with the sky behind it. Split the neighbours along the shared edge too, and build a big flat piece with holes in it as several plates rather than one shape: earcut fans long slivers from the holes to far corners.
 - **The near plane.** Anything the player brings an eye up to (a sight, a scope, a map held close) vanishes nearer than `render.near` (5 cm). Move it back from the eye, drawn over what is behind it, rather than lowering the near plane.
-- **Panels with the depth test off** paint over whatever is drawn before them, IWSDK's own ray included, and over nearer things too, which is a depth clash: place them where nothing nearer overlaps. Draw anything that must show on a panel after it (`PANEL_RENDER_ORDER` + 1), as `MenuPointerSystem` does.
+- **Panels with the depth test off** paint over whatever is drawn before them, IWSDK's own ray included, and over nearer things too, which is a depth clash: leave it off only on the flat page (`PanelUi.setInRoom`). Draw anything that must show on a panel after it (`PANEL_RENDER_ORDER` + 1), as `MenuPointerSystem` does.
 
 Bodies, hands and comfort:
 
@@ -92,7 +92,7 @@ Bodies, hands and comfort:
 Menus and input:
 
 - Settings that apply at once live in the in-VR game menu (Y on the left controller, B or Y closes, M on a PC page); ones read at load go on its Developer page and reload. Rules, track and car go on the set-up screen (`src/setup.ts`), not in Settings. Never ask the player to edit URL parameters, though every setting also reads from the URL for tests.
-- Show every choice as a row of buttons; dropdowns don't work with a ray. Panels open about 1.3 m away and never block the view once the game is running.
+- Show every choice as a row of buttons; dropdowns don't work with a ray. Panels open over the table, about 1.25 m away, and never block the view once the game is running.
 - UIKitML `:hover` sticks under an XR ray; never use hover for a selected look.
 - Keep the page's own Enter VR button and ask for the microphone on the 2D page before VR.
 - Vibration: try WebXR haptic pulse, then Gamepad rumble (`src/systems/haptics.ts`); Chrome on PC may pass neither.

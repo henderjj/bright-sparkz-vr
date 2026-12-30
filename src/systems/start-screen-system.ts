@@ -20,11 +20,6 @@ import { chime } from './sound-system.js';
 import { importFiles } from './track-files.js';
 import { chooseTrack, course } from './track-system.js';
 
-/** Where the start screen stands in VR: ahead of the head and a little below the eyes, m. */
-const DISTANCE = 1.3;
-const DROP = 0.2;
-/** Turned further than this from the screen, the player gets it put back in front of them, rad. */
-const REPLACE_ANGLE = 1.2;
 /** A friend who drops out and is back this soon finds the game as it was: no set-up screen comes up over it, ms. */
 const BLIP_MS = 20000;
 const KEYS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -52,6 +47,8 @@ interface StartScreenDebug {
   shown(id: string): boolean;
   /** Where the screen stands in VR, floor space. */
   position(): number[];
+  /** Whether it is among the things in the room (VR), not drawn over them. */
+  readonly standing: boolean;
   /** Import backup files, as picking them does. */
   importFiles(files: File[]): Promise<void>;
 }
@@ -324,6 +321,9 @@ export class StartScreenSystem extends createSystem({}) {
       text: (id) => ui.text(id),
       shown: (id) => ui.isShown(id),
       position: () => ui.object.position.toArray(),
+      get standing() {
+        return ui.standing;
+      },
       importFiles: (files) => importFiles(files, setup.say),
     };
   }
@@ -337,7 +337,7 @@ export class StartScreenSystem extends createSystem({}) {
     }
     const shown = this.page !== null && !startScreen.aside;
     if (shown !== ui.visible) {
-      // Back from the game menu, it stands where the player is looking now.
+      // Back from the game menu, it stands where the player is now.
       this.needsPlace ||= shown;
       ui.setVisible(shown);
     }
@@ -350,10 +350,8 @@ export class StartScreenSystem extends createSystem({}) {
       return;
     }
     const head = this.player.head;
-    if (this.needsPlace || ui.angleFromHead(head) > REPLACE_ANGLE) {
-      this.needsPlace = false;
-      ui.place(head, DISTANCE, DROP);
-    }
+    ui.stand(head, this.needsPlace);
+    this.needsPlace = false;
   }
 
   /** One screen back, as B does: to the main menu, or the game this is over. A lobby is left only with its own button. */

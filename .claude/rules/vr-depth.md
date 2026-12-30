@@ -14,6 +14,7 @@ For anything you draw, place or move in VR, what covers what must agree with how
 
 - Give a panel, sign or label a place where nothing solid comes between it and the player's eyes, and where it doesn't pass through anything. Check from sitting and standing eye height, and from every place the player can stand. A set distance ahead of the head is not enough: seated, it can end up inside the table.
 - Prefer a fixed place in the world over one that follows the head.
+- The menus stand in the empty air over the table, with the depth test on in VR ([docs/start-and-menu.md](../../docs/start-and-menu.md#where-the-menus-stand)). Keep that air clear when adding to the room, and stand a new panel there with `PanelUi.stand`.
 - Don't use `depthTest: false` or a high `renderOrder` to hide an overlap. Move the thing instead. Hands and held objects nearer than a panel must show in front of it.
 - Drawing over the world is right only when nothing nearer can be covered (a fade to black over the whole view), or for a mark at the same depth as what it is drawn on (the pointer's dot on a panel). Say which in a comment beside it.
 

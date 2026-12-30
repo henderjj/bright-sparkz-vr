@@ -4,7 +4,7 @@ Ported from Track & Barrel VR (December 2026), where players found the menus har
 
 ## What was wrong
 
-- **The panel was drawn over the ray.** The panels are drawn after the world with the depth test off (`PanelUi`, render order `PANEL_RENDER_ORDER`, 20), so the game's props never cut through them. IWSDK's ray is an ordinary see-through mesh at render order 0, drawn before them, so wherever it crossed a panel the panel painted over it.
+- **The panel was drawn over the ray.** The panels are drawn after the world with the depth test off (`PanelUi`, render order `PANEL_RENDER_ORDER`, 20), so the game's props never cut through them. (Since then they stand clear of everything over the table and take the depth test in VR, [start-and-menu.md](start-and-menu.md#where-the-menus-stand), but are still drawn after the world.) IWSDK's ray is an ordinary see-through mesh at render order 0, drawn before them, so wherever it crossed a panel the panel painted over it.
 - **IWSDK's ray is a short stub.** IWSDK 1.2.0 draws its ray at most about 25 cm long, fading out by 30 cm, however far away the hit is. A menu 1 to 1.5 m away is never reached.
 - **The cursor was hidden and pale.** IWSDK's cursor is a white, depth-tested dot: anything between the player and the panel hides it, and on a light panel it barely shows.
 - **A press could be lost.** The pointer library's `click` (@pmndrs/pointer-events) counts only when the trigger goes down and up on the very same object (a button's background, or one of its words, which are separate children) within 0.8 s. Squeezing a trigger tips the controller: at 1.4 m a degree moves the dot about 2.5 cm, enough to slide off a word onto the card behind it, and the press was lost.
