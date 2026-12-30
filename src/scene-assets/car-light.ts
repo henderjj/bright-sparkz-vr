@@ -34,7 +34,7 @@ export const carLight = {
   tail: { value: Array.from({ length: MAX_CARS }, () => new Vector3()) },
   /** The colour of its headlamps. */
   tint: { value: Array.from({ length: MAX_CARS }, () => new Color(1, 1, 1)) },
-  /** How bright lamp faces glow (only on materials that have them). */
+  /** How bright lamp faces glow; 0 by day, when no lamp is lit. */
   glow: { value: 0 },
 };
 
@@ -42,9 +42,6 @@ export const carLight = {
 export const BEAM_REACH = 1.6;
 
 const VERTEX_PARS = /* glsl */ `
-uniform mat4 lampSpace[ ${MAX_CARS} ];
-varying vec3 vLampAt[ ${MAX_CARS} ];
-varying vec3 vLampNormal[ ${MAX_CARS} ];
 #ifdef LAMP_FACES
 	attribute float glow;
 	varying float vGlow;
@@ -52,34 +49,19 @@ varying vec3 vLampNormal[ ${MAX_CARS} ];
 `;
 
 const VERTEX = /* glsl */ `
-{
-	vec4 lampAt = vec4( transformed, 1.0 );
-	vec3 lampNormal = objectNormal;
-	#ifdef USE_INSTANCING
-		lampAt = instanceMatrix * lampAt;
-		lampNormal = mat3( instanceMatrix ) * lampNormal;
-	#endif
-	lampAt = modelMatrix * lampAt;
-	lampNormal = mat3( modelMatrix ) * lampNormal;
-	for ( int i = 0; i < ${MAX_CARS}; i ++ ) {
-		vLampAt[ i ] = ( lampSpace[ i ] * lampAt ).xyz;
-		vLampNormal[ i ] = mat3( lampSpace[ i ] ) * lampNormal;
-	}
-}
 #ifdef LAMP_FACES
 	vGlow = glow;
 #endif
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
+uniform mat4 lampSpace[ ${MAX_CARS} ];
 uniform vec4 lampPower[ ${MAX_CARS} ];
 uniform vec3 lampHead[ ${MAX_CARS} ];
 uniform vec3 lampTail[ ${MAX_CARS} ];
 uniform vec3 lampTint[ ${MAX_CARS} ];
-varying vec3 vLampAt[ ${MAX_CARS} ];
-varying vec3 vLampNormal[ ${MAX_CARS} ];
+uniform float lampGlow;
 #ifdef LAMP_FACES
-	uniform float lampGlow;
 	varying float vGlow;
 #endif
 
@@ -113,10 +95,17 @@ vec3 carLamps( vec4 power, vec3 head, vec3 tail, vec3 tint, vec3 at, vec3 normal
 }
 `;
 
+// Where the pixel is comes from what three.js's shaders have for their own use, so that by day there is nothing more to
+// carry from the corners of each triangle, and nothing to do here but look at the switch.
 const FRAGMENT = /* glsl */ `
-for ( int i = 0; i < ${MAX_CARS}; i ++ ) {
-	if ( lampPower[ i ].x > 0.0 ) {
-		reflectedLight.directDiffuse += RECIPROCAL_PI * diffuseColor.rgb * carLamps( lampPower[ i ], lampHead[ i ], lampTail[ i ], lampTint[ i ], vLampAt[ i ], vLampNormal[ i ] );
+if ( lampGlow > 0.0 ) {
+	mat3 roomFromView = transpose( mat3( viewMatrix ) );
+	vec4 lampAt = vec4( roomFromView * ( - vViewPosition - viewMatrix[ 3 ].xyz ), 1.0 );
+	vec3 lampNormal = roomFromView * normal;
+	for ( int i = 0; i < ${MAX_CARS}; i ++ ) {
+		if ( lampPower[ i ].x > 0.0 ) {
+			reflectedLight.directDiffuse += RECIPROCAL_PI * diffuseColor.rgb * carLamps( lampPower[ i ], lampHead[ i ], lampTail[ i ], lampTint[ i ], ( lampSpace[ i ] * lampAt ).xyz, mat3( lampSpace[ i ] ) * lampNormal );
+		}
 	}
 }
 #ifdef LAMP_FACES
@@ -141,7 +130,7 @@ export function litByCars<M extends MeshLambertMaterial | MeshStandardMaterial>(
     shader.uniforms.lampGlow = carLight.glow;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${VERTEX}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAGMENT}`);
