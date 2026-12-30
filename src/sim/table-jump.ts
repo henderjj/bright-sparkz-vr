@@ -6,7 +6,7 @@
  */
 
 import { TABLE } from './play-area.js';
-import { turnAboutHead } from './room-walk.js';
+import { atTable, turnAboutHead } from './room-walk.js';
 
 export interface JumpSpot {
   /** Where the head goes. */
@@ -47,6 +47,30 @@ export const PIN_HEIGHT = 1.2;
 /** Whether a head at (x, z) is on the spot. */
 export function standingOn(spot: JumpSpot, x: number, z: number): boolean {
   return (spot.x - x) ** 2 + (spot.z - z) ** 2 < SPOT_TAKEN * SPOT_TAKEN;
+}
+
+/**
+ * The spot that a player over the table at (x, z) is taken to when building
+ * ends: the nearest that is free. `other` is the opponent's head, if there is
+ * one. When both come out at once each page moves its own player, so the one
+ * who `givesWay` leaves the other the spot nearest to them.
+ */
+export function wayOut(x: number, z: number, other: { px: number; pz: number } | null, givesWay: boolean): JumpSpot {
+  const theirs = other && givesWay && atTable(other.px, other.pz) ? nearestSpot(other.px, other.pz, null, null) : null;
+  return nearestSpot(x, z, other, theirs);
+}
+
+function nearestSpot(x: number, z: number, other: { px: number; pz: number } | null, not: JumpSpot | null): JumpSpot {
+  let best = JUMP_SPOTS[0];
+  let least = Infinity;
+  for (const spot of JUMP_SPOTS) {
+    if (spot === not || (other && standingOn(spot, other.px, other.pz))) continue;
+    const away = (spot.x - x) ** 2 + (spot.z - z) ** 2;
+    if (away >= least) continue;
+    least = away;
+    best = spot;
+  }
+  return best;
 }
 
 /** The angle between a ray from (x, y, z) along the unit vector (dx, dy, dz) and the nearest part of a spot's pin, radians. */

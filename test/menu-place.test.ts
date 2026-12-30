@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GANTRY_TOP } from '../src/scene-assets/track.scene-asset.js';
-import { MENU_AHEAD, MENU_SIZE, MENU_Y, MenuPlace } from '../src/sim/menu-place.js';
+import { MENU_AHEAD, MENU_SIZE, MENU_Y, IN_TABLE, MenuPlace } from '../src/sim/menu-place.js';
 import { ROOM, TABLE } from '../src/sim/play-area.js';
 import { JUMP_SPOTS } from '../src/sim/table-jump.js';
 
@@ -47,6 +47,42 @@ describe('where the menus stand', () => {
       expect(Math.hypot(spot.x - place.x, spot.z - place.z)).toBeCloseTo(MENU_AHEAD, 1);
       expect(Math.cos(place.yaw - spot.yaw)).toBeGreaterThan(0.99);
     }
+  });
+
+  it('is ahead of a player in the table whichever way they look, clear of the walls and their shelves', () => {
+    for (let x = -1.25; x <= 1.25; x += 0.25) {
+      for (let z = TABLE.z - 0.45; z <= TABLE.z + 0.45; z += 0.15) {
+        for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 12) {
+          const place = new MenuPlace();
+          place.settle(x, z, true, yaw);
+          expect(place.side).toBe(IN_TABLE);
+          const away = Math.hypot(place.x - x, place.z - z);
+          expect(away).toBeGreaterThan(0.95);
+          expect(away).toBeLessThan(MENU_AHEAD + 0.01);
+          expect((-Math.sin(yaw) * (place.x - x) - Math.cos(yaw) * (place.z - z)) / away).toBeCloseTo(1, 6);
+          for (const end of [-1, 1]) {
+            const ex = place.x + (end * Math.cos(place.yaw) * MENU_SIZE.width) / 2;
+            const ez = place.z - (end * Math.sin(place.yaw) * MENU_SIZE.width) / 2;
+            expect(Math.abs(ex - ROOM.x)).toBeLessThan(ROOM.width / 2 - 0.25);
+            expect(Math.abs(ez - ROOM.z)).toBeLessThan(ROOM.length / 2 - 0.1);
+          }
+        }
+      }
+    }
+  });
+
+  it('stays put as a player in the table looks about or leans in, and is on their side once they are out', () => {
+    const place = new MenuPlace();
+    place.settle(0, TABLE.z, true, 0);
+    expect(place.settle(0, TABLE.z, false, 2)).toBe(false);
+    expect(place.settle(0, TABLE.z - 0.4, false, 0)).toBe(false);
+    expect(place.settle(0, TABLE.z, true, 0.1)).toBe(false);
+    // Opened again facing the other way, it is there.
+    expect(place.settle(0, TABLE.z, true, Math.PI)).toBe(true);
+    expect(place.z).toBeGreaterThan(TABLE.z + 1);
+    expect(place.settle(JUMP_SPOTS[0].x, JUMP_SPOTS[0].z, false, 0)).toBe(true);
+    expect(place.side).toBe(0);
+    expect(place.z).toBeCloseTo(TABLE.z, 1);
   });
 
   it('comes up where it was, and stays put while it is open', () => {

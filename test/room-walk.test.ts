@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Object3D, Vector3 } from '@iwsdk/core';
 import { OPPONENT_SPOT, ROOM, TABLE } from '../src/sim/play-area.js';
 import {
+  atTable,
   clampStep,
   glideLeft,
   limitStep,
@@ -49,6 +50,23 @@ describe('moving about the room', () => {
     expect(go(0, lean, 0, -1, 1)[1]).toBeCloseTo(lean, 9);
     expect(go(0, lean, 0.5, 0, 1)[0]).toBeCloseTo(0.5, 1);
     expect(go(0, lean, 0, 1, 0.2)[1]).toBeGreaterThan(lean + 0.15);
+  });
+
+  it('lets a player through the table while it is being built on, but not through the walls', () => {
+    const step: [number, number] = [0, 0];
+    expect(limitStep(0, EDGE_Z, 0, -0.1, step, true)).toEqual([0, -0.1]);
+    expect(limitStep(0, TABLE.z, 0.1, -0.1, step, true)).toEqual([0.1, -0.1]);
+    expect(limitStep(WALK_HALF_WIDTH, TABLE.z, 0.1, 0, step, true)).toEqual([0, 0]);
+    // Closed again with them still in it, they can only come out.
+    expect(limitStep(0, TABLE.z + 0.1, 0, -0.1, step)).toEqual([0, 0]);
+    expect(limitStep(0, TABLE.z + 0.1, 0, 0.1, step)).toEqual([0, 0.1]);
+  });
+
+  it('counts a head as at the table only past the edge it is stopped at', () => {
+    expect(atTable(0, TABLE.z)).toBe(true);
+    expect(atTable(0, EDGE_Z - 0.01)).toBe(true);
+    expect(atTable(...go(0, 0, 0, -WALK_SPEED, 1))).toBe(false);
+    expect(atTable(0, 0)).toBe(false);
   });
 
   it('leaves both starting spots clear of the table', () => {
