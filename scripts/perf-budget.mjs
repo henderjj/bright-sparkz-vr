@@ -38,7 +38,7 @@ const UPDATE = process.argv.includes('--update');
  */
 const SCENES = [
   { name: 'start', setup: null },
-  // All four cars, the one being looked at turning, and the one in the rail.
+  // A page of four cars, the one being looked at turning, and the one in the rail.
   { name: 'setup', setup: "window.__startScreen.click('start-single'); window.__startScreen.click('setup-tab-car')" },
   { name: 'play', setup: 'window.__startScreen.skip()' },
   // The most there is to draw: the longest track, with a computer car, both driving.

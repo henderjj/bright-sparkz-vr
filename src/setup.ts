@@ -89,7 +89,8 @@ export function rulesName(s: Game, friend = ''): string {
 export function raceSummary(s: Game, track: string, car: CarModel, friend = ''): string {
   const what = { race: `${s.laps} laps`, trial: 'against the clock', free: 'no lap limit' }[s.mode];
   const who = s.mode === 'trial' ? '' : `, ${against(s, friend)}`;
-  return `${track}, ${what}${who}, ${CARS[car].name.toLowerCase()}`;
+  const { name } = CARS[car];
+  return `${track}, ${what}${who}, ${name.startsWith('GT') ? name : name.toLowerCase()}`;
 }
 
 /** `racing`: a race is on, which building would end. `friend`: who builds too, '' for nobody. `draft`: a track was left half built, and there is room for one. */
@@ -118,13 +119,16 @@ export function againWords(raced: boolean, building: boolean, s: Game, track: st
 export const CAR_ABOUT: Record<CarModel, string> = {
   hypercar: 'Balanced. A good first car.',
   eighties: 'The fastest on a straight, and slower to change direction.',
+  gt: 'Heavy and steady, but quick to go once it slides.',
+  rally: 'Loose and slidy. Big slides you can hold.',
+  formula: 'Light and quick, above all with a magnet.',
   sixties: 'Slides early, and is easy to catch.',
   grandprix: 'Small and light. Quick away, and lively in a bend.',
 };
 
 const span = (value: number, low: number, high: number) => 0.25 + (0.75 * (value - low)) / (high - low);
 
-/** The car's bars, as shares of a full one: the best of the four fills it, the least a quarter of it. */
+/** The car's bars, as shares of a full one: the best of them fills it, the least a quarter of it. */
 export function carBars(model: CarModel): { grip: number; pull: number; speed: number } {
   const all = Object.values(CARS);
   const share = (of: (c: (typeof all)[number]) => number) => {
@@ -136,6 +140,13 @@ export function carBars(model: CarModel): { grip: number; pull: number; speed: n
 
 /** `number` stepped by `by`, round and round 1 to 99. */
 export const stepNumber = (number: number, by: number): number => ((((number - 1 + by) % 99) + 99) % 99) + 1;
+
+/** How many car cards the strip has room for beside the number and magnet. */
+export const CAR_CARDS = 4;
+
+/** The page of the strip with `model` on it, of `models` in order. */
+export const carPageOf = (models: readonly CarModel[], model: CarModel): number =>
+  Math.max(0, Math.floor(models.indexOf(model) / CAR_CARDS));
 
 /** Which of `count` cards are on show: `from`, and how many, when at most `most` fit and `fewer` once there are arrows to turn the page. */
 export function cardPage(

@@ -1371,6 +1371,8 @@ async function main() {
   await menuButtonPress();
   await rayClick(elementPosition('menu-panel', 'menu-setup'));
   await rayClick(elementPosition('start-panel', 'setup-tab-car'));
+  // The coupe is on the second page of cards.
+  await rayClick(elementPosition('start-panel', 'setup-cars-on'));
   await rayClick(elementPosition('start-panel', 'setup-car-sixties'));
   await rayClick(elementPosition('start-panel', 'setup-number-ten'));
   iwsdk(['browser', 'screenshot', '--output-file', 'artifacts/xr-car-choice.png'], {});

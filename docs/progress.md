@@ -24,6 +24,7 @@ The running record of where the game is and what comes next, so anyone (or any C
 - Rails, slots and edge lines smoothed in the track's own material, so they no longer shimmer from across the table ([track-sections.md](track-sections.md#smooth-rails)).
 - The menus stand in a fixed place over the table, clear of everything, after a playtest found them hard on the eyes ([start-and-menu.md](start-and-menu.md#where-the-menus-stand)).
 - Barriers to clip along any edge of the track while building, which keep a crashed car on the road ([barriers.md](barriers.md)).
+- Three more modern cars: a GT car, a rally car and an open-wheeler, each with its own handling ([cars-and-magnets.md](cars-and-magnets.md)).
 - Started from a co-op VR game template (`coop-vr-template`, not public): the start screen and game menu, hands, throwing and catching, the practice opponent, the lobby, the browser tests and CI.
 - The template carries the lessons of Track & Barrel VR (December 2026): systems timed by `frameDelta()`, one-press panel buttons and a visible menu pointer ([menu-pointer.md](menu-pointer.md)), two IWSDK per-frame patches, browser tests that hold on slow runners, lint, formatting and a performance budget on CI ([testing.md](testing.md)), and the rules in the feature skill.
 

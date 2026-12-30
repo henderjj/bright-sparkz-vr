@@ -73,6 +73,39 @@ export const CARS = {
     bite: 0.32,
     gyration: 0.08,
   },
+  /** Heavy and steady, with its weight high: past its limit it goes over it all at once. */
+  gt: {
+    name: 'GT car',
+    size: { length: 0.144, width: 0.064, height: 0.04, pin: 0.057, axle: 0.096, gravity: 0.068 },
+    mass: 0.095,
+    grip: 0.88,
+    pull: 1.02,
+    topSpeed: 5.1,
+    bite: 0.22,
+    gyration: 0.07,
+  },
+  /** Loose and slidy, with four-wheel drive's shove out of a bend. */
+  rally: {
+    name: 'Rally car',
+    size: { length: 0.132, width: 0.0586, height: 0.045, pin: 0.053, axle: 0.093, gravity: 0.062 },
+    mass: 0.08,
+    grip: 0.74,
+    pull: 1.04,
+    topSpeed: 4.7,
+    bite: 0.95,
+    gyration: 0.056,
+  },
+  /** Light and quick, above all with a magnet, whose pull counts for more on a light car. */
+  formula: {
+    name: 'Open-wheeler',
+    size: { length: 0.166, width: 0.0594, height: 0.031, pin: 0.054, axle: 0.115, gravity: 0.08 },
+    mass: 0.07,
+    grip: 0.86,
+    pull: 0.9,
+    topSpeed: 5.3,
+    bite: 0.25,
+    gyration: 0.07,
+  },
   /** Slides early and is easy to catch. */
   sixties: {
     name: 'Sixties coupe',
@@ -103,18 +136,27 @@ export const CAR_MODELS = Object.keys(CARS) as CarModel[];
 export const STYLES = {
   /** Small sixties cars on plain dark track, as slot racing was in its first years. */
   traditional: ['grandprix', 'sixties'],
-  /** Today's bigger sports prototypes on track with kerbs. */
-  modern: ['hypercar', 'eighties'],
+  /** Today's bigger cars on track with kerbs. */
+  modern: ['hypercar', 'eighties', 'gt', 'rally', 'formula'],
 } as const satisfies Record<string, readonly CarModel[]>;
 export type RaceStyle = keyof typeof STYLES;
 export const RACE_STYLES = Object.keys(STYLES) as RaceStyle[];
 
+/** Each car's nearest match in the other style. */
+const OPPOSITE: Record<CarModel, CarModel> = {
+  hypercar: 'grandprix',
+  eighties: 'sixties',
+  gt: 'sixties',
+  rally: 'sixties',
+  formula: 'grandprix',
+  grandprix: 'formula',
+  sixties: 'gt',
+};
+
 /** The car a player who chose `model` drives in `style`: that one, or its opposite number if it belongs to the other. */
 export function carIn(style: RaceStyle, model: CarModel): CarModel {
   const cars: readonly CarModel[] = STYLES[style];
-  if (cars.includes(model)) return model;
-  const others: readonly CarModel[] = STYLES[style === 'modern' ? 'traditional' : 'modern'];
-  return cars[Math.max(0, others.indexOf(model))];
+  return cars.includes(model) ? model : OPPOSITE[model];
 }
 
 /** The magnet clipped under the car. Downforce in kg of extra weight, as slot racers measure it. */

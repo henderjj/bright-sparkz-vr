@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   CAR_MODELS,
   carIn,
+  type CarModel,
   type CarSpec,
   CARS,
   cornerSpeed,
   HYPERCAR,
   type MagnetKind,
+  RACE_STYLES,
   SlotCar,
+  STYLES,
   throttleFromTrigger,
 } from '../src/sim/slot-car.js';
 import { chainsOf, layChain, type SectionKind } from '../src/sim/layout.js';
@@ -130,7 +133,7 @@ describe('sliding and coming off', () => {
   });
 });
 
-describe('the three cars', () => {
+describe('the cars', () => {
   /** How far over the limit a car can be held for two seconds, none on the magnet. */
   const margin = (spec: CarSpec) => {
     const limit = cornerSpeed(RADIUS.R2, spec, 'none');
@@ -151,12 +154,26 @@ describe('the three cars', () => {
     expect(margin(sixties)).toBeGreaterThan(margin(hypercar));
     expect(margin(sixties)).toBeGreaterThan(margin(eighties));
   });
+
+  it('have a steady GT, a slidy rally car and a quick open-wheeler', () => {
+    const { hypercar, gt, rally, formula } = CARS;
+    const others = Object.values(CARS);
+    // The GT is the heaviest, and lets go with the least warning of the modern ones.
+    expect(gt.mass).toBe(Math.max(...others.map((c) => c.mass)));
+    expect(margin(gt)).toBeLessThan(margin(hypercar));
+    // The rally car slides first and can be held furthest over.
+    expect(rally.grip).toBe(Math.min(...others.map((c) => c.grip)));
+    expect(margin(rally)).toBe(Math.max(...others.map(margin)));
+    // The open-wheeler is quickest away for its weight, and through a bend with a magnet.
+    expect(formula.pull / formula.mass).toBeGreaterThan(hypercar.pull / hypercar.mass);
+    expect(cornerSpeed(RADIUS.R2, formula, 'standard')).toBeGreaterThan(cornerSpeed(RADIUS.R2, hypercar, 'standard'));
+  });
 });
 
 describe('traditional and modern cars', () => {
   it('are true 1:32: the sixties cars are smaller than the prototypes', () => {
     // Real length and width in mm (docs/cars-and-magnets.md has the sources).
-    const real = { hypercar: [5100, 2000], sixties: [4064, 1778], grandprix: [3553, 1548] } as const;
+    const real = { hypercar: [5100, 2000], sixties: [4064, 1778], grandprix: [3553, 1548], gt: [4619, 2050], rally: [4225, 1875] } as const;
     for (const [model, [length, width]] of Object.entries(real) as [keyof typeof real, readonly [number, number]][]) {
       const { size } = CARS[model];
       expect(Math.abs(size.length / (length / 32000) - 1)).toBeLessThan(0.03);
@@ -164,13 +181,16 @@ describe('traditional and modern cars', () => {
     }
   });
 
-  it('swap for their opposite number in the other style, and back', () => {
-    for (const model of CAR_MODELS) {
-      const [old, now] = [carIn('traditional', model), carIn('modern', model)];
-      expect([old, now]).toContain(model);
-      expect(carIn('modern', old)).toBe(now);
-      expect(carIn('traditional', now)).toBe(old);
+  it('swap for a car of the other style, and keep their own', () => {
+    for (const style of RACE_STYLES) {
+      const cars: readonly CarModel[] = STYLES[style];
+      for (const model of CAR_MODELS) {
+        expect(cars).toContain(carIn(style, model));
+        if (cars.includes(model)) expect(carIn(style, model)).toBe(model);
+      }
     }
+    // Single-seaters stand in for each other.
+    expect([carIn('modern', 'grandprix'), carIn('traditional', 'formula')]).toEqual(['formula', 'grandprix']);
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   againWords,
   carBars,
+  carPageOf,
   cardPage,
   designSummary,
   goLabel,
@@ -42,6 +43,7 @@ describe('set-up screen', () => {
     expect(rulesName({ ...race, mode: 'free', rivals: 0 })).toBe('No opponent');
     expect(raceSummary(race, 'Oval', 'eighties')).toBe('Oval, 5 laps, easy opponent, eighties prototype');
     expect(raceSummary({ ...race, mode: 'trial' }, 'Oval', 'hypercar')).toBe('Oval, against the clock, hypercar');
+    expect(raceSummary({ ...race, mode: 'trial' }, 'Oval', 'gt')).toBe('Oval, against the clock, GT car');
     expect(designSummary('new', 'Oval')).not.toContain('Oval');
     expect(designSummary('ready', 'Oval')).toContain('Oval');
     expect(designSummary('ready', 'Oval')).not.toContain('race');
@@ -71,6 +73,12 @@ describe('set-up screen', () => {
       expect(Math.max(...bars.map((b) => b[key]))).toBeCloseTo(1);
       expect(Math.min(...bars.map((b) => b[key]))).toBeCloseTo(0.25);
     }
+  });
+
+  it('has every car on a page of the strip, and finds the page a car is on', () => {
+    expect(CAR_MODELS.map((m) => carPageOf(CAR_MODELS, m))).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    // A car that isn't offered (the friend's own, in the host's other style) opens the first page.
+    expect(carPageOf(['grandprix', 'sixties'], 'formula')).toBe(0);
   });
 
   it('steps the race number round 1 to 99', () => {
