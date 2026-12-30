@@ -75,7 +75,7 @@ Each player's settings are in the game menu's Settings ([docs/start-and-menu.md]
 | `turnStick` | auto | The stick that turns: `left`, `right`, or `auto` for the hand without the throttle. The other walks |
 | `walk` | 1.5 | Stick walking speed, m/s; `0` for not at all |
 | `sparks` | full | `full`, `reduced` or `off` |
-| `autoReturn` | 0 | `1` puts a crashed car back by itself after five seconds |
+| `autoReturn` | 0 | `1` puts a crashed car back by itself, after five seconds in a race and two in practice or time trial |
 | `track` | 1 | The track on the table: `1` to `6`, or a share code |
 | `style` | modern | `traditional` (small sixties cars) or `modern` |
 | `car` | hypercar | `hypercar`, `eighties`, `sixties` or `grandprix`; one from the other style means its opposite number |

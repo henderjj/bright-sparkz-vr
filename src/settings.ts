@@ -74,7 +74,7 @@ export interface Settings {
   tips: boolean;
   /** How many sparks, and how bright (src/sim/sparks.ts). */
   sparks: SparkLevel;
-  /** A car that came off goes back by itself after five seconds, for anyone who would rather not reach. */
+  /** A car that came off goes back by itself (after how long: `returnAfter` in src/sim/put-back.ts), for anyone who would rather not reach. */
   autoReturn: boolean;
   /** The track on the table: 1 to 6 for a ready-made one, or a share code (src/sim/layout.ts). */
   track: string;

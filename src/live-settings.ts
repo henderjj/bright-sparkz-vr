@@ -93,7 +93,7 @@ export const LIVE_ITEMS: readonly LiveItem[] = [
     label: 'After a crash',
     options: [
       ['0', 'By hand'],
-      ['1', 'After 5 s'],
+      ['1', 'By itself'],
     ],
     current: (s) => onOff(s.autoReturn),
   },
