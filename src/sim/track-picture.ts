@@ -1,4 +1,5 @@
 import { chainsOf, LEVEL, type Section, type SectionKind, SECTIONS } from './layout.js';
+import { LEFT, RIGHT } from './barriers.js';
 import { type Run, SLOT_SPACING, SQUEEZE_SPACING, TRACK_WIDTH } from './track.js';
 
 /**
@@ -17,6 +18,8 @@ export interface Road {
   /** Twice its middle height in levels: roads are drawn lowest first, so a bridge covers what it crosses. */
   height: number;
   bank: boolean;
+  /** Along the edges that have a barrier. */
+  barriers: readonly Line[];
 }
 
 export interface TrackPicture {
@@ -88,6 +91,9 @@ export function pictureOf(sections: readonly Section[]): TrackPicture {
         slots: slotsOf(run).map((offset) => line(run, offset, straight ? 1 : STEPS)),
         height: Math.round((run.from + run.to) / LEVEL),
         bank: run.bank,
+        barriers: [LEFT, RIGHT]
+          .filter((edge) => (run.barriers ?? 0) & edge)
+          .map((edge) => line(run, () => ((edge === LEFT ? 1 : -1) * TRACK_WIDTH) / 2, run.angle ? STEPS : 1)),
       });
       if (run.kind === 'start' && !picture.start) {
         const [x, z] = pointOn(run, 0.5, 0);

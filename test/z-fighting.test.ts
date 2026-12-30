@@ -10,6 +10,8 @@ import { FinishFlags } from '../src/scene-assets/finish-flag.scene-asset.js';
 import { createTrackMesh } from '../src/scene-assets/track.scene-asset.js';
 import { TABLE } from '../src/sim/play-area.js';
 import { CAR_MODELS, RACE_STYLES } from '../src/sim/slot-car.js';
+import { layChain } from '../src/sim/layout.js';
+import { TRACK_WIDTH } from '../src/sim/track.js';
 import { layReady, READY_TRACKS } from '../src/sim/tracks.js';
 import { coplanarOverlaps, describeOverlaps, trianglesOf } from './support/coplanar.js';
 
@@ -64,6 +66,17 @@ describe('no faces that flicker through each other (z-fighting)', () => {
 
   it.each(READY_TRACKS.map((t, i) => [t.name, i] as const))('on the track and gantry: %s', (_, i) => {
     for (const style of RACE_STYLES) expectNone([createTrackMesh(layReady(i), style)], MINIATURE_GAP, facingDown, 4e-6);
+  });
+
+  it.each(READY_TRACKS.map((t, i) => [t.name, i] as const))('on the barriers along every edge: %s', (_, i) => {
+    const fenced = layReady(i).map((s) => (s.kind === 'cross' ? s : { ...s, barriers: 3 }));
+    for (const style of RACE_STYLES) expectNone([createTrackMesh(fenced, style)], MINIATURE_GAP, facingDown, 4e-6);
+  });
+
+  it('on barriers back to back, where two roads lie side by side', () => {
+    const [a] = layChain(['straight'], 12);
+    const b = { ...a, id: 2, z: a.z + TRACK_WIDTH, barriers: 3 };
+    expectNone([createTrackMesh([{ ...a, barriers: 3 }, b])], MINIATURE_GAP, facingDown, 4e-6);
   });
 
   it('on the chequered flag as it waves', () => {

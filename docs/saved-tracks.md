@@ -36,7 +36,7 @@ The track being built is kept in this browser as you go, so it survives a closed
 
 ## The picture
 
-A plan of the track from above, as the table is seen from the near side, sized to fill the picture. Road is darker at table height and bluer the higher it climbs, and a bridge covers what it crosses. Banked bends have an orange edge, lane changers, swaps and squeezes have green slots, and a red line and arrow show the start and the way round.
+A plan of the track from above, as the table is seen from the near side, sized to fill the picture. Road is darker at table height and bluer the higher it climbs, and a bridge covers what it crosses. Banked bends have an orange edge, barriers are red lines, lane changers, swaps and squeezes have green slots, and a red line and arrow show the start and the way round.
 
 ## How it works
 

@@ -122,7 +122,7 @@ describe('sliding and coming off', () => {
     const speed = cornerSpeed(RADIUS.R2, HYPERCAR, 'standard') * 1.2;
     const car = circling(RADIUS.R2, speed, 'standard');
     expect(hold(car, speed, 3).stayed).toBe(false);
-    const l = car.launch({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0 });
+    const l = car.launch({ x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0, roll: 0 });
     const p = car.path.at(car.distance, createTrackPoint());
     const along = -Math.sin(p.yaw) * l.vx - Math.cos(p.yaw) * l.vz;
     expect(along).toBeGreaterThan(speed * 0.6);

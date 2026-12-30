@@ -1,10 +1,12 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Mesh } from '@iwsdk/core';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Euler, Mesh, Quaternion } from '@iwsdk/core';
+import { BARRIER, LEFT, RIGHT } from '../sim/barriers.js';
 import { chainsOf, type Section, sectionAt } from '../sim/layout.js';
 import type { RaceStyle } from '../sim/slot-car.js';
 import { TABLE } from '../sim/play-area.js';
 import {
   createTrackPoint,
   LINE_AT,
+  type Run,
   type Segment,
   SLOT_SPACING,
   Track,
@@ -13,7 +15,7 @@ import {
   type TrackPoint,
 } from '../sim/track.js';
 import { mergeParts, type Part, shade } from './lowpoly.js';
-import { createTrackMaterial, NO_SLOT, RAIL_OUT } from './track-material.js';
+import { createTrackMaterial, NO_SLOT, plainForTrack, RAIL_OUT } from './track-material.js';
 
 /**
  * The track laid on the table (docs/track-sections.md), built from its layout
@@ -37,6 +39,9 @@ const BRASS = 0xc89b3c;
 const LAMP_OFF = 0x3a100e;
 const PILLAR = 0xb9862f;
 const CHANGER = 0x2f4a5e;
+/** Barriers: red and white blocks today, plain steel in the sixties. */
+const BLOCKS = [0xd0402f, 0xf0ede4] as const;
+const STEEL = 0xa9b0b6;
 
 const HALF = TRACK_WIDTH / 2;
 /** Across the road, its corners are this far left of the middle, m: enough of them for a bank to twist smoothly. */
@@ -156,7 +161,7 @@ function roadParts(track: Track, style: RaceStyle, crossroads: Crossroads): Part
     const cross = run.kind === 'cross';
     const changes = run.kind === 'swap' || run.kind === 'change' || run.kind === 'changeCurve';
     const wanders = changes || run.kind === 'squeeze';
-    const length = bend ? run.radius * run.angle : run.length;
+    const length = lengthOf(run);
     const steps = wanders ? Math.ceil(length / WANDER_STEP) : bend ? Math.round(run.angle / (Math.PI / 32)) : hill ? 8 : 1;
     // The second road of a crossroads is only its two arms: the first covers the middle.
     const arm = 0.5 - HALF / Math.max(run.length, 1e-6);
@@ -166,11 +171,7 @@ function roadParts(track: Track, style: RaceStyle, crossroads: Crossroads): Part
           [1 - arm, 1],
         ]
       : Array.from({ length: steps }, (_, k) => [k / steps, (k + 1) / steps]);
-    const at = (u: number, out: TrackPoint) => {
-      const d = track.progressAt(i, u);
-      // The very end of a loop is its beginning; anywhere else, the end of this section.
-      return track.centre.at(u === 1 && i === track.runs.length - 1 ? track.lap : u === 1 ? d - 1e-9 : d, out);
-    };
+    const at = (u: number, out: TrackPoint) => placeIn(track, i, u, out);
     const slots = cross ? crossroads.get(run.section)! : wanders ? slotsIn(track, i) : [];
     const corner = (at: TrackPoint, u: number, d: number) => {
       const place = beside(at, d, 0);
@@ -206,6 +207,67 @@ function roadParts(track: Track, style: RaceStyle, crossroads: Crossroads): Part
     });
   });
   return [top.part(), ...faces.parts()];
+}
+
+/** The point `d` m left of the centre-line point `p` and `up` m from the road there, square to it. */
+function above(p: TrackPoint, d: number, up: number): [number, number, number] {
+  const [x, y, z] = beside(p, d, 0);
+  const lean = Math.sin(p.bank) * up;
+  return [x - Math.cos(p.yaw) * lean, y + Math.cos(p.bank) * up, z + Math.sin(p.yaw) * lean];
+}
+
+/** The place `u` (0 to 1) through run `i`: the very end of a loop is its beginning, anywhere else the end of this section. */
+function placeIn(track: Track, i: number, u: number, out: TrackPoint): TrackPoint {
+  const d = track.progressAt(i, u);
+  return track.centre.at(u === 1 && i === track.runs.length - 1 ? track.lap : u === 1 ? d - 1e-9 : d, out);
+}
+
+const lengthOf = (run: Run): number => (run.angle ? run.radius * run.angle : run.length);
+/** Which way from the middle of the road each edge's barrier is. */
+const EDGES = [
+  [LEFT, 1],
+  [RIGHT, -1],
+] as const;
+
+/** The barriers along the edges that have them (docs/barriers.md): solid, as thin rails would shimmer. */
+function barrierParts(track: Track, style: RaceStyle): Part[] {
+  const faces = new Faces();
+  const p = createTrackPoint();
+  const q = createTrackPoint();
+  const { inner, thickness, height, skirt } = BARRIER;
+  track.runs.forEach((run, i) => {
+    if (!run.barriers) return;
+    // As many flat pieces as the road has round a bend or over a ramp, so the two never cross; two or more to a block.
+    const steps = run.angle
+      ? Math.round(run.angle / (Math.PI / 32))
+      : run.from !== run.to
+        ? 8
+        : Math.max(2, 2 * Math.round(run.length / 0.0875));
+    const perBlock = run.angle || run.from !== run.to ? (lengthOf(run) / steps < 0.04 ? 2 : 1) : 1;
+    for (const [edge, side] of EDGES) {
+      if (!(run.barriers & edge)) continue;
+      const near = side * inner;
+      const far = side * (inner + thickness);
+      for (let k = 0; k < steps; k++) {
+        placeIn(track, i, k / steps, p);
+        placeIn(track, i, (k + 1) / steps, q);
+        const color = style === 'modern' ? BLOCKS[Math.floor(k / perBlock) % 2] : STEEL;
+        // Walls face across the road or away from it; `a` to `b` is from right to left.
+        const [a, b] = side > 0 ? [near, far] : [far, near];
+        faces.quad(color, above(p, a, -skirt), above(q, a, -skirt), above(q, a, height), above(p, a, height));
+        faces.quad(color, above(p, b, height), above(q, b, height), above(q, b, -skirt), above(p, b, -skirt));
+        faces.quad(color, above(p, a, height), above(q, a, height), above(q, b, height), above(p, b, height));
+        if (k === 0) faces.quad(color, above(p, b, -skirt), above(p, a, -skirt), above(p, a, height), above(p, b, height));
+        if (k === steps - 1) faces.quad(color, above(q, a, -skirt), above(q, b, -skirt), above(q, b, height), above(q, a, height));
+      }
+    }
+  });
+  return faces.parts();
+}
+
+/** Only the barriers of these sections, for a mark over them or one in the hand. */
+export function barrierGeometry(sections: readonly Section[], style: RaceStyle = 'modern'): BufferGeometry {
+  return plainForTrack(mergeParts(chainsOf(sections).flatMap((chain) => barrierParts(new Track(chain.runs, chain.closed), style))));
 }
 
 /** Brass pillars under a bridge, wherever they would not stand on the road below. */
@@ -286,7 +348,7 @@ export function trackGeometry(sections: readonly Section[], style: RaceStyle = '
   const tracks = chainsOf(sections).map((chain) => new Track(chain.runs, chain.closed));
   const crossroads = crossroadsOf(tracks);
   for (const track of tracks) {
-    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections));
+    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections), ...barrierParts(track, style));
     const start = track.runs.findIndex((r) => r.kind === 'start');
     if (start >= 0) parts.push(...gantryParts(track, start));
   }
@@ -306,6 +368,38 @@ export interface TrackCollider {
   yaw: number;
   pitch: number;
   bank: number;
+}
+
+/** Taller than it looks, m, so that a car tipping as it comes off is held too. */
+const BARRIER_HOLDS = 0.034;
+
+/**
+ * One solid along all the barriers, for the physics engine, or null where
+ * there are none. Round a bend its pieces are short enough to stay within a
+ * millimetre and a half of what is seen.
+ */
+export function barrierCollider(sections: readonly Section[]): BufferGeometry | null {
+  const boxes: Part[] = [];
+  const p = createTrackPoint();
+  for (const chain of chainsOf(sections)) {
+    const track = new Track(chain.runs, chain.closed);
+    track.runs.forEach((run, i) => {
+      if (!run.barriers) return;
+      const pieces = run.angle ? Math.max(1, Math.round(run.angle / (Math.PI / 16))) : run.from !== run.to ? 3 : 1;
+      for (const [edge, side] of EDGES) {
+        if (!(run.barriers & edge)) continue;
+        const across = side * (BARRIER.inner + BARRIER.thickness / 2);
+        const reach = run.angle ? (run.radius - run.turn * across) * run.angle : run.length;
+        for (let k = 0; k < pieces; k++) {
+          placeIn(track, i, (k + 0.5) / pieces, p);
+          const box = new BoxGeometry(BARRIER.thickness, BARRIER_HOLDS + BARRIER.skirt, (reach / pieces) * 1.01);
+          box.applyQuaternion(new Quaternion().setFromEuler(new Euler(p.pitch, p.yaw, p.bank, 'YXZ')));
+          boxes.push({ geometry: box, color: 0, position: above(p, across, (BARRIER_HOLDS - BARRIER.skirt) / 2) });
+        }
+      }
+    });
+  }
+  return boxes.length > 0 ? mergeParts(boxes) : null;
 }
 
 /** Boxes under the road: a car that comes off slides along the top of it. */

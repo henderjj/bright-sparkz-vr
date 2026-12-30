@@ -1,3 +1,4 @@
+import { canFence, otherWay } from './barriers.js';
 import { TABLE, LIP } from './play-area.js';
 import { type Run, RADIUS, STRAIGHT, TRACK_WIDTH } from './track.js';
 
@@ -92,6 +93,8 @@ export interface Section {
   rise: -1 | 0 | 1;
   /** Banked 10° (R2 and R3 curves). */
   bank: boolean;
+  /** Which edges have a barrier, seen along `dir` (src/sim/barriers.ts); none if left out. */
+  barriers?: number;
 }
 
 /** One end of a section: where it is, the way out of it, and its level. */
@@ -293,6 +296,7 @@ function runOf(end: End): Run {
     bank: s.bank,
     // A crossroads is one piece with two roads: its second road draws no asphalt of its own.
     second: end.port > 1,
+    barriers: back ? otherWay(s.barriers ?? 0) : (s.barriers ?? 0),
   };
 }
 
@@ -519,6 +523,8 @@ export function layChain(words: readonly string[], dir: number): Section[] {
 
 /** Bytes per section in the share code: kind and flags, place, heading and level. */
 const BYTES = 7;
+/** Where the barriers sit in the flags. Pages from before there were any pass over them. */
+const BARRIER_BITS = 5;
 
 /** The layout as a short code for links, the network and the browser's storage. */
 export function encodeLayout(sections: readonly Section[]): string {
@@ -528,7 +534,7 @@ export function encodeLayout(sections: readonly Section[]): string {
   sections.forEach((s, i) => {
     const o = 1 + i * BYTES;
     view.setUint8(o, SECTION_KINDS.indexOf(s.kind));
-    view.setUint8(o + 1, (s.turn > 0 ? 1 : 0) | (s.bank ? 2 : 0) | ((s.rise + 1) << 2));
+    view.setUint8(o + 1, (s.turn > 0 ? 1 : 0) | (s.bank ? 2 : 0) | ((s.rise + 1) << 2) | ((s.barriers ?? 0) << BARRIER_BITS));
     view.setInt16(o + 2, Math.round((s.x - TABLE.x) * 1e4));
     view.setInt16(o + 4, Math.round((s.z - TABLE.z) * 1e4));
     view.setUint8(o + 6, turnDir(s.dir) | (s.level << 4));
@@ -558,6 +564,7 @@ export function decodeLayout(code: string): Section[] | null {
     const rise = ((flags >> 2) & 3) - 1;
     const last = view.getUint8(o + 6);
     const level = last >> 4;
+    const barriers = (flags >> BARRIER_BITS) & 3;
     if (!kind || rise > 1 || level > MAX_LEVEL) return null;
     sections.push({
       id: i + 1,
@@ -569,6 +576,7 @@ export function decodeLayout(code: string): Section[] | null {
       level,
       rise: (kind === 'ramp' ? rise : 0) as -1 | 0 | 1,
       bank: (flags & 2) !== 0 && canBank(kind),
+      ...(barriers && canFence(kind) ? { barriers } : null),
     });
   }
   return sections;

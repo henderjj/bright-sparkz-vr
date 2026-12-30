@@ -1,4 +1,4 @@
-import { Color, MeshLambertMaterial } from '@iwsdk/core';
+import { BufferAttribute, type BufferGeometry, Color, MeshLambertMaterial } from '@iwsdk/core';
 
 /**
  * The track's material (docs/track-sections.md#smooth-rails): the vertex
@@ -72,6 +72,14 @@ const FRAGMENT_PAINT = /* glsl */ `
 	diffuseColor.rgb = road * road;
 }
 `;
+
+/** Give a model without any road what the material reads, so that nothing is painted on it. */
+export function plainForTrack(geometry: BufferGeometry): BufferGeometry {
+  const { count } = geometry.getAttribute('position');
+  geometry.setAttribute('slots', new BufferAttribute(new Float32Array(count * 4).fill(NO_SLOT), 4));
+  geometry.setAttribute('edge', new BufferAttribute(new Float32Array(count * 4), 4));
+  return geometry;
+}
 
 export function createTrackMaterial(): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });

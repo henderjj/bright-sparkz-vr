@@ -47,6 +47,8 @@ export interface Run {
   bank: boolean;
   /** The second road through a crossroads. */
   second: boolean;
+  /** Which edges have a barrier, seen the way it is driven (src/sim/barriers.ts). */
+  barriers?: number;
 }
 
 /** A place on a path. */
@@ -231,6 +233,8 @@ export class Track {
   readonly gap: number;
   /** Some of it climbs or leans. */
   readonly hilly: boolean;
+  /** Some of it has barriers. */
+  readonly fenced: boolean;
   private readonly profiles: Profile[] = [];
   private driftX = 0;
   private driftZ = 0;
@@ -240,6 +244,7 @@ export class Track {
     readonly closed: boolean,
   ) {
     this.hilly = runs.some((r) => r.from !== r.to || r.bank);
+    this.fenced = runs.some((r) => r.barriers);
     this.profile();
     const last = this.profiles[this.profiles.length - 1];
     this.lap = last ? last.start + last.length : 0;

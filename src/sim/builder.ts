@@ -1,3 +1,4 @@
+import { canFence, type Edge, LEFT, otherWay, RIGHT } from './barriers.js';
 import { settled } from './close-loop.js';
 import { estimateLaps } from './driver.js';
 import {
@@ -123,7 +124,9 @@ export function flipped(s: Section): Section {
   if (s.kind === 'ramp') return { ...s, rise: s.rise === 1 ? -1 : 1, level: s.level + s.rise };
   if (!isBend(s.kind)) return s;
   const before = middleOf(s);
-  const other: Section = { ...s, turn: s.turn === 1 ? -1 : 1 };
+  // A barrier on the outside stays on the outside.
+  const barriers = s.barriers && { barriers: otherWay(s.barriers) };
+  const other: Section = { ...s, turn: s.turn === 1 ? -1 : 1, ...(barriers || null) };
   const after = middleOf(other);
   return { ...other, x: other.x + before.x - after.x, z: other.z + before.z - after.z };
 }
@@ -265,6 +268,65 @@ export function bankRun(sections: readonly Section[], id: number): Edit | null {
   return { take: run.map((s) => s.id), put: run.map((s) => ({ ...s, bank })) };
 }
 
+/** Which edge of section `s` the spot (x, z) is nearer. */
+export function edgeAt(s: Section, x: number, z: number): Edge {
+  const shape = SECTIONS[s.kind];
+  const yaw = s.dir * sixteenth;
+  const dx = x - s.x;
+  const dz = z - s.z;
+  const left = -Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+  if (!shape.sweep) return left > 0 ? LEFT : RIGHT;
+  // A bend turns about a point `radius` to one side.
+  const forward = -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+  const across = s.turn * left - shape.radius;
+  const inside = forward * forward + across * across < shape.radius * shape.radius;
+  return inside === s.turn > 0 ? LEFT : RIGHT;
+}
+
+/** Every section on the same road as section `id`, and which of its edges is on the side of that one's `edge`. */
+export function alongEdge(sections: readonly Section[], id: number, edge: Edge): { id: number; edge: Edge }[] {
+  for (const { runs } of chainsOf(sections)) {
+    // Whether each is driven from its far end, so that its left is on the right.
+    const sides = runs.map((run) => {
+      const s = sections.find((a) => a.id === run.section)!;
+      const back = Math.abs(run.yaw - turnDir(s.dir) * sixteenth) > 1e-6;
+      return { id: s.id, kind: s.kind, back };
+    });
+    const first = sides.find((s) => s.id === id && s.kind !== 'cross');
+    if (!first) continue;
+    return sides.filter((s) => canFence(s.kind)).map((s) => ({ id: s.id, edge: s.back === first.back ? edge : (otherWay(edge) as Edge) }));
+  }
+  return [];
+}
+
+/**
+ * Clip barriers to these edges, or take them all off if every one has its barrier already.
+ * `on` says which; null if there is nothing to do.
+ */
+export function fence(
+  sections: readonly Section[],
+  edges: readonly { id: number; edge: number }[],
+): { edit: Edit; on: boolean; edges: { id: number; edge: number }[] } | null {
+  const bitsOf = new Map<number, number>();
+  for (const e of edges) bitsOf.set(e.id, (bitsOf.get(e.id) ?? 0) | e.edge);
+  const has = (s: Section) => s.barriers ?? 0;
+  const mine = sections.filter((s) => bitsOf.has(s.id) && canFence(s.kind));
+  const on = mine.some((s) => bitsOf.get(s.id)! & ~has(s));
+  // Only the ones that change: the opponent may be busy with another.
+  const changed = mine.filter((s) => !on || bitsOf.get(s.id)! & ~has(s));
+  if (changed.length === 0) return null;
+  const put = changed.map((s) => {
+    const { barriers: _, ...rest } = s;
+    const barriers = on ? has(s) | bitsOf.get(s.id)! : has(s) & ~bitsOf.get(s.id)!;
+    return barriers ? { ...rest, barriers } : rest;
+  });
+  return {
+    edit: { take: changed.map((s) => s.id), put },
+    on,
+    edges: changed.map((s) => ({ id: s.id, edge: on ? bitsOf.get(s.id)! & ~has(s) : bitsOf.get(s.id)! })),
+  };
+}
+
 /** One lane of a finished loop: how long a lap of it is, m, and a good driver's time for one, s (NaN if it can't be driven round). */
 export interface LaneReport {
   length: number;
@@ -347,7 +409,7 @@ export function compareLanes({ lanes, outside, shared }: Report): { lengths: str
 }
 
 /** Sections as short lists for the network, ids kept. */
-export type Packed = [number, number, number, number, number, number, number, number, number];
+export type Packed = [number, number, number, number, number, number, number, number, number, number?];
 
 export function packed(sections: readonly Section[]): Packed[] {
   return sections.map((s) => [
@@ -360,6 +422,8 @@ export function packed(sections: readonly Section[]): Packed[] {
     s.level,
     s.rise,
     s.bank ? 1 : 0,
+    // Left off where there are none, as pages from before barriers expect.
+    ...((s.barriers ? [s.barriers] : []) as [number?]),
   ]);
 }
 
@@ -368,10 +432,11 @@ export function unpacked(list: unknown): Section[] | null {
   if (!Array.isArray(list) || list.length > MAX_SECTIONS) return null;
   const out: Section[] = [];
   for (const p of list as unknown[]) {
-    if (!Array.isArray(p) || p.length !== 9 || !p.every((n) => Number.isFinite(n))) return null;
-    const [id, k, x, z, dir, turn, level, rise, bank] = p as Packed;
+    if (!Array.isArray(p) || (p.length !== 9 && p.length !== 10) || !p.every((n) => Number.isFinite(n))) return null;
+    const [id, k, x, z, dir, turn, level, rise, bank, fences = 0] = p as Packed;
     const kind = SECTION_KINDS[k];
     if (!kind) return null;
+    const barriers = fences & 3;
     out.push({
       id,
       kind,
@@ -382,6 +447,7 @@ export function unpacked(list: unknown): Section[] | null {
       level: Math.max(-MAX_LEVEL, Math.min(MAX_LEVEL, Math.round(level))),
       rise: kind === 'ramp' ? (rise === -1 ? -1 : 1) : 0,
       bank: bank === 1 && canBank(kind),
+      ...(barriers && canFence(kind) ? { barriers } : null),
     });
   }
   return out;
