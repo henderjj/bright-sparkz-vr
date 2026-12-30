@@ -28,6 +28,8 @@ export class LapTimer {
   time = -1;
   last = 0;
   best: GhostLap | null = null;
+  /** The car has been off the track this lap, so it won't count. */
+  invalid = false;
   private travelled = 0;
   private steps: number[] = [];
 
@@ -44,6 +46,7 @@ export class LapTimer {
   /** The car was put on the grid, `behind` m before the line (or past it, if negative). */
   restart(behind: number): void {
     this.time = -1;
+    this.invalid = false;
     // A car standing exactly on the line has still to cross it.
     this.travelled = -(behind || 1e-6);
     this.steps.length = 0;
@@ -51,19 +54,21 @@ export class LapTimer {
 
   /**
    * The car moved `by` m round the lap in `dt` s, and is now at `pose` going
-   * `speed` m/s. Returns 'best' or 'lap' when that finished one.
+   * `speed` m/s. Returns 'best' or 'lap' when that finished one that counts:
+   * a lap the car came off in doesn't, and the next begins at the line.
    */
   move(by: number, dt: number, speed: number, pose: Readonly<GhostPose>): 'lap' | 'best' | null {
     const before = this.travelled;
     this.travelled += by;
     if (this.time >= 0) this.time += dt;
     let done: 'lap' | 'best' | null = null;
-    // The line: where the lap first begins, then once a lap after that.
-    const line = this.time < 0 ? 0 : this.lap;
+    // The line: where the lap first begins, then once a lap after that. A car
+    // that came off just past it and was put back behind it begins afresh.
+    const line = this.time < 0 || (this.invalid && before < 0) ? 0 : this.lap;
     if (before < line && this.travelled >= line) {
       // It was crossed a little before now.
       const since = speed > 0 ? Math.min(dt, (this.travelled - line) / speed) : 0;
-      if (this.time >= LEAST && this.time < LONGEST) {
+      if (!this.invalid && this.time >= LEAST && this.time < LONGEST) {
         this.last = this.time - since;
         done = 'lap';
         if (!this.best || this.last < this.best.time) {
@@ -74,7 +79,9 @@ export class LapTimer {
       this.steps = [];
       this.time = since;
       this.travelled -= line;
+      this.invalid = false;
     }
+    if (this.time >= 0 && pose.path < 0) this.invalid = true;
     if (this.time >= 0 && this.time < LONGEST) {
       while (this.steps.length / 3 <= this.time / EVERY) {
         this.steps.push(pose.path, Math.round(pose.distance * 1000), Math.round(pose.angle * 1000));

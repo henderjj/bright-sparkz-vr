@@ -1535,6 +1535,34 @@ async function main() {
     recorded.on && recorded.record > 1 && recorded.ghost !== null && onTable(recorded.ghost),
     JSON.stringify(recorded),
   );
+  // Off the track with the car set to go back by itself: the page watches, from the crash to the next time over the line.
+  evalInApp(`(() => {
+    const before = window.__trial.state().laps;
+    const seen = (window.__spoilt = { invalid: false, returned: false, counted: null, done: false });
+    window.__settings.autoReturn = true;
+    window.__car.knockOff();
+    const timer = setInterval(() => {
+      const { invalid, laps } = window.__trial.state();
+      if (invalid) {
+        seen.invalid = true;
+        seen.returned ||= window.__car.place === 'slot';
+      } else if (seen.invalid) {
+        seen.counted = laps - before;
+        seen.done = true;
+        window.__settings.autoReturn = false;
+        clearInterval(timer);
+      }
+    }, 30);
+    return true;
+  })()`);
+  const spoilt = await waitFor('the spoilt lap to end', () => evalInApp('window.__spoilt.done && window.__spoilt'), 90000).catch(() =>
+    evalInApp('window.__spoilt'),
+  );
+  check(
+    'Coming off spoils a time trial lap: the car goes back by itself, and the lap does not count',
+    spoilt.invalid && spoilt.returned && spoilt.counted === 0,
+    JSON.stringify(spoilt),
+  );
   const heard = evalInApp('window.__sounds.played');
   check('Cars, crashes and laps make their sounds', heard.crash > 0 && heard.click > 0 && heard.best > 0, JSON.stringify(heard));
   evalInApp("(window.__car.drive(-1), window.__settings.mode = 'free', window.__car.restart(), true)");

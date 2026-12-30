@@ -16,7 +16,9 @@ export const trial = {
   on: false,
   last: 0,
   record: 0,
-  /** Laps finished, and how many of them were records, since the page loaded. */
+  /** The car came off, so the lap it is on won't count. */
+  invalid: false,
+  /** Laps that counted, and how many of them were records, since the page loaded. */
   laps: 0,
   bests: 0,
   changed: new Set<() => void>(),
@@ -80,7 +82,15 @@ export class TrialSystem extends createSystem({}) {
     );
     this.fresh();
     (window as unknown as { __trial: unknown }).__trial = {
-      state: () => ({ on: trial.on, last: trial.last, record: trial.record, laps: trial.laps, bests: trial.bests, time: this.timer.time }),
+      state: () => ({
+        on: trial.on,
+        last: trial.last,
+        record: trial.record,
+        laps: trial.laps,
+        bests: trial.bests,
+        invalid: trial.invalid,
+        time: this.timer.time,
+      }),
       clear: clearRecord,
       ghost: () => (this.ghost.visible ? this.ghost.position.toArray() : null),
     };
@@ -93,6 +103,7 @@ export class TrialSystem extends createSystem({}) {
     this.gridded = -1;
     trial.last = 0;
     trial.record = this.timer.best?.time ?? 0;
+    trial.invalid = false;
     this.ghost.visible = false;
     for (const tell of trial.changed) tell();
   }
@@ -117,6 +128,10 @@ export class TrialSystem extends createSystem({}) {
     this.pose.angle = car.angle;
     const done = this.timer.move(by, pause.on ? 0 : delta, car.speed, this.pose);
     if (done) this.finished(done === 'best');
+    if (trial.invalid !== this.timer.invalid) {
+      trial.invalid = this.timer.invalid;
+      for (const tell of trial.changed) tell();
+    }
     const { best, time: now } = this.timer;
     if (!best || now < 0 || !ghostAt(best, now, this.shown)) return;
     const path = track.paths[this.shown.path];
