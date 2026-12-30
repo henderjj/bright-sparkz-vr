@@ -139,10 +139,10 @@ describe('ends that nearly meet', () => {
 });
 
 describe('the parts rack', () => {
-  it('holds every section once, the commonest in the middle', () => {
-    expect([...RACK_ORDER].sort()).toEqual([...SECTION_KINDS].sort());
+  it('holds every section and a barrier once, the commonest in the middle', () => {
+    expect([...RACK_ORDER].sort()).toEqual([...SECTION_KINDS, 'barrier'].sort());
     const used = (kind: string) => READY_TRACKS.reduce((n, t) => n + t.words.filter((w) => w.split(':')[0] === kind).length, 0);
-    const middle = RACK_ORDER.slice(4, 12);
+    const middle = RACK_ORDER.slice(4, 13);
     const count = (kinds: readonly string[]) => kinds.reduce((n, k) => n + used(k), 0);
     expect(count(middle)).toBeGreaterThan(5 * count(RACK_ORDER.filter((k) => !middle.includes(k))));
   });

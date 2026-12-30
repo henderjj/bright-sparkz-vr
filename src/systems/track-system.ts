@@ -1,7 +1,7 @@
-import { createSystem, type Entity, Euler, type Mesh, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState } from '@iwsdk/core';
+import { createSystem, type Entity, Euler, Mesh, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState } from '@iwsdk/core';
 import { onSettingChange } from '../live-settings.js';
 import { createColliderBox } from '../scene-assets/race-room.scene-asset.js';
-import { createTrackMesh, trackColliders, trackGeometry } from '../scene-assets/track.scene-asset.js';
+import { barrierCollider, createTrackMesh, trackColliders, trackGeometry } from '../scene-assets/track.scene-asset.js';
 import { saveSettings, settings } from '../settings.js';
 import { decodeLayout, encodeLayout, type Section } from '../sim/layout.js';
 import type { Track } from '../sim/track.js';
@@ -31,6 +31,8 @@ export const course = {
   /** Only its name changed. */
   renamed: new Set<() => void>(),
 };
+
+const BARRIER_FRICTION = 0.15;
 
 /** A small number from a share code. */
 function stampOf(code: string): number {
@@ -213,5 +215,15 @@ export class TrackSystem extends createSystem({}) {
       entity.addComponent(PhysicsShape, { shape: PhysicsShapeType.Box, dimensions: c.size, friction: 0.5 });
       this.colliders.push(entity);
     }
+    // The barriers are one solid mesh, however many there are. Slippery, so a car slides along them rather than climbing.
+    const barriers = barrierCollider(course.sections);
+    if (!barriers) return;
+    const solid = new Mesh(barriers);
+    solid.name = 'Collider barriers';
+    solid.visible = false;
+    const entity = this.world.createTransformEntity(solid);
+    entity.addComponent(PhysicsBody, { state: PhysicsState.Static });
+    entity.addComponent(PhysicsShape, { shape: PhysicsShapeType.TriMesh, friction: BARRIER_FRICTION, restitution: 0.1 });
+    this.colliders.push(entity);
   }
 }

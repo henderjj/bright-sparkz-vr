@@ -16,6 +16,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 | Throw it away | Let go anywhere off the table |
 | Add quickly | Point at a green plus. That hand's stick changes the piece, its trigger adds it. An empty table has one plus, for the start gantry |
 | Bank a bend | Point at an R2 or R3 bend and pull the trigger: once for 10°, again for 30°, and once more to lay it flat. All the bends joined to it bank together. The trigger banks one you hold too |
+| Add barriers | Take a **Barrier** from the rack, point at an edge and pull the trigger ([barriers.md](barriers.md)) |
 | Finish the loop | Point at the sign over the gap and pull the trigger |
 | Get to the other side | Push the turning stick forward, point at a blue arrow and let go ([moving.md](moving.md#jumping-round-the-table)). What you hold comes too |
 | Undo | A (X if your throttle is on the left) |
@@ -24,7 +25,7 @@ Either hand does all of this. A beam shows where it points, and a label there sa
 
 A red ghost would lie on something else. Sections that are wrong glow red, and the wall boards say why, with the controls below. Once the loop is ready to race the boards show its length, a lap time and [how the two lanes compare](#is-one-lane-better).
 
-Without a headset, Tab picks an open end, left and right change the piece, Enter adds it (or lays the start gantry on an empty table), Backspace undoes and C closes the loop.
+Without a headset, Tab picks an open end, left and right change the piece, Enter adds it (or lays the start gantry on an empty table), Backspace undoes, C closes the loop and B adds barriers along every edge or takes them off.
 
 ## Getting the ends to meet
 
@@ -82,7 +83,7 @@ The practice opponent adds one piece about eight seconds after each change you m
 ## Differences from the design document
 
 - Ramps are parts on the rack, rather than appearing when an open end is lifted.
-- The models on the rack are about a third of full size, so all 16 fit within reach.
+- The models on the rack are about a third of full size, so all of them fit within reach.
 
 ## Tests
 

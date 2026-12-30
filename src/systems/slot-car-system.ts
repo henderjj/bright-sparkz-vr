@@ -358,7 +358,7 @@ export class SlotCarSystem extends createSystem({}) {
       crashes: 0,
       pickup: new Vector3(),
       heading: new Vector3(0, 0, -1),
-      launch: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0 },
+      launch: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, spin: 0, roll: 0 },
       throttle: 0,
       paint: PLAYER_COLORS[id],
       look,
@@ -776,7 +776,7 @@ export class SlotCarSystem extends createSystem({}) {
 
   /** Stand the drawn car on its slot, tail out as it slides, nose up on a ramp, leaning on a bank. */
   private drawInSlot(c: FleetCar): void {
-    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle, c.car.spec.size);
+    this.stand(c.mesh, c.car.path, c.car.distance, c.car.lies, c.car.spec.size);
     const { x, y, z, yaw } = this.point;
     c.pickup.set(x, TRACK_TOP + y + 0.001, z);
     c.heading.set(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -816,12 +816,10 @@ export class SlotCarSystem extends createSystem({}) {
     this.markOff(c);
     c.crashes++;
     // As it stood on the road, a little clear of it.
-    this.stand(c.mesh, c.car.path, c.car.distance, c.car.angle, c.car.spec.size);
+    this.stand(c.mesh, c.car.path, c.car.distance, c.car.lies, c.car.spec.size);
     c.mesh.position.y += 0.004;
     const speed = Math.sqrt(l.vx * l.vx + l.vz * l.vz);
-    // Rolling over the outside wheels: about the way it is going, away from the bend.
-    const roll = Math.min(9, speed * 2.5) * (c.car.slide >= 0 ? 1 : -1);
-    this.setLoose(c, l.vx, l.vy + 0.12 * speed, l.vz, (roll * l.vx) / (speed || 1), l.spin, (roll * l.vz) / (speed || 1));
+    this.setLoose(c, l.vx, l.vy, l.vz, (l.roll * l.vx) / (speed || 1), l.spin, (l.roll * l.vz) / (speed || 1));
     if (c.id === this.me) {
       console.info(`[Car] off at ${speed.toFixed(1)} m/s, sliding ${((c.car.slide * 180) / Math.PI).toFixed(0)}°`);
       this.pulse(settings.throttleHand, 1, 120);
