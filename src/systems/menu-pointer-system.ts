@@ -33,7 +33,7 @@ import {
 import { settings } from '../settings.js';
 import { HandLabel } from './hand-label.js';
 import { buzz } from './haptics.js';
-import { anyPanelShown, PANEL_RENDER_ORDER, pressables } from './panel-ui.js';
+import { anyPanelShown, PANEL_RENDER_ORDER, panels, pressables } from './panel-ui.js';
 import { clearWorldPointer, worldPointer } from './world-pointer.js';
 
 const SIDES = ['left', 'right'] as const;
@@ -72,6 +72,9 @@ const beamFragment = `
     #include <colorspace_fragment>
   }
 `;
+
+/** Turned further than this from an open menu, the player can't see it, rad. */
+const OUT_OF_SIGHT = 1.2;
 
 /** One hand's pointer: its beam, its reticle, and what it last showed. */
 interface HandPointer {
@@ -113,8 +116,7 @@ interface IwsdkMultiPointer {
  * On the game's panels (docs/menu-pointer.md): while
  * the start screen or the game menu is showing in VR, each controller (or
  * tracked hand) draws a beam from its ray to the point it hits on the panel,
- * and a reticle there; both are drawn over the panel, as the panel is drawn
- * over the world. The reticle grows over a button and shrinks while the
+ * and a reticle there, both drawn over the panel. The reticle grows over a button and shrinks while the
  * trigger is held; the beam turns blue over a button and deeper blue while
  * pressing; the controller buzzes lightly on moving onto a new button and on
  * pressing one. Missing the panel, the beam reaches out 60 cm and fades, to
@@ -251,6 +253,11 @@ export class MenuPointerSystem extends createSystem({}) {
     const multi = this.input.xr.multiPointers as unknown as Record<Side, IwsdkMultiPointer>;
     const head = this.player.head;
     head.getWorldPosition(this.eye);
+    let behind = false;
+    for (const panel of panels) {
+      panel.setInRoom(immersive);
+      if (immersive && panel.visible) behind = panel.angleFromHead(head) > OUT_OF_SIGHT;
+    }
     for (const side of SIDES) {
       const hand = this.hands[side];
       const pointer = multi[side];
@@ -286,13 +293,15 @@ export class MenuPointerSystem extends createSystem({}) {
         clearWorldPointer(side);
         continue;
       }
-      hand.label.hide();
       hand.worldKey = '';
       clearWorldPointer(side);
       // The beam from the ray's origin along its −Z, to the hit or a short way out.
       const space = this.player.raySpaces[side];
       space.updateWorldMatrix(true, false);
       space.matrixWorld.decompose(this.origin, this.quat, this.scale);
+      // The menus stand over the table and don't follow the player's head: turned away, they are told where.
+      if (behind && side === 'left') hand.label.show('The menu is over the table', '', this.origin, this.eye);
+      else hand.label.hide();
       hand.length = look === 'hit' && valid ? Math.max(0.01, hit.distance) : BEAM_SEARCH_LENGTH;
       const beam = hand.beam;
       beam.position.copy(this.origin);

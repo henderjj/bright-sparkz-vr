@@ -68,13 +68,14 @@ Performance (90 Hz on Quest 3 is 11.1 ms a frame):
 
 Rendering traps:
 
+- **Depth clashes.** Nothing further away may be drawn over something nearer: it strains the eyes in the headset and looks fine in a screenshot. Read [.claude/rules/vr-depth.md](../../rules/vr-depth.md) when planning where any panel, sign, label or prop goes, before the design note fixes its place.
 - **Z-fighting.** Two differently coloured faces facing the same way must be at least 3 mm apart near the player and 8 mm out in the world, or they flicker in the headset; the emulator rarely shows it. `test/z-fighting.test.ts` checks every registered model. Make trim stand proud, end parts inside one another, or give the faces one colour. Don't lower the 5 cm near plane.
 - **No camera-facing sprites or `Points` for world objects**: they read as odd orbs that swim as the head turns. Use real 3D geometry, with an emissive material for a glow.
 - **Seams.** Weld a cylinder's seam before jittering vertices (`cornerKey` in `src/scene-assets/lowpoly.ts` rounds to integers so `-0` and `0` match); open-ended tubes need a ball at each sharp bend.
 - **No CDN assets** (controller or hand models, fonts): the headless tests can't fetch them and the drawn gloves already replace the controllers.
 - **T-junction cracks.** Where one face is split (a hole cut, a bake that subdivides near the player) beside a coplanar face that isn't, the shared edge gets a crack that sparkles with the sky behind it. Split the neighbours along the shared edge too, and build a big flat piece with holes in it as several plates rather than one shape: earcut fans long slivers from the holes to far corners.
 - **The near plane.** Anything the player brings an eye up to (a sight, a scope, a map held close) vanishes nearer than `render.near` (5 cm). Move it back from the eye, drawn over what is behind it, rather than lowering the near plane.
-- **Panels are drawn over the world** (depth test off), so they also paint over whatever is drawn before them, IWSDK's own ray included. Draw anything that must show on a panel after it (`PANEL_RENDER_ORDER` + 1), as `MenuPointerSystem` does.
+- **Panels with the depth test off** paint over whatever is drawn before them, IWSDK's own ray included, and over nearer things too, which is a depth clash: leave it off only on the flat page (`PanelUi.setInRoom`). Draw anything that must show on a panel after it (`PANEL_RENDER_ORDER` + 1), as `MenuPointerSystem` does.
 
 Bodies, hands and comfort:
 
@@ -91,7 +92,7 @@ Bodies, hands and comfort:
 Menus and input:
 
 - Settings that apply at once live in the in-VR game menu (Y on the left controller, B or Y closes, M on a PC page); ones read at load go on its Developer page and reload. Rules, track and car go on the set-up screen (`src/setup.ts`), not in Settings. Never ask the player to edit URL parameters, though every setting also reads from the URL for tests.
-- Show every choice as a row of buttons; dropdowns don't work with a ray. Panels open about 1.3 m away and never block the view once the game is running.
+- Show every choice as a row of buttons; dropdowns don't work with a ray. Panels open over the table, about 1.25 m away, and never block the view once the game is running.
 - UIKitML `:hover` sticks under an XR ray; never use hover for a selected look.
 - Keep the page's own Enter VR button and ask for the microphone on the 2D page before VR.
 - Vibration: try WebXR haptic pulse, then Gamepad rumble (`src/systems/haptics.ts`); Chrome on PC may pass neither.
@@ -134,6 +135,7 @@ The pass marks the person cares about can't be proved in the cloud: feel, readab
 
 - [ ] Design note with a numbered headset check at the end
 - [ ] `src/sim` logic unit-tested; packets round-trip tested
+- [ ] No depth clashes, sitting or standing (`.claude/rules/vr-depth.md`)
 - [ ] New models in the z-fighting test; no sprites; no new real-time lights; controls reachable seated
 - [ ] Developer page shortcut, and the practice opponent does its part
 - [ ] `window.__<feature>` hook with an XR step, and a net check if it is shared

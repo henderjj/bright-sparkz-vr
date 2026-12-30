@@ -41,9 +41,6 @@ import { knockCarOff, putCarBack, SlotCarSystem } from './slot-car-system.js';
 import { startScreen } from './start-screen-system.js';
 import { course } from './track-system.js';
 
-/** Where the menu stands in VR when opened: ahead of the head and a little below the eyes, m. */
-const DISTANCE = 1.3;
-const DROP = 0.2;
 /** The red of a button that starts things, and of one that asks to be sure. */
 const GO = '#d9372b';
 /** The results come up this long after the race is over and this player's car is home, s. */
@@ -273,6 +270,7 @@ export class GameMenuSystem extends createSystem({}) {
     // A friend has just arrived: the set-up screen takes over from the game's menu.
     if (this.open && this.page === 'game' && startScreen.up) this.setOpen(false);
     this.watch(delta);
+    if (this.open && this.world.visibilityState.peek() === VisibilityState.Visible) this.ui?.stand(this.player.head, false);
   }
 
   /** Follow the race and the player's car: the results come up by themselves, and close for both when one of them races again. */
@@ -329,7 +327,7 @@ export class GameMenuSystem extends createSystem({}) {
       // Looked at now, they needn't come up again by themselves.
       if (this.phase === 'done') this.homeFor = -1;
       if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) {
-        this.ui.place(this.player.head, DISTANCE, DROP);
+        this.ui.stand(this.player.head, true);
       }
       this.go(startScreen.up ? 'settings' : 'game');
     } else this.render();
