@@ -747,7 +747,7 @@ export class EditorSystem extends createSystem({}) {
   /** Give `mesh` the shape of `sections`, about (px, pz) on the table top. */
   private reshape(mesh: Mesh, sections: readonly Section[], px: number, pz: number, onlyBarriers = false): void {
     mesh.geometry.dispose();
-    const shape = onlyBarriers ? barrierGeometry(sections, settings.style) : trackGeometry(sections, settings.style);
+    const shape = onlyBarriers ? barrierGeometry(sections) : trackGeometry(sections, settings.style);
     mesh.geometry = shape.translate(-px, -TABLE.height, -pz);
   }
 

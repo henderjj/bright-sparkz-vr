@@ -41,7 +41,8 @@ const PILLAR = 0xb9862f;
 const CHANGER = 0x2f4a5e;
 /** Barriers: red and white blocks today, plain steel in the sixties. */
 const BLOCKS = [0xd0402f, 0xf0ede4] as const;
-const STEEL = 0xa9b0b6;
+/** The posts that clip a barrier to the road. */
+const POST = 0x7f868c;
 
 const HALF = TRACK_WIDTH / 2;
 /** Across the road, its corners are this far left of the middle, m: enough of them for a bank to twist smoothly. */
@@ -229,36 +230,89 @@ const EDGES = [
   [RIGHT, -1],
 ] as const;
 
-/** The barriers along the edges that have them (docs/barriers.md): solid, as thin rails would shimmer. */
-function barrierParts(track: Track, style: RaceStyle): Part[] {
+/**
+ * A barrier's rail seen from its end, as Armco is pressed: two ribs towards
+ * the road with a valley between. Each corner is how far it lies behind the
+ * barrier's inner face and its height above the road, m, from the top down.
+ */
+const RAIL_SHEET = 0.0007;
+const RAIL_BACK = BARRIER.thickness - RAIL_SHEET;
+const RAIL: readonly (readonly [number, number])[] = [
+  [RAIL_BACK, BARRIER.height],
+  [0, 0.02],
+  [0, 0.017],
+  [RAIL_BACK, 0.014],
+  [0, 0.011],
+  [0, 0.008],
+  [RAIL_BACK, BARRIER.foot],
+];
+/** About how long each red or white panel is, m, and how wide a post. */
+const PANEL = 0.0875;
+const POST_WIDTH = 0.005;
+
+/** How many panels a barrier `length` long has: an even number, so the next section's goes on in turn, each of whole `steps`. */
+function panelsIn(length: number, steps: number): number {
+  let best = 2;
+  const off = (n: number) => Math.abs(Math.log(length / n / PANEL));
+  for (let n = 4; n <= steps; n += 2) if (steps % n === 0 && off(n) < off(best)) best = n;
+  return best;
+}
+
+/** The barriers along the edges that have them (docs/barriers.md): red and white Armco on posts, whatever the style. */
+function barrierParts(track: Track): Part[] {
   const faces = new Faces();
   const p = createTrackPoint();
   const q = createTrackPoint();
-  const { inner, thickness, height, skirt } = BARRIER;
-  track.runs.forEach((run, i) => {
+  const { inner, thickness, skirt, foot } = BARRIER;
+  const { runs } = track;
+  runs.forEach((run, i) => {
     if (!run.barriers) return;
-    // As many flat pieces as the road has round a bend or over a ramp, so the two never cross; two or more to a block.
+    const length = lengthOf(run);
+    // As many flat pieces as the road has round a bend or over a ramp, so the two never cross.
     const steps = run.angle
       ? Math.round(run.angle / (Math.PI / 32))
       : run.from !== run.to
         ? 8
-        : Math.max(2, 2 * Math.round(run.length / 0.0875));
-    const perBlock = run.angle || run.from !== run.to ? (lengthOf(run) / steps < 0.04 ? 2 : 1) : 1;
+        : 2 * Math.max(1, Math.round(length / PANEL / 2));
+    const panels = panelsIn(length, steps);
     for (const [edge, side] of EDGES) {
       if (!(run.barriers & edge)) continue;
-      const near = side * inner;
-      const far = side * (inner + thickness);
+      // Corners run from right to left as seen along the road, so the other side's are taken the other way round.
+      const quad = (color: number, ...c: (readonly [number, number, number])[]) => faces.quad(color, ...(side > 0 ? c : c.reverse()));
+      const at = (place: TrackPoint, [back, up]: readonly [number, number], sheet = 0) => above(place, side * (inner + back + sheet), up);
+      const end = (place: TrackPoint, color: number, facing: 1 | -1) => {
+        for (let j = 1; j < RAIL.length; j++) {
+          const c = [at(place, RAIL[j]), at(place, RAIL[j], RAIL_SHEET), at(place, RAIL[j - 1], RAIL_SHEET), at(place, RAIL[j - 1])];
+          quad(color, ...(facing > 0 ? c.reverse() : c));
+        }
+      };
+      const goesOn = (j: number) => ((runs[track.closed ? (j + runs.length) % runs.length : j]?.barriers ?? 0) & edge) !== 0;
       for (let k = 0; k < steps; k++) {
         placeIn(track, i, k / steps, p);
         placeIn(track, i, (k + 1) / steps, q);
-        const color = style === 'modern' ? BLOCKS[Math.floor(k / perBlock) % 2] : STEEL;
-        // Walls face across the road or away from it; `a` to `b` is from right to left.
-        const [a, b] = side > 0 ? [near, far] : [far, near];
-        faces.quad(color, above(p, a, -skirt), above(q, a, -skirt), above(q, a, height), above(p, a, height));
-        faces.quad(color, above(p, b, height), above(q, b, height), above(q, b, -skirt), above(p, b, -skirt));
-        faces.quad(color, above(p, a, height), above(q, a, height), above(q, b, height), above(p, b, height));
-        if (k === 0) faces.quad(color, above(p, b, -skirt), above(p, a, -skirt), above(p, a, height), above(p, b, height));
-        if (k === steps - 1) faces.quad(color, above(q, a, -skirt), above(q, b, -skirt), above(q, b, height), above(q, a, height));
+        const color = BLOCKS[Math.floor((k * panels) / steps) % 2];
+        for (let j = 1; j < RAIL.length; j++) {
+          const [high, low] = [RAIL[j - 1], RAIL[j]];
+          quad(color, at(p, low), at(q, low), at(q, high), at(p, high));
+          quad(color, at(p, high, RAIL_SHEET), at(q, high, RAIL_SHEET), at(q, low, RAIL_SHEET), at(p, low, RAIL_SHEET));
+        }
+        const [top, bottom] = [RAIL[0], RAIL[RAIL.length - 1]];
+        quad(color, at(p, top), at(q, top), at(q, top, RAIL_SHEET), at(p, top, RAIL_SHEET));
+        quad(color, at(p, bottom, RAIL_SHEET), at(q, bottom, RAIL_SHEET), at(q, bottom), at(p, bottom));
+        if (k === 0 && !goesOn(i - 1)) end(p, color, -1);
+        if (k === steps - 1 && !goesOn(i + 1)) end(q, color, 1);
+      }
+      // A post under the middle of each panel, its top just inside the rail.
+      const half = POST_WIDTH / 2 / length;
+      const [front, back, high, low] = [0, thickness - 0.0002, foot + 0.0005, -skirt];
+      for (let n = 0; n < panels; n++) {
+        placeIn(track, i, (n + 0.5) / panels - half, p);
+        placeIn(track, i, (n + 0.5) / panels + half, q);
+        quad(POST, at(p, [front, low]), at(q, [front, low]), at(q, [front, high]), at(p, [front, high]));
+        quad(POST, at(p, [back, high]), at(q, [back, high]), at(q, [back, low]), at(p, [back, low]));
+        quad(POST, at(p, [front, high]), at(q, [front, high]), at(q, [back, high]), at(p, [back, high]));
+        quad(POST, at(p, [back, low]), at(p, [front, low]), at(p, [front, high]), at(p, [back, high]));
+        quad(POST, at(q, [front, low]), at(q, [back, low]), at(q, [back, high]), at(q, [front, high]));
       }
     }
   });
@@ -266,8 +320,8 @@ function barrierParts(track: Track, style: RaceStyle): Part[] {
 }
 
 /** Only the barriers of these sections, for a mark over them or one in the hand. */
-export function barrierGeometry(sections: readonly Section[], style: RaceStyle = 'modern'): BufferGeometry {
-  return plainForTrack(mergeParts(chainsOf(sections).flatMap((chain) => barrierParts(new Track(chain.runs, chain.closed), style))));
+export function barrierGeometry(sections: readonly Section[]): BufferGeometry {
+  return plainForTrack(mergeParts(chainsOf(sections).flatMap((chain) => barrierParts(new Track(chain.runs, chain.closed)))));
 }
 
 /** Brass pillars under a bridge, wherever they would not stand on the road below. A bank stands on its own sides. */
@@ -373,7 +427,7 @@ export function trackGeometry(sections: readonly Section[], style: RaceStyle = '
   const tracks = chainsOf(sections).map((chain) => new Track(chain.runs, chain.closed));
   const crossroads = crossroadsOf(tracks);
   for (const track of tracks) {
-    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections), ...propParts(track), ...barrierParts(track, style));
+    parts.push(...roadParts(track, style, crossroads), ...pillarParts(track, sections), ...propParts(track), ...barrierParts(track));
     const start = track.runs.findIndex((r) => r.kind === 'start');
     if (start >= 0) parts.push(...gantryParts(track, start));
   }

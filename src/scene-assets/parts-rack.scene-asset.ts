@@ -101,7 +101,7 @@ export function partsRackGeometry(style: RaceStyle): BufferGeometry {
     const model =
       slot.kind === 'barrier'
         ? // Standing on the shelf, not hanging off a road.
-          barrierGeometry([looseBarrier(0, 0)], style).translate(0, BARRIER.skirt - TRACK_THICKNESS, 0)
+          barrierGeometry([looseBarrier(0, 0)]).translate(0, BARRIER.skirt - TRACK_THICKNESS, 0)
         : trackGeometry([newSection(slot.kind, 1, 0, 0)], style);
     parts.push({
       geometry: model.translate(0, -TABLE.height, 0),
