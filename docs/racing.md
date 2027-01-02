@@ -9,7 +9,7 @@ Two cars on the same track, yours and an opponent's or a computer's, with start 
 - **Start the race** puts everyone on the grid. For three seconds no light is on and no car has power, whatever the trigger does: a sign over the gantry says **Get ready** and two low notes sound. Power comes on with the first light. Five red lights come on a second apart and go out after a moment that differs each time. Move once they are coming on but before they go out, and your power is cut for one second.
 - **Laps:** 5, 10, 25 or 50. **Swap halfway** runs the race as two halves with the lanes swapped, and the same wait before the second, as slot-car clubs do.
 - **The finish:** when a car has done its laps, chequered flags come up on the start gantry and the board gets a chequered band. The throttle hand feels a tap, and the game takes that car: it drives slowly round to its own place at the start and stops, whatever the trigger does ([below](#the-slow-lap)).
-- **Contact:** a car hit from behind is pushed on. A hit on the tail in a bend swings it out, and a hard one knocks the car off.
+- **Contact:** a car hit from behind is pushed on. A hit on the tail in a bend swings it out, and a hard one knocks the car off. A car that reaches another between two frames, when the page stutters, still hits it.
 - **Crashes:** anyone may put anyone's car back. A computer car goes back by itself after five seconds in a race and two in practice; so does yours with **After a crash** set to **By itself** in Settings.
 - **Out of reach:** point at a loose car and squeeze the grip, and it flies to your hand.
 - **Someone steps away:** the race holds, with no power to any car, and the clock waits.

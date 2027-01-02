@@ -38,7 +38,7 @@ import {
   carGeometry,
 } from '../scene-assets/slot-car.scene-asset.js';
 import { myCar, settings } from '../settings.js';
-import { type CarBody, createContact, GENTLE, type Knock, touch } from '../sim/contact.js';
+import { type CarBody, createContact, GENTLE, type Knock, ranInto, touch } from '../sim/contact.js';
 import { Driver, SKILLS } from '../sim/driver.js';
 import { frameDelta } from '../sim/frame-clock.js';
 import { LIP, TABLE } from '../sim/play-area.js';
@@ -184,6 +184,10 @@ interface FleetCar extends CarView {
   heardAt: number;
   crashesHeard: number;
   sentAt: number;
+  /** Its slot (null out of one), and where in it and how fast it was, when contact was last judged. */
+  judgedOn: Path | null;
+  judgedAt: number;
+  judgedSpeed: number;
 }
 
 /** Contacts since the page loaded, for the sparks: where the last one was, and how hard. */
@@ -321,7 +325,7 @@ export class SlotCarSystem extends createSystem({}) {
       } else if (c.place === 'held') this.carry(c, dt);
       else this.watchLoose(c, pause.on ? 0 : dt);
     }
-    if (netLink.isHost && !pause.on) this.touching(now);
+    if (netLink.isHost && !pause.on) this.touching(now, dt);
     for (const c of this.cars) {
       if (!c.active) continue;
       if (c.place !== 'loose' || !this.ownership.owns(c.id)) this.physics?.setBodyTransform(c.entity, c.mesh);
@@ -375,6 +379,9 @@ export class SlotCarSystem extends createSystem({}) {
       tracker: new ReleaseVelocityTracker(),
       looseFor: 0,
       floorFor: 0,
+      judgedOn: null,
+      judgedAt: 0,
+      judgedSpeed: 0,
       driver: null,
       slow: new SlowLap(),
       buffer: new ObjectBuffer(),
@@ -1090,7 +1097,7 @@ export class SlotCarSystem extends createSystem({}) {
 
   // --- Contact (the host decides) -------------------------------------------
 
-  private touching(now: number): void {
+  private touching(now: number, dt: number): void {
     const { cars, bodies, contact } = this;
     for (let i = 0; i < cars.length; i++) this.readBody(cars[i], bodies[i]);
     for (let i = 0; i < cars.length; i++) {
@@ -1102,7 +1109,11 @@ export class SlotCarSystem extends createSystem({}) {
         if (raceInfo.flagged[i] !== raceInfo.flagged[j]) continue;
         // Two loose cars are the physics engine's business.
         if (a.place !== 'slot' && b.place !== 'slot') continue;
-        if (!touch(bodies[i], bodies[j], contact)) continue;
+        if (this.metSince(a, b, dt)) {
+          contact.x = bodies[j].x;
+          contact.y = bodies[j].y;
+          contact.z = bodies[j].z;
+        } else if (!touch(bodies[i], bodies[j], contact)) continue;
         const pair = i * MAX_CARS + j;
         const again = now - this.knockedAt[pair] < KNOCK_EVERY * 1000;
         if (again) {
@@ -1120,6 +1131,24 @@ export class SlotCarSystem extends createSystem({}) {
         if (contact.strength > GENTLE) this.bumped(contact.x, contact.y, contact.z, contact.strength, true);
       }
     }
+    for (const c of cars) {
+      c.judgedOn = c.active && c.place === 'slot' ? c.car.path : null;
+      c.judgedAt = c.car.distance;
+      c.judgedSpeed = c.car.speed;
+    }
+  }
+
+  /** Whether one car ran into the back of the other since contact was last judged: on a long frame it can be well into it by now, or past. */
+  private metSince(a: FleetCar, b: FleetCar, dt: number): boolean {
+    const { path } = a.car;
+    if (a.place !== 'slot' || b.place !== 'slot' || path !== b.car.path || a.judgedOn !== path || b.judgedOn !== path) return false;
+    // From middle to middle, the short way round.
+    const pins = a.car.spec.size.pin - b.car.spec.size.pin;
+    const half = path.track.closed ? path.length / 2 : 0;
+    const was = (half ? path.wrap(b.judgedAt - a.judgedAt + half) - half : b.judgedAt - a.judgedAt) + pins;
+    const gap = (half ? path.wrap(b.car.distance - a.car.distance + half) - half : b.car.distance - a.car.distance) + pins;
+    const fastest = Math.max(a.judgedSpeed, b.judgedSpeed, a.car.speed, b.car.speed);
+    return ranInto(a.car.spec, b.car.spec, was, gap, fastest, dt, this.contact);
   }
 
   private readBody(c: FleetCar, out: CarBody): void {

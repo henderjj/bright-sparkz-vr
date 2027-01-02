@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HYPERCAR } from '../src/sim/slot-car.js';
-import { createContact, touch, type CarBody } from '../src/sim/contact.js';
+import { createContact, ranInto, touch, type CarBody } from '../src/sim/contact.js';
 import { GRID_WAIT, lapTime, Race } from '../src/sim/race.js';
 import { rng } from '../src/sim/random.js';
 
@@ -183,6 +183,26 @@ describe('two cars touching', () => {
     expect(out.a.back).toBeCloseTo(0.006, 6);
     expect(out.a.off || out.b.off).toBe(false);
     expect(Math.abs(out.b.kick)).toBeLessThan(1e-6);
+  });
+
+  it('stops a car that runs into another within one long frame', () => {
+    const { length } = HYPERCAR.size;
+    // Half a metre behind and 2 m/s faster; a quarter of a second later its middle is level with the other's.
+    for (const gap of [0.06, 0, -0.1]) {
+      expect(ranInto(HYPERCAR, HYPERCAR, 0.4, gap, 2.2, 0.25, out)).toBe(true);
+      expect(out.a.along).toBeLessThan(-0.5);
+      expect(out.b.along).toBeCloseTo(-out.a.along, 9);
+      // Back to just touching.
+      expect(gap + out.a.back).toBeCloseTo(length, 9);
+      expect(out.b.back).toBe(0);
+      // The other way about, it is the other that stops short.
+      expect(ranInto(HYPERCAR, HYPERCAR, -0.4, -gap, 2.2, 0.25, out)).toBe(true);
+      expect(out.b.back).toBeCloseTo(length - gap, 9);
+    }
+    // Not yet there; a car put back on the track; and a pair already touching, which `touch` sees to.
+    expect(ranInto(HYPERCAR, HYPERCAR, 0.4, 0.2, 2.2, 0.25, out)).toBe(false);
+    expect(ranInto(HYPERCAR, HYPERCAR, 2, 0, 1, 0.011, out)).toBe(false);
+    expect(ranInto(HYPERCAR, HYPERCAR, length - 0.01, 0.05, 2, 0.25, out)).toBe(false);
   });
 
   it('kicks the tail of a car nudged in a bend', () => {
