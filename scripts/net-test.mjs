@@ -304,7 +304,6 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     REACH = 0.25,
     HAND_SPEED = 4;
   let last = performance.now();
-  const endAt = performance.now() + durationMs;
   const s = {
     phase: 'ready',
     since: performance.now(),
@@ -324,6 +323,7 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     heldChecks: 0,
     released: false,
     done: false,
+    endAt: performance.now() + durationMs,
   };
   window.__throwScript = s;
   T.stats.maxHandoverOffset = 0;
@@ -366,15 +366,16 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     if (s.phase === 'ready') {
       if (held) {
         set('holding');
-      } else if (o.remote && o.speed > 1.5 && !o.remoteHeld && (fetches || dist(o.pos, s.hand) < 0.6)) {
+      } // A slow page sees it only once a frame: squeeze if it could be here by the next.
+      else if (o.remote && o.speed > 1.5 && !o.remoteHeld && (fetches || dist(o.pos, s.hand) < 0.6 + o.speed * dt)) {
         s.squeeze = true;
         set('catching');
-      } else if (o.owner === me && !o.remote && o.speed < 0.2 && t > 1500 && now < endAt) {
+      } else if (o.owner === me && !o.remote && o.speed < 0.2 && t > 1500 && now < s.endAt) {
         // It fell: pick it up again.
         s.pickups++;
         T.place(0, ...s.hand);
         s.squeeze = true;
-      } else if (fetches && o.remote && !o.remoteHeld && o.speed < 0.2 && t > 1500 && now < endAt) {
+      } else if (fetches && o.remote && !o.remoteHeld && o.speed < 0.2 && t > 1500 && now < s.endAt) {
         // Theirs, and it fell: reach for it, and squeeze once the hand is there.
         s.pickups++;
         s.hand = o.pos.slice();
@@ -416,7 +417,7 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
           if (!o.pending && o.owner === me) s.kept++;
           else s.lost++;
         }
-        if (t > 600 && now < endAt) {
+        if (t > 600 && now < s.endAt) {
           const target = jitter(other, 0.08);
           s.v = [0, 1, 2].map((i) => (target[i] - mine[i]) / FLIGHT + (i === 1 ? 0.5 * 9.81 * FLIGHT : 0));
           s.start = mine.map((v, i) => v - (s.v[i] * SWING_MS) / 1000);
@@ -457,7 +458,8 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
     } else {
       s.remoteHeldSince = 0;
     }
-    if (now < endAt + 1500) requestAnimationFrame(tick);
+    // (A last catch is still to be seen kept, or lost.)
+    if (now < s.endAt + (s.pendingCatch ? 6000 : 1500)) requestAnimationFrame(tick);
     else {
       T.setTestHand('right', null);
       s.done = true;
@@ -473,7 +475,8 @@ const throwLoop = ([mine, other, seed, first, durationMs, fetches = false]) => {
  * the other player's catch spot with a 0.5 s flight; each catcher holds
  * its hand within 10 cm of its spot and squeezes when the block, as drawn on
  * its own screen, comes within 60 cm, like a person reacting to what they
- * see. A block that falls is picked up again by its owner.
+ * see (sooner on a page so slow that it would be past by the next frame). A
+ * block that falls is picked up again by its owner.
  */
 /**
  * Wait until pose packets flow both ways. A freshly loaded page connects
@@ -486,20 +489,49 @@ async function waitForPoses(pages, count = 30) {
   await waitFor('pose packets both ways', async () => (await received()).every((n, i) => n - start[i] >= count), 20000);
 }
 
+/** The fewest throws a run is judged by. */
+const LEAST_THROWS = 6;
+
+/** Throw for `seconds`, or on a slow page for as long as `LEAST_THROWS` take, up to four times that. */
 async function throwAndCatch(host, guest, seconds) {
   const HOST_SPOT = [0.6, 1.2, 0.9];
   const GUEST_SPOT = [-0.6, 1.3, -1.1];
-  await host.page.evaluate(throwLoop, [HOST_SPOT, GUEST_SPOT, 12345, true, seconds * 1000]);
-  await guest.page.evaluate(throwLoop, [GUEST_SPOT, HOST_SPOT, 54321, false, seconds * 1000]);
+  await host.page.evaluate(throwLoop, [HOST_SPOT, GUEST_SPOT, 12345, true, seconds * 4000]);
+  await guest.page.evaluate(throwLoop, [GUEST_SPOT, HOST_SPOT, 54321, false, seconds * 4000]);
+  const began = Date.now();
+  const thrown = () => Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__throwScript.throws)));
+  await waitFor(
+    'enough throws',
+    async () => {
+      const [h, g] = await thrown();
+      const time = Date.now() - began;
+      return time > seconds * 4000 || (time > seconds * 1000 && h + g >= LEAST_THROWS);
+    },
+    (seconds * 4 + 15) * 1000,
+  );
+  await Promise.all([host, guest].map((p) => p.page.evaluate(() => (window.__throwScript.endAt = performance.now()))));
   await waitFor(
     'the throwing to finish',
     async () => (await Promise.all([host, guest].map((p) => p.page.evaluate(() => window.__throwScript.done)))).every(Boolean),
-    (seconds + 15) * 1000,
+    15000,
   );
   const read = (p) =>
     p.page.evaluate(() => {
       // The script's own working state, left out of the report.
-      const omit = ['done', 'phase', 'since', 'hand', 'squeeze', 'from', 'start', 'v', 'pendingCatch', 'remoteHeldSince', 'released'];
+      const omit = [
+        'done',
+        'phase',
+        'since',
+        'hand',
+        'squeeze',
+        'from',
+        'start',
+        'v',
+        'pendingCatch',
+        'remoteHeldSince',
+        'released',
+        'endAt',
+      ];
       const rest = Object.fromEntries(Object.entries(window.__throwScript).filter(([key]) => !omit.includes(key)));
       return {
         ...rest,
@@ -517,7 +549,11 @@ function checkThrows(label, r, maxSlide) {
   const kept = r.host.kept + r.guest.kept;
   const throws = r.host.throws + r.guest.throws;
   const detail = `${throws} throws, ${catches} caught (host ${r.host.catches}, guest ${r.guest.catches}), ${kept} kept, ${r.host.misses + r.guest.misses} missed, ${r.host.pickups + r.guest.pickups} picked up again`;
-  check(`Throws are caught (${label})`, throws >= 6 && catches >= 0.6 * throws && r.host.catches > 0 && r.guest.catches > 0, detail);
+  check(
+    `Throws are caught (${label})`,
+    throws >= LEAST_THROWS && catches >= 0.6 * throws && r.host.catches > 0 && r.guest.catches > 0,
+    detail,
+  );
   check(`Catches that look caught stay caught (${label})`, catches > 0 && kept >= 0.9 * catches, detail);
   const heldError = Math.max(r.host.maxHeldError, r.guest.maxHeldError);
   check(
