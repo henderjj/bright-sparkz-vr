@@ -31,11 +31,13 @@ Without a headset, B puts barriers along every edge, or takes them all off.
 | --- | --- |
 | Height above the road | 22 mm (0.7 m at full size, about a real guard rail) |
 | Thickness | 3.5 mm |
+| Rail | 16 mm tall, pressed into two ribs with a valley between, its foot 6 mm above the road |
+| Posts | Grey, 5 mm wide, one under the middle of each panel, clipped to the road's side |
 | Place | Its inner face 1 mm outside the road's edge, square to the road on a bank |
-| Colours | Red and white blocks in the modern style, plain steel in the traditional |
+| Colours | Red and white panels in turn, each about 9 cm (2.8 m at full size), in both styles |
 | What the physics engine holds against | 34 mm, taller than it looks, so that a tipping car doesn't roll over it |
 
-The barrier is one solid band, not thin rails, which would shimmer from across the table ([track-sections.md](track-sections.md#smooth-rails)). Roads that lie side by side can both have one along the shared edge: they stand back to back. Barriers take no room, so the rules for a track that can be raced are the same.
+They take after Scalextric's classic clip-on Armco barriers (C274), sold in red and in white to be fitted in turn. Armco is the pressed steel rail of real circuits. The two ribs are one rail of one colour, not two thin ones, which would shimmer from across the table ([track-sections.md](track-sections.md#smooth-rails)). Roads that lie side by side can both have one along the shared edge: they stand back to back. Barriers take no room, so the rules for a track that can be raced are the same.
 
 ## How it works
 
@@ -57,4 +59,5 @@ Not covered: a tail sliding in its slot on one road can brush through a barrier 
 3. **Race on it**, choose Practice and crash in a bend, in each lane. The car should stay on the road.
 4. Take the outside lane a little too fast. The tail should rub along the barrier without going through it. Say whether it feels right.
 5. On **Speed Bowl** with barriers along the outside, come off on the steep bend. The car should stop at the outer barrier and slide back down, and hardly ever tumble over it. While building, point at the steep bend's outer edge: the ghost should be on the edge you mean.
-6. Sit and stand. Say whether the barriers on the near side hide too much of the cars, and whether their blocks look steady from across the table.
+6. Sit and stand. Say whether the barriers on the near side hide too much of the cars, and whether their panels and ribs look steady from across the table, without sparkling.
+7. Switch between the modern and traditional styles. The barriers should be red and white Armco in both.

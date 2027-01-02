@@ -66,7 +66,29 @@ describe('barriers on a layout', () => {
   it('cost few triangles, even along every edge of the biggest track', () => {
     const triangles = (sections: readonly Section[]) => trackGeometry(sections).getAttribute('position').count / 3;
     const flyover = layReady(5);
-    expect(triangles(fenced(flyover)) - triangles(flyover)).toBeLessThan(4000);
+    expect(triangles(fenced(flyover)) - triangles(flyover)).toBeLessThan(12000);
+  });
+
+  it('are red and white in turn all along a track, in either style', () => {
+    const bare = oval('r2:L');
+    for (const style of ['traditional', 'modern'] as const) {
+      const from = trackGeometry(bare, style).getAttribute('position').count;
+      const model = trackGeometry(fenced(bare, RIGHT), style);
+      const [color, at] = [model.getAttribute('color'), model.getAttribute('position')];
+      const track = trackOn(bare);
+      // What colour the top of the rail is every few millimetres along the track.
+      const reds = new Map<number, boolean>();
+      for (let i = from; i < at.count; i += 3) {
+        const [x, y, z] = [0, 1, 2].map((k) => (at.getComponent(i, k) + at.getComponent(i + 1, k) + at.getComponent(i + 2, k)) / 3);
+        if (y < TABLE.height + TRACK_THICKNESS + BARRIER.height - 0.0001) continue;
+        reds.set(Math.round(track.nearest(track.centre, x, z) * 1000), color.getY(i) < color.getX(i) / 2);
+      }
+      const inTurn = [...reds].sort((a, b) => a[0] - b[0]).map(([, red]) => red);
+      const changes = inTurn.filter((red, i) => red !== inTurn[(i + 1) % inTurn.length]).length;
+      // A panel about every 9 cm.
+      expect(changes, style).toBeGreaterThan(track.lap / 0.11);
+      expect(changes, style).toBeLessThan(track.lap / 0.07);
+    }
   });
 
   it('stay on the outside of a bend that is flipped', () => {

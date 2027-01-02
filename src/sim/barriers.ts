@@ -16,9 +16,10 @@ export type Edge = typeof LEFT | typeof RIGHT;
 /**
  * A barrier, m: how far its inner face stands from the middle of the road
  * (just off its edge, so a car on a plain straight clears it by 9 mm), its
- * thickness, its top above the road, and how far down the road's side it goes.
+ * thickness, its top and the foot of its rail above the road, and how far down
+ * the road's side its posts go.
  */
-export const BARRIER = { inner: TRACK_WIDTH / 2 + 0.001, thickness: 0.0035, height: 0.022, skirt: 0.006 } as const;
+export const BARRIER = { inner: TRACK_WIDTH / 2 + 0.001, thickness: 0.0035, height: 0.022, foot: 0.006, skirt: 0.006 } as const;
 
 /** Any section but a crossroads, whose other road would run into it. */
 export function canFence(kind: SectionKind): boolean {

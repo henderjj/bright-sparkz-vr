@@ -158,6 +158,34 @@ export function touch(a: CarBody, b: CarBody, out: Contact): boolean {
   return true;
 }
 
+/** Nose to tail, cars deeper into each other than this, m, met between frames: `touch` may then see them as side by side, or not at all. */
+const DEEP = 0.03;
+
+/**
+ * Whether a car ran into the back of another on the same slot within one long
+ * frame, `dt` s; if so, what it does to each, into `out` (where is left alone).
+ * `was` and `gap` are how far the middle of `b` was and is ahead of the
+ * middle of `a` along the slot, m, and `fastest` the most either could do, m/s.
+ */
+export function ranInto(a: CarSpec, b: CarSpec, was: number, gap: number, fastest: number, dt: number, out: Contact): boolean {
+  const lengths = (a.size.length + b.size.length) / 2;
+  const ahead = Math.sign(was);
+  const overlap = lengths - ahead * gap;
+  const travel = ahead * (was - gap);
+  // Any further than they can drive is a car put back or a new track.
+  if (Math.abs(was) < lengths || overlap < DEEP || dt <= 0 || travel > fastest * dt + DEEP) return false;
+  const closing = travel / dt;
+  const impulse = ((1 + (closing > GENTLE ? BOUNCE : 0)) * closing) / (1 / a.mass + 1 / b.mass);
+  out.a.along = (-ahead * impulse) / a.mass;
+  out.b.along = (ahead * impulse) / b.mass;
+  out.a.back = ahead > 0 ? overlap : 0;
+  out.b.back = ahead > 0 ? 0 : overlap;
+  out.a.kick = out.b.kick = 0;
+  out.a.off = out.b.off = false;
+  out.strength = closing;
+  return true;
+}
+
 function knock(car: CarBody, impulse: number, nx: number, nz: number, at: Contact, out: Knock): void {
   const { mass, size, gyration } = car.spec;
   const push = impulse / mass;
